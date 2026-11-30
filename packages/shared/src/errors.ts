@@ -1,0 +1,24 @@
+/**
+ * Error codes a provider can report; shown in the dock with a French message (PLAN.md §6.2).
+ * `HTTP_<status>` covers any other unexpected HTTP status (`HTTP_429` carries `retryAfterSec`).
+ */
+export const PROVIDER_ERROR_CODES = [
+  'AUTH_REJECTED',
+  'LOGIN_REDIRECT',
+  'NOT_JSON',
+  'TIMEOUT',
+  'NETWORK',
+  'PARSE',
+  'INVALID_CONFIG',
+  'REPLAY_FILE',
+] as const;
+
+export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number] | `HTTP_${number}`;
+
+/** Serializable form of a provider error, as sent to the docks. */
+export interface ProviderErrorInfo {
+  code: ProviderErrorCode;
+  message: string;
+  /** Delay requested by the site (HTTP 429), in seconds. */
+  retryAfterSec?: number;
+}
