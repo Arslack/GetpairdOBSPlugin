@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+out-tsc/
+release/
+coverage/
+.angular/
+*.tsbuildinfo
+
+# OBS plugin builds (obs-plugintemplate)
+obs-plugin/build*/
+obs-plugin/.deps/
+obs-plugin/release/
+
+# Runtime data and secrets — NEVER commit
+data/
+secrets*.json
+*.cookie
+*.ini
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
