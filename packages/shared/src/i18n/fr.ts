@@ -28,6 +28,7 @@ export const fr = {
     httpError: (site: string, status: number): string =>
       `${site} a répondu avec une erreur HTTP ${status}.`,
     replayFile: (path: string): string => `Fichier de rejeu introuvable ou illisible : ${path}`,
+    internal: (detail: string): string => `Erreur interne : ${detail}`,
     connectionOk: (tournament: string, round: string): string =>
       `Connexion réussie : « ${tournament || 'tournoi sans nom'} »${round ? `, ${round}` : ''}.`,
   },
@@ -38,6 +39,30 @@ export const fr = {
       "Le cookie ressemble à un en-tête « Set-Cookie » (expires, path, domain…). Copiez plutôt l'en-tête « Cookie » de la requête (onglet Réseau du navigateur).",
     cookieWithoutPair:
       "Le cookie ne contient aucune paire « nom=valeur ». Recopiez toute la valeur de l'en-tête « Cookie ».",
+  },
+  storage: {
+    unreadable: (file: string, detail: string): string =>
+      `Fichier de données illisible (${file}) : ${detail}`,
+    undecipherable: (file: string): string =>
+      `Impossible de déchiffrer ${file} : la clé « secret.key » ne correspond pas ou le fichier est abîmé.`,
+    invalidKey: (file: string): string =>
+      `Clé de chiffrement invalide (${file}) : elle doit faire 32 octets.`,
+  },
+  sources: {
+    notFound: (id: string): string => `Source introuvable : ${id}`,
+    unknownProvider: (id: string): string => `Type de source inconnu : ${id}`,
+    loginUnsupported:
+      'Cette source ne permet pas la connexion par navigateur (source en mode rejeu ?).',
+  },
+  browser: {
+    notFound:
+      'Aucun navigateur compatible trouvé (Edge, Chrome ou Chromium). Indiquez son chemin dans la variable TEXTE_DISTANT_BROWSER.',
+    launchFailed: (detail: string): string => `Impossible d'ouvrir le navigateur : ${detail}`,
+    closed: 'La fenêtre a été fermée avant la fin de la connexion.',
+    timeout: "La connexion n'a pas été terminée dans le temps imparti.",
+    notLoggedIn: 'La session enregistrée a expiré : reconnectez-vous.',
+    busy: 'Une connexion est déjà en cours pour cette source.',
+    success: 'Connexion réussie : cookie enregistré.',
   },
   getpaird: {
     missingUrl: "Renseignez l'URL de l'overlay getpaird.",

@@ -11,6 +11,7 @@ export const PROVIDER_ERROR_CODES = [
   'PARSE',
   'INVALID_CONFIG',
   'REPLAY_FILE',
+  'INTERNAL',
 ] as const;
 
 export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number] | `HTTP_${number}`;

@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "start": "node dist/index.js",
-    "inspect": "tsx --conditions=source src/cli/inspect.ts"
+    "inspect": "tsx --conditions=source src/cli/inspect.ts",
+    "cli": "tsx --conditions=source src/cli/main.ts"
   },
   "dependencies": {
     "@texte-distant/shared": "workspace:*",

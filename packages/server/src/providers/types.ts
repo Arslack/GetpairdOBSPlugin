@@ -42,6 +42,20 @@ export interface ProviderInstance {
   fetch(signal: AbortSignal): Promise<TournamentSnapshot>;
   testConnection(): Promise<ConnectionTestResult>;
   dispose(): Promise<void>;
+  /**
+   * Current values of the secret fields when the site refreshes them (e.g. session cookie
+   * renewed through `Set-Cookie`), so that they can be saved.
+   */
+  currentSecrets?(): Record<string, string>;
+}
+
+/** Where to log in with a browser, and which secret field receives the cookies. */
+export interface BrowserLoginTarget {
+  /** Page opened in the browser (the site redirects it to its login page if needed). */
+  startUrl: string;
+  /** URL whose cookies are collected once logged in. */
+  cookieUrl: string;
+  secretField: string;
 }
 
 /** A pairing site the server can read. Add one by registering it in `registry.ts`. */
@@ -53,4 +67,6 @@ export interface ProviderDefinition<C extends Record<string, unknown>> {
   /** Configuration keys stored in secrets.json and masked in the interface. */
   secretFields: readonly (keyof C & string)[];
   create(config: C, deps?: Partial<ProviderDeps>): ProviderInstance;
+  /** Browser login support for this configuration (`null` when not applicable). */
+  browserLogin?(config: C): BrowserLoginTarget | null;
 }
