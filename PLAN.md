@@ -108,6 +108,14 @@ Principes :
 
 ⚠️ À vérifier sur des JSON réels (`fixtures/`) : valeur exacte de `tournament.game` pour MTG, types exacts (nombres / chaînes), présence d'autres clés dans `life`.
 
+Constaté sur un JSON réel (M1, `fixtures/getpaird/round-active-life.json`) :
+- `tournament.game` = `"Magic: The Gathering"`, `format` = `"Duel Commander"`, `mode` = `"1v1"` ;
+- identifiants, tables, scores et `round_number` sont des **nombres** ; noms et bilans (`"1-0"`) des chaînes ;
+- `round` contient aussi `id`, `timer_minutes` et `timer_buffer_until` (gardés dans `raw`) ;
+- un pairing de `featured_slots` **embarque aussi sa propre `life`** (`players`, `updated_at`) : utilisée si la liste globale ne contient pas le match ;
+- `life` par joueur : `registration_id`, `life`, `poison` ; le provider garde tout autre compteur numérique ;
+- autres clés : `featured` (null), `multiplayer_pairings` (vide en 1v1, non géré en V1), `reveal_archetypes`, `config.slots`, et `p*_profile_url`, `p*_list_submission_id`, `is_featured`, `table_end`, `bracket_side` dans les pairings.
+
 ### 6.2 Comportements à reprendre du script
 
 - En-tête `Accept: application/json`, timeout 15 s, décodage UTF-8 explicite.

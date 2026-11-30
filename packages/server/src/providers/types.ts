@@ -1,0 +1,57 @@
+import type {
+  ProviderErrorCode,
+  ProviderErrorInfo,
+  TournamentSnapshot,
+} from '@texte-distant/shared';
+import type { z } from 'zod';
+
+/** Error raised by a provider; `message` is in French and can be shown as-is in the dock. */
+export class ProviderError extends Error {
+  override readonly name = 'ProviderError';
+
+  constructor(
+    readonly code: ProviderErrorCode,
+    message: string,
+    readonly retryAfterSec?: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+
+  toInfo(): ProviderErrorInfo {
+    return this.retryAfterSec === undefined
+      ? { code: this.code, message: this.message }
+      : { code: this.code, message: this.message, retryAfterSec: this.retryAfterSec };
+  }
+}
+
+/** Side effects a provider needs, injectable for tests. */
+export interface ProviderDeps {
+  fetch: typeof globalThis.fetch;
+  readFile: (path: string) => Promise<string>;
+  now: () => Date;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  message: string;
+}
+
+/** A configured provider, polled by one Source (PLAN.md §8). */
+export interface ProviderInstance {
+  /** Fetches and normalizes the current state; throws `ProviderError`, or the abort reason if `signal` aborts. */
+  fetch(signal: AbortSignal): Promise<TournamentSnapshot>;
+  testConnection(): Promise<ConnectionTestResult>;
+  dispose(): Promise<void>;
+}
+
+/** A pairing site the server can read. Add one by registering it in `registry.ts`. */
+export interface ProviderDefinition<C extends Record<string, unknown>> {
+  id: string;
+  displayName: string;
+  /** Validates the configuration entered in the dock. */
+  configSchema: z.ZodType<C>;
+  /** Configuration keys stored in secrets.json and masked in the interface. */
+  secretFields: readonly (keyof C & string)[];
+  create(config: C, deps?: Partial<ProviderDeps>): ProviderInstance;
+}
