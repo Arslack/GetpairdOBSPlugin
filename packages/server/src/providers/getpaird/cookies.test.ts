@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ProviderError } from '../types.js';
 import { CookieJar, parseCookieInput } from './cookies.js';
 
 function expectConfigError(input: string): void {
-  try {
-    parseCookieInput(input);
-    expect.unreachable('should have thrown');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ProviderError);
-    expect((error as ProviderError).code).toBe('INVALID_CONFIG');
-  }
+  expect(() => parseCookieInput(input)).toThrow(
+    expect.objectContaining({ name: 'ProviderError', code: 'INVALID_CONFIG' }),
+  );
 }
 
 describe('parseCookieInput', () => {
@@ -83,6 +78,12 @@ describe('CookieJar', () => {
       now,
     );
     expect(jar.header()).toBe('session=new; extra=1');
+  });
+
+  it('ignores an empty or invalid Max-Age instead of deleting the cookie', () => {
+    const jar = new CookieJar(new Map([['session', 'old']]));
+    jar.update(['session=new; Max-Age=; Path=/', 'other=1; Max-Age=abc'], now);
+    expect(jar.header()).toBe('session=new; other=1');
   });
 
   it('goes back to the configured cookies on reset', () => {

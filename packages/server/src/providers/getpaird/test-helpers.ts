@@ -14,7 +14,7 @@ export function loadFixture(name: string): Record<string, unknown> {
 export interface RecordedRequest {
   url: string;
   headers: Headers;
-  redirect: RequestInit['redirect'];
+  redirect: Request['redirect'];
 }
 
 type FakeReply = Response | ((request: RecordedRequest) => Response | Promise<Response>);
@@ -26,12 +26,8 @@ export function fakeFetch(...replies: FakeReply[]): {
 } {
   const requests: RecordedRequest[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const request: RecordedRequest = {
-      url,
-      headers: new Headers(init?.headers),
-      redirect: init?.redirect,
-    };
+    const { url, headers, redirect } = new Request(input, init);
+    const request: RecordedRequest = { url, headers, redirect };
     requests.push(request);
     const reply = replies.shift();
     if (reply === undefined) throw new Error(`Unexpected request to ${url}`);

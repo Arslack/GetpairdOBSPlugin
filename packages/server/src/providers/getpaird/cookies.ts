@@ -3,6 +3,13 @@ import { ProviderError } from '../types.js';
 
 const SET_COOKIE_ATTRIBUTE = /(^|;)\s*(expires|max-age|path|domain|samesite)\s*=/i;
 
+/** Splits "name=value" (value may contain "="); `null` without a name. */
+function splitPair(text: string): [name: string, value: string] | null {
+  const eq = text.indexOf('=');
+  const name = eq < 0 ? '' : text.slice(0, eq).trim();
+  return name === '' ? null : [name, text.slice(eq + 1).trim()];
+}
+
 /**
  * Parses the "Cookie" request header value pasted by the user ("a=1; b=2").
  * Accepts a leading "Cookie:" and rejects a "Set-Cookie" response header.
@@ -10,18 +17,17 @@ const SET_COOKIE_ATTRIBUTE = /(^|;)\s*(expires|max-age|path|domain|samesite)\s*=
  */
 export function parseCookieInput(input: string): Map<string, string> {
   const value = input.replace(/^\s*cookie\s*:\s*/i, '').trim();
-  const cookies = new Map<string, string>();
-  if (value === '') return cookies;
+  if (value === '') return new Map();
 
   if (SET_COOKIE_ATTRIBUTE.test(value)) {
     throw new ProviderError('INVALID_CONFIG', fr.config.cookieLooksLikeSetCookie);
   }
-  for (const part of value.split(';')) {
-    const eq = part.indexOf('=');
-    if (eq < 1) continue;
-    const name = part.slice(0, eq).trim();
-    if (name !== '') cookies.set(name, part.slice(eq + 1).trim());
-  }
+  const cookies = new Map(
+    value
+      .split(';')
+      .map(splitPair)
+      .filter((pair) => pair !== null),
+  );
   if (cookies.size === 0) {
     throw new ProviderError('INVALID_CONFIG', fr.config.cookieWithoutPair);
   }
@@ -33,16 +39,15 @@ export function parseCookieInput(input: string): Map<string, string> {
  * values the site refreshes through `Set-Cookie`.
  */
 export class CookieJar {
-  private readonly cookies = new Map<string, string>();
+  private cookies: Map<string, string>;
 
   constructor(private readonly initial: ReadonlyMap<string, string>) {
-    this.reset();
+    this.cookies = new Map(initial);
   }
 
   /** Goes back to the configured cookies (after a rejection or a login redirect). */
   reset(): void {
-    this.cookies.clear();
-    for (const [name, value] of this.initial) this.cookies.set(name, value);
+    this.cookies = new Map(this.initial);
   }
 
   get hasConfiguredCookie(): boolean {
@@ -58,26 +63,28 @@ export class CookieJar {
   /** Applies the `Set-Cookie` headers of a response. */
   update(setCookieHeaders: readonly string[], now: Date = new Date()): void {
     for (const header of setCookieHeaders) {
-      const [pair = '', ...attributes] = header.split(';');
-      const eq = pair.indexOf('=');
-      if (eq < 1) continue;
-      const name = pair.slice(0, eq).trim();
-      const value = pair.slice(eq + 1).trim();
-      if (isExpired(attributes, now)) this.cookies.delete(name);
-      else this.cookies.set(name, value);
+      const [first = '', ...attributes] = header.split(';');
+      const pair = splitPair(first);
+      if (pair === null) continue;
+      if (isExpired(attributes, now)) this.cookies.delete(pair[0]);
+      else this.cookies.set(...pair);
     }
   }
 }
 
 function isExpired(attributes: readonly string[], now: Date): boolean {
   for (const attribute of attributes) {
-    const eq = attribute.indexOf('=');
-    const key = (eq < 0 ? attribute : attribute.slice(0, eq)).trim().toLowerCase();
-    const value = eq < 0 ? '' : attribute.slice(eq + 1).trim();
-    if (key === 'max-age' && Number(value) <= 0) return true;
-    if (key === 'expires') {
-      const time = Date.parse(value);
-      if (!Number.isNaN(time) && time <= now.getTime()) return true;
+    const [key, value] = splitPair(attribute) ?? ['', ''];
+    switch (key.toLowerCase()) {
+      case 'max-age':
+        // An empty or invalid Max-Age is ignored (RFC 6265 §5.2.2).
+        if (/^-?\d+$/.test(value) && Number(value) <= 0) return true;
+        break;
+      case 'expires': {
+        const time = Date.parse(value);
+        if (!Number.isNaN(time) && time <= now.getTime()) return true;
+        break;
+      }
     }
   }
   return false;

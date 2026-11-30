@@ -19,9 +19,8 @@ export class ProviderError extends Error {
   }
 
   toInfo(): ProviderErrorInfo {
-    return this.retryAfterSec === undefined
-      ? { code: this.code, message: this.message }
-      : { code: this.code, message: this.message, retryAfterSec: this.retryAfterSec };
+    const { code, message, retryAfterSec } = this;
+    return retryAfterSec === undefined ? { code, message } : { code, message, retryAfterSec };
   }
 }
 

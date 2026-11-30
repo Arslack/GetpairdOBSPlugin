@@ -8,10 +8,9 @@
  * it never ends up in the shell history.
  */
 import { resolve } from 'node:path';
-import type { MatchPlayer, TournamentSnapshot } from '@texte-distant/shared';
-import { GetpairdInstance, getpairdConfigSchema } from '../providers/getpaird/provider.js';
+import { FEATURED_SLOTS, type MatchPlayer, type TournamentSnapshot } from '@texte-distant/shared';
+import { createDefaultRegistry } from '../providers/registry.js';
 import { ProviderError } from '../providers/types.js';
-import { z } from 'zod';
 
 function player(p: MatchPlayer | null): string {
   if (p === null) return '(bye)';
@@ -28,7 +27,7 @@ function print(s: TournamentSnapshot): void {
     `Ronde     : ${r.label || '—'} (${r.status || '—'}) fin ${r.timerEndsAt ?? '—'}` +
       (r.timerPausedRemainingSec === null ? '' : `, en pause : ${r.timerPausedRemainingSec} s`),
   );
-  for (const slot of [1, 2, 3] as const) {
+  for (const slot of FEATURED_SLOTS) {
     const pairing = s.pairings.find((p) => p.id === s.featured[slot]);
     console.log(
       `Slot ${slot}    : ${pairing ? `table ${pairing.table ?? '?'} — ${player(pairing.p1)} vs ${player(pairing.p2)}` : '—'}`,
@@ -55,24 +54,20 @@ async function main(): Promise<number> {
     return 2;
   }
   const isUrl = /^https?:\/\//i.test(target);
+  const config = isUrl
+    ? { mode: 'live', url: target, cookie: process.env['GETPAIRD_COOKIE'] ?? '' }
+    : { mode: 'replay', replayFile: resolve(process.env['INIT_CWD'] ?? process.cwd(), target) };
+  const provider = createDefaultRegistry().get('getpaird');
+  if (provider === undefined) throw new Error('getpaird provider is not registered');
   try {
-    const config = getpairdConfigSchema.parse(
-      isUrl
-        ? { mode: 'live', url: target, cookie: process.env['GETPAIRD_COOKIE'] ?? '' }
-        : { mode: 'replay', replayFile: resolve(process.env['INIT_CWD'] ?? process.cwd(), target) },
-    );
     const started = performance.now();
-    const snapshot = await new GetpairdInstance(config).fetch(new AbortController().signal);
+    const snapshot = await provider.create(config).fetch(new AbortController().signal);
     print(snapshot);
     console.log(`(lu en ${Math.round(performance.now() - started)} ms)`);
     return 0;
   } catch (error) {
     if (error instanceof ProviderError) {
       console.error(`Erreur ${error.code} : ${error.message}`);
-      return 1;
-    }
-    if (error instanceof z.ZodError) {
-      console.error(`Configuration invalide : ${error.issues.map((i) => i.message).join(' ')}`);
       return 1;
     }
     throw error;

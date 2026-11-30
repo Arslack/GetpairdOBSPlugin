@@ -43,8 +43,8 @@ describe('getpairdConfigSchema', () => {
 
   it.each([
     [{}, "Renseignez l'URL de l'overlay getpaird."],
-    [{ url: 'getpaird.io/overlay/x/data' }, "URL d'overlay invalide"],
-    [{ url: 'ftp://getpaird.io/x' }, "URL d'overlay invalide"],
+    [{ url: 'getpaird.io/overlay/x/data' }, 'URL invalide'],
+    [{ url: 'ftp://getpaird.io/x' }, 'URL invalide'],
     [{ mode: 'replay' }, 'Renseignez le fichier JSON à rejouer.'],
   ])('rejects %j with a French message', (input, message) => {
     const result = getpairdConfigSchema.safeParse(input);
@@ -111,6 +111,45 @@ describe('GetpairdInstance — live mode', () => {
     expect(requests[1]?.headers.has('cookie')).toBe(false);
   });
 
+  it('never sends the cookie over plain HTTP, even on the same host', async () => {
+    const { fetch, requests } = fakeFetch(
+      new Response(null, {
+        status: 301,
+        headers: { location: 'http://getpaird.io/overlay/test-token/data' },
+      }),
+      jsonResponse({}),
+    );
+    await live(fetch, 'session=abc').fetch(signal());
+    expect(requests[1]?.url).toBe('http://getpaird.io/overlay/test-token/data');
+    expect(requests[1]?.headers.has('cookie')).toBe(false);
+  });
+
+  it('only treats a whole "/login" path segment as the login page', async () => {
+    const { fetch, requests } = fakeFetch(
+      new Response(null, { status: 302, headers: { location: '/login-help/data' } }),
+      jsonResponse({ tournament: { name: 'OK' } }),
+    );
+    expect((await live(fetch).fetch(signal())).tournament.name).toBe('OK');
+    expect(requests[1]?.url).toBe('https://getpaird.io/login-help/data');
+  });
+
+  it.each([
+    ['a redirect', 302, { location: '/overlay/test-token/data?v=2' }],
+    ['an error', 403, {}],
+  ])('releases the body of %s it does not read', async (_label, status, headers) => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const { fetch } = fakeFetch(new Response(body, { status, headers }), jsonResponse({}));
+    await live(fetch)
+      .fetch(signal())
+      .catch(() => undefined);
+    expect(cancelled).toBe(true);
+  });
+
   it('reports LOGIN_REDIRECT and resets the jar when redirected to the login page', async () => {
     const toLogin = new Response(null, { status: 302, headers: { location: '/login' } });
     toLogin.headers.append('set-cookie', 'session=guest');
@@ -130,7 +169,7 @@ describe('GetpairdInstance — live mode', () => {
       new Response(null, { status: 302, headers: { location: '/login' } }),
     );
     const error = await fetchError(live(fetch));
-    expect(error.message).toContain("Lien d'overlay inaccessible");
+    expect(error.message).toContain('Accès impossible : getpaird redirige');
   });
 
   it.each([401, 403])('reports AUTH_REJECTED on HTTP %i', async (status) => {

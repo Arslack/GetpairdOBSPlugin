@@ -128,6 +128,27 @@ describe('normalizeGetpaird — variants', () => {
     expect(featured?.p2?.counters).toEqual({ life: 14, poison: 0 });
   });
 
+  it('keeps the embedded life of featured matches that have no id, without mixing them', () => {
+    const lifeOf = (p1: number, p2: number) => ({
+      players: [
+        { registration_id: 1, life: p1 },
+        { registration_id: 2, life: p2 },
+      ],
+    });
+    const match = { p1_id: 1, p2_id: 2, p1: 'A', p2: 'B' };
+    const snapshot = normalize({
+      featured_slots: {
+        1: { ...match, life: lifeOf(20, 18) },
+        2: { ...match, life: lifeOf(7, 3) },
+      },
+    });
+    const counters = snapshot.pairings.map((p) => [p.p1.counters, p.p2?.counters]);
+    expect(counters).toEqual([
+      [{ life: 20 }, { life: 18 }],
+      [{ life: 7 }, { life: 3 }],
+    ]);
+  });
+
   it('keeps every counter getpaird sends, not only life and poison', () => {
     const raw = loadFixture(FIXTURE);
     const life = raw['life'] as Record<string, { players: Record<string, unknown>[] }>;
@@ -207,11 +228,7 @@ describe('normalizeGetpaird — variants', () => {
   });
 
   it.each([null, 'text', 42, [], [{}]])('rejects a response that is not an object: %j', (raw) => {
+    expect(() => normalize(raw)).toThrow(expect.objectContaining({ code: 'PARSE' }));
     expect(() => normalize(raw)).toThrow(ProviderError);
-    try {
-      normalize(raw);
-    } catch (error) {
-      expect((error as ProviderError).code).toBe('PARSE');
-    }
   });
 });

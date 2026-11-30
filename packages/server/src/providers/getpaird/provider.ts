@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { fr, httpErrorCode, type TournamentSnapshot } from '@texte-distant/shared';
+import { fr, type TournamentSnapshot } from '@texte-distant/shared';
 import { z } from 'zod';
 import {
   ProviderError,
@@ -9,11 +9,13 @@ import {
   type ProviderInstance,
 } from '../types.js';
 import { CookieJar, parseCookieInput } from './cookies.js';
-import { normalizeGetpaird } from './normalize.js';
+import { normalizeGetpaird, SITE } from './normalize.js';
 
-export const GETPAIRD_TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 5;
 const DEFAULT_RETRY_AFTER_SEC = 10;
+/** Explicit UTF-8 decoding, whatever the announced charset; also drops a BOM. */
+const UTF8 = new TextDecoder('utf-8');
 
 /**
  * - `live`: polls the overlay "data" URL (`https://getpaird.io/overlay/<token>/data`);
@@ -39,7 +41,7 @@ export const getpairdConfigSchema = z
       return;
     }
     if (config.url === '') {
-      ctx.addIssue({ code: 'custom', path: ['url'], message: fr.config.missingUrl });
+      ctx.addIssue({ code: 'custom', path: ['url'], message: fr.getpaird.missingUrl });
     } else if (!/^https?:\/\/[^/\s]+/i.test(config.url) || !URL.canParse(config.url)) {
       ctx.addIssue({ code: 'custom', path: ['url'], message: fr.config.invalidUrl });
     }
@@ -48,12 +50,13 @@ export const getpairdConfigSchema = z
 export type GetpairdConfig = z.output<typeof getpairdConfigSchema>;
 
 export interface GetpairdOptions {
+  /** Request timeout; 15 s by default. */
   timeoutMs?: number;
 }
 
 export const getpairdProvider: ProviderDefinition<GetpairdConfig> = {
   id: 'getpaird',
-  displayName: 'getpaird',
+  displayName: SITE,
   configSchema: getpairdConfigSchema,
   secretFields: ['cookie'],
   create: (config, deps) => new GetpairdInstance(config, deps),
@@ -63,6 +66,8 @@ export class GetpairdInstance implements ProviderInstance {
   private readonly deps: ProviderDeps;
   private readonly jar: CookieJar;
   private readonly timeoutMs: number;
+  /** Origin the cookies belong to; they are never sent elsewhere. */
+  private readonly origin: string;
 
   constructor(
     private readonly config: GetpairdConfig,
@@ -74,7 +79,8 @@ export class GetpairdInstance implements ProviderInstance {
       readFile: deps.readFile ?? ((path) => readFile(path, 'utf8')),
       now: deps.now ?? (() => new Date()),
     };
-    this.timeoutMs = options.timeoutMs ?? GETPAIRD_TIMEOUT_MS;
+    this.timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
+    this.origin = config.mode === 'live' ? new URL(config.url).origin : '';
     // Validated here so that a bad cookie is reported before the first request.
     this.jar = new CookieJar(config.mode === 'live' ? parseCookieInput(config.cookie) : new Map());
   }
@@ -86,7 +92,7 @@ export class GetpairdInstance implements ProviderInstance {
     try {
       json = JSON.parse(text);
     } catch (error) {
-      throw new ProviderError('PARSE', fr.provider.parse(), undefined, { cause: error });
+      throw new ProviderError('PARSE', fr.provider.parse(SITE), undefined, { cause: error });
     }
     return normalizeGetpaird(json, this.deps.now());
   }
@@ -111,111 +117,123 @@ export class GetpairdInstance implements ProviderInstance {
 
   private async readReplay(): Promise<string> {
     try {
-      return stripBom(await this.deps.readFile(this.config.replayFile));
+      const text = await this.deps.readFile(this.config.replayFile);
+      return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
     } catch (error) {
       throw new ProviderError(
         'REPLAY_FILE',
         fr.provider.replayFile(this.config.replayFile),
         undefined,
-        {
-          cause: error,
-        },
+        { cause: error },
       );
     }
   }
 
+  /** The login page swaps our cookies for a guest session: start again from the config. */
+  private loginRedirectError(): ProviderError {
+    this.jar.reset();
+    return new ProviderError(
+      'LOGIN_REDIRECT',
+      fr.provider.loginRedirect(SITE, this.jar.hasConfiguredCookie),
+    );
+  }
+
   private async fetchLive(signal: AbortSignal): Promise<string> {
-    const timeout = AbortSignal.timeout(this.timeoutMs);
-    const combined = AbortSignal.any([signal, timeout]);
-    const host = new URL(this.config.url).host;
-    const hasCookie = this.jar.hasConfiguredCookie;
+    // One controller per request, aborted by the caller or by the timeout.
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+    const onAbort = () => controller.abort(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
 
     try {
-      let url = this.config.url;
-      for (let redirects = 0; ; redirects++) {
-        const sameHost = new URL(url).host === host;
-        const headers = new Headers({ Accept: 'application/json' });
-        const cookie = sameHost ? this.jar.header() : undefined;
-        if (cookie !== undefined) headers.set('Cookie', cookie);
-
-        const response = await this.deps.fetch(url, {
-          headers,
-          redirect: 'manual',
-          signal: combined,
-        });
-        if (sameHost) this.jar.update(response.headers.getSetCookie(), this.deps.now());
-
-        const location = response.headers.get('location');
-        if (response.status >= 300 && response.status < 400 && location !== null) {
-          const next = new URL(location, url);
-          if (isLoginPage(next)) {
-            // The login page swaps our cookies for a guest session: start again from the config.
-            this.jar.reset();
-            throw new ProviderError('LOGIN_REDIRECT', fr.provider.loginRedirect(hasCookie));
-          }
-          if (redirects >= MAX_REDIRECTS) {
-            throw new ProviderError('NETWORK', fr.provider.tooManyRedirects());
-          }
-          url = next.href;
-          continue;
-        }
-
-        if (response.url !== '' && isLoginPage(new URL(response.url))) {
-          this.jar.reset();
-          throw new ProviderError('LOGIN_REDIRECT', fr.provider.loginRedirect(hasCookie));
-        }
-        if (response.status === 401 || response.status === 403) {
-          this.jar.reset();
-          throw new ProviderError(
-            'AUTH_REJECTED',
-            fr.provider.authRejected(response.status, hasCookie),
-          );
-        }
-        if (response.status === 429) {
-          const retryAfter = parseRetryAfter(response.headers.get('retry-after'), this.deps.now());
-          throw new ProviderError(
-            httpErrorCode(429),
-            fr.provider.rateLimited(retryAfter),
-            retryAfter,
-          );
-        }
-        if (!response.ok) {
-          throw new ProviderError(
-            httpErrorCode(response.status),
-            fr.provider.httpError(response.status),
-          );
-        }
-
-        // Explicit UTF-8 decoding, whatever the announced charset.
-        const text = stripBom(new TextDecoder('utf-8').decode(await response.arrayBuffer()));
-        if (!/^\s*[{[]/.test(text)) {
-          throw new ProviderError(
-            'NOT_JSON',
-            fr.provider.notJson(response.headers.get('content-type') ?? ''),
-          );
-        }
-        return text;
-      }
+      return await this.request(controller.signal);
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       if (signal.aborted) throw signal.reason;
-      if (timeout.aborted) {
+      if (timedOut) {
         throw new ProviderError(
           'TIMEOUT',
-          fr.provider.timeout(Math.round(this.timeoutMs / 1000)),
+          fr.provider.timeout(SITE, Math.round(this.timeoutMs / 1000)),
           undefined,
-          {
-            cause: error,
-          },
+          { cause: error },
         );
       }
-      throw new ProviderError('NETWORK', fr.provider.network(), undefined, { cause: error });
+      throw new ProviderError('NETWORK', fr.provider.network(SITE), undefined, { cause: error });
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  private async request(signal: AbortSignal): Promise<string> {
+    const hasCookie = this.jar.hasConfiguredCookie;
+    let url = this.config.url;
+    for (let redirects = 0; ; redirects++) {
+      // Same scheme, host and port: the cookie never leaves for another site nor plain HTTP.
+      const sameOrigin = new URL(url).origin === this.origin;
+      const headers = new Headers({ Accept: 'application/json' });
+      const cookie = sameOrigin ? this.jar.header() : undefined;
+      if (cookie !== undefined) headers.set('Cookie', cookie);
+
+      const response = await this.deps.fetch(url, { headers, redirect: 'manual', signal });
+      if (sameOrigin) this.jar.update(response.headers.getSetCookie(), this.deps.now());
+      // Release the connection of any response whose body we will not read.
+      if (!response.ok) await response.body?.cancel().catch(() => undefined);
+
+      const location = response.headers.get('location');
+      if (response.status >= 300 && response.status < 400 && location !== null) {
+        const next = new URL(location, url);
+        if (isLoginPage(next)) throw this.loginRedirectError();
+        if (redirects >= MAX_REDIRECTS) {
+          throw new ProviderError('NETWORK', fr.provider.tooManyRedirects(SITE));
+        }
+        url = next.href;
+        continue;
+      }
+
+      if (response.url !== '' && isLoginPage(new URL(response.url))) {
+        await response.body?.cancel().catch(() => undefined);
+        throw this.loginRedirectError();
+      }
+      if (response.status === 401 || response.status === 403) {
+        this.jar.reset();
+        throw new ProviderError(
+          'AUTH_REJECTED',
+          fr.provider.authRejected(SITE, response.status, hasCookie),
+        );
+      }
+      if (response.status === 429) {
+        const retryAfter = parseRetryAfter(response.headers.get('retry-after'), this.deps.now());
+        throw new ProviderError('HTTP_429', fr.provider.rateLimited(SITE, retryAfter), retryAfter);
+      }
+      if (!response.ok) {
+        throw new ProviderError(
+          `HTTP_${response.status}`,
+          fr.provider.httpError(SITE, response.status),
+        );
+      }
+
+      const text = UTF8.decode(await response.arrayBuffer());
+      if (!/^\s*[{[]/.test(text)) {
+        const contentType = response.headers.get('content-type') ?? '';
+        throw new ProviderError(
+          'NOT_JSON',
+          fr.provider.notJson(SITE, contentType) + fr.getpaird.dataUrlHint,
+        );
+      }
+      return text;
     }
   }
 }
 
+/** `/login` as a whole path segment (`/login`, `/fr/login/`), not `/login-help`. */
 function isLoginPage(url: URL): boolean {
-  return /\/login/i.test(url.pathname);
+  return /\/login(\/|$)/i.test(url.pathname);
 }
 
 /** `Retry-After` in seconds or as an HTTP date; 10 s when absent or invalid. */
@@ -226,8 +244,4 @@ export function parseRetryAfter(value: string | null, now: Date): number {
   const date = Date.parse(value);
   if (Number.isNaN(date)) return DEFAULT_RETRY_AFTER_SEC;
   return Math.max(1, Math.ceil((date - now.getTime()) / 1000));
-}
-
-function stripBom(text: string): string {
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }

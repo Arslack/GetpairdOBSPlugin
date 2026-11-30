@@ -16,6 +16,9 @@ import { ProviderError } from '../types.js';
  * failing the whole poll. Only a response that is not a JSON object is rejected.
  */
 
+/** Name of the site in user-facing messages. */
+export const SITE = 'getpaird';
+
 type JsonObject = Record<string, unknown>;
 
 const jsonObject = z.record(z.string(), z.unknown());
@@ -33,20 +36,20 @@ const responseSchema = z.looseObject({
 
 export function normalizeGetpaird(raw: unknown, fetchedAt: Date): TournamentSnapshot {
   const parsed = responseSchema.safeParse(raw);
-  if (!parsed.success || Array.isArray(raw)) {
-    throw new ProviderError('PARSE', fr.provider.parse());
-  }
+  if (!parsed.success) throw new ProviderError('PARSE', fr.provider.parse(SITE));
   const data = parsed.data;
   const tournament = data.tournament ?? {};
   const round = data.round ?? {};
   const featuredSlots = isObject(data.featured_slots) ? data.featured_slots : {};
 
   // Life is listed globally under "pairing:<id>"; featured slots also embed it, which is
-  // used when the global list lacks the match.
+  // used when the global list lacks the match (see `normalizePairing` for slots without id).
   const lifeMap: JsonObject = {};
   for (const item of Object.values(featuredSlots)) {
-    if (isObject(item) && isObject(item['life']))
-      lifeMap[`pairing:${toText(item['id'])}`] = item['life'];
+    const id = isObject(item) ? toText(item['id']) : '';
+    if (id !== '' && isObject(item) && isObject(item['life'])) {
+      lifeMap[`pairing:${id}`] = item['life'];
+    }
   }
   if (isObject(data.life)) Object.assign(lifeMap, data.life);
 
@@ -102,7 +105,7 @@ export function normalizeGetpaird(raw: unknown, fetchedAt: Date): TournamentSnap
 
 function normalizePairing(item: JsonObject, lifeMap: JsonObject, index: number): Pairing {
   const id = toText(item['id']) || `#${index}`;
-  const entry = lifeMap[`pairing:${id}`];
+  const entry = lifeMap[`pairing:${id}`] ?? item['life'];
   const life = isObject(entry) ? entry : null;
   const bye = item['bye'] === true || item['bye'] === 1 || item['bye'] === 'true';
   const hasP2 = !bye && (toText(item['p2']) !== '' || toText(item['p2_id']) !== '');

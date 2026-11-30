@@ -1,3 +1,4 @@
+import { fr } from '@texte-distant/shared';
 import { describe, expect, it } from 'vitest';
 import { getpairdProvider } from './getpaird/provider.js';
 import { createDefaultRegistry, ProviderRegistry } from './registry.js';
@@ -19,13 +20,9 @@ describe('ProviderRegistry', () => {
   it('validates the raw configuration before creating an instance', () => {
     const provider = createDefaultRegistry().get('getpaird');
     expect(provider?.create({ url: 'https://getpaird.io/overlay/x/data' })).toBeDefined();
-    try {
-      provider?.create({ url: 'pas une url' });
-      expect.unreachable('should have thrown');
-    } catch (error) {
-      expect(error).toBeInstanceOf(ProviderError);
-      expect((error as ProviderError).code).toBe('INVALID_CONFIG');
-      expect((error as ProviderError).message).toContain("URL d'overlay invalide");
-    }
+    expect(() => provider?.create({ url: 'pas une url' })).toThrow(
+      expect.objectContaining({ code: 'INVALID_CONFIG', message: fr.config.invalidUrl }),
+    );
+    expect(() => provider?.create({ url: 'pas une url' })).toThrow(ProviderError);
   });
 });
