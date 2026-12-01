@@ -21,11 +21,11 @@ describe('findBrowser', () => {
     PATH: '/usr/local/bin:/usr/bin',
   };
 
-  it('prefers Edge on Windows, then Chrome', () => {
+  it('prefers Chrome on Windows, with Edge as a fallback', () => {
     const edge = 'C:\\PF86\\Microsoft\\Edge\\Application\\msedge.exe';
     const chrome = 'C:\\LA\\Google\\Chrome\\Application\\chrome.exe';
-    expect(findBrowser(env, 'win32', (f) => f === edge || f === chrome)).toBe(edge);
-    expect(findBrowser(env, 'win32', (f) => f === chrome)).toBe(chrome);
+    expect(findBrowser(env, 'win32', (f) => f === edge || f === chrome)).toBe(chrome);
+    expect(findBrowser(env, 'win32', (f) => f === edge)).toBe(edge);
   });
 
   it('searches Chrome / Chromium in the PATH on Linux', () => {
@@ -94,6 +94,13 @@ describe('CdpConnection', () => {
     await expect(pending).rejects.toThrow(/closed/);
     await expect(cdp.send('B')).rejects.toThrow(/closed/);
   });
+
+  it('gives up on a request the browser never answers', async () => {
+    const socket = new FakeSocket();
+    const cdp = new CdpConnection(socket, { timeoutMs: 10 });
+    await expect(cdp.send('Storage.getCookies')).rejects.toThrow(/timed out/);
+    socket.reply({ id: 1, result: {} }); // late answer: ignored
+  });
 });
 
 describe('BrowserLoginService', () => {
@@ -159,6 +166,30 @@ describe('BrowserLoginService', () => {
       profileDir: path.join(dir, 'browser-profiles', 's1'),
     });
     expect(browser.closed()).toBe(1);
+  });
+
+  it('keeps waiting when the site rejects a set of cookies outright', async () => {
+    const browser = fakeBrowser([session('bad'), session('logged')]);
+    const result = await service(browser).login(
+      's1',
+      TARGET,
+      (cookie) =>
+        cookie.endsWith('bad') ? Promise.reject(new Error('malformed')) : Promise.resolve(true),
+      { interactive: true },
+    );
+    expect(result).toMatchObject({ ok: true, cookie: 'getpaird_session=logged' });
+  });
+
+  it('cancels a login in progress and closes its window', async () => {
+    const browser = fakeBrowser([session('guest')]);
+    const login = service(browser);
+    const pending = login.login('s1', TARGET, () => Promise.resolve(false), {
+      interactive: true,
+    });
+    await login.cancel('s1');
+    expect(await pending).toMatchObject({ ok: false, reason: 'CANCELLED' });
+    expect(browser.closed()).toBe(1);
+    await login.cancel('s1'); // nothing left to cancel
   });
 
   it('reports a window closed by the user', async () => {

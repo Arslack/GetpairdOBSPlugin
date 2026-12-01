@@ -47,7 +47,7 @@ Un cookie collé à la main peut être fourni à `add` par la variable `GETPAIRD
 À refaire après toute modification de `packages/server/src/browser/` (non couvert par les tests automatiques) :
 
 1. `cli add` avec une vraie URL d'overlay, sans cookie.
-2. `cli login` : une fenêtre Edge/Chrome s'ouvre sur getpaird ; se connecter → la fenêtre se ferme seule et la commande affiche « Connexion réussie ».
+2. `cli login` : une fenêtre Chrome (ou Edge si Chrome est absent) s'ouvre sur getpaird ; se connecter → la fenêtre se ferme seule et la commande affiche « Connexion réussie ».
 3. `cli poll` : état `OK`, timer et slots affichés.
 4. Relancer `cli login` puis fermer la fenêtre sans se connecter → « La fenêtre a été fermée… ».
 5. Simuler un cookie expiré (modifier le cookie via `GETPAIRD_COOKIE` + nouvelle Source, ou attendre l'expiration) pendant `cli poll` → renouvellement silencieux : « Connexion réussie » sans fenêtre, puis `OK`.

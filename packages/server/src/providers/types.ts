@@ -51,7 +51,7 @@ export interface ProviderInstance {
 
 /** Where to log in with a browser, and which secret field receives the cookies. */
 export interface BrowserLoginTarget {
-  /** Page opened in the browser (the site redirects it to its login page if needed). */
+  /** Page opened in the browser, usually the site's login page. */
   startUrl: string;
   /** URL whose cookies are collected once logged in. */
   cookieUrl: string;

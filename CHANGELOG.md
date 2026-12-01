@@ -25,6 +25,6 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Interrogation adaptative par Source (0,5 s en ronde, 5 s sinon), ralentissement sur erreurs,
   respect du 429, état `STARTING` / `OK` / `DEGRADED` / `DOWN` / `STOPPED` et « reconnexion nécessaire ».
 - Timer de ronde `mm:ss` recalculé chaque seconde, même pendant une panne.
-- Connexion à getpaird par une fenêtre Edge / Chrome (profil dédié par Source) et renouvellement
+- Connexion à getpaird par une fenêtre Chrome, ou Edge à défaut (profil dédié par Source) et renouvellement
   silencieux du cookie expiré (au plus toutes les 10 min).
 - Commandes `cli` (`sources`, `add`, `remove`, `login`, `logout`, `poll`) et guide `docs/SOURCES.md`.

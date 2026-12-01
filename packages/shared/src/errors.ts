@@ -16,6 +16,11 @@ export const PROVIDER_ERROR_CODES = [
 
 export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number] | `HTTP_${number}`;
 
+/** Errors meaning the site wants a (new) login: the cookie must be renewed. */
+export function isLoginError(code: ProviderErrorCode): boolean {
+  return code === 'AUTH_REJECTED' || code === 'LOGIN_REDIRECT';
+}
+
 /** Serializable form of a provider error, as sent to the docks. */
 export interface ProviderErrorInfo {
   code: ProviderErrorCode;

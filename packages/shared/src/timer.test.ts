@@ -1,8 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { computeRoundTimer, formatDuration } from './timer.js';
+import { isLoginError } from './errors.js';
+import { computeRoundTimer, formatDuration, isRoundRunning } from './timer.js';
 
 const NOW = new Date('2026-10-30T14:00:00Z');
 const running = (timerEndsAt: string | null) => ({ timerEndsAt, timerPausedRemainingSec: null });
+
+describe('isRoundRunning', () => {
+  it.each([
+    ['active', null, true],
+    ['active', 120, false],
+    ['finished', null, false],
+    ['', null, false],
+  ] as const)('status %j, paused %j → %j', (status, timerPausedRemainingSec, expected) => {
+    expect(isRoundRunning({ status, timerPausedRemainingSec })).toBe(expected);
+  });
+});
+
+describe('isLoginError', () => {
+  it('flags only the errors that need a new login', () => {
+    expect(isLoginError('AUTH_REJECTED')).toBe(true);
+    expect(isLoginError('LOGIN_REDIRECT')).toBe(true);
+    expect(isLoginError('NETWORK')).toBe(false);
+    expect(isLoginError('HTTP_401')).toBe(false);
+  });
+});
 
 describe('formatDuration', () => {
   it.each([

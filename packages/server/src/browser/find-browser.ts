@@ -12,7 +12,8 @@ const LINUX_NAMES = [
 
 /**
  * Chromium-based browser used for the getpaird login window: `TEXTE_DISTANT_BROWSER` if set,
- * otherwise Edge (always present on Windows), Chrome or Chromium. `null` when none is found.
+ * otherwise Chrome (preferred), Chromium, then Edge (always present on Windows) as a fallback.
+ * `null` when none is found.
  */
 export function findBrowser(
   env: NodeJS.ProcessEnv = process.env,
@@ -31,18 +32,18 @@ function candidates(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[]
     );
     return [
       ...bases.map((base) =>
-        path.win32.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.win32.join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'),
       ),
       ...bases.map((base) =>
-        path.win32.join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.win32.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
       ),
     ];
   }
   if (platform === 'darwin') {
     return [
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
       '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     ];
   }
   const dirs = (env['PATH'] ?? '').split(':').filter((dir) => dir !== '');

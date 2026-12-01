@@ -19,8 +19,14 @@ export class CdpConnection {
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
   private closed = false;
+  private readonly timeoutMs: number;
 
-  constructor(private readonly socket: CdpSocket) {
+  /** `timeoutMs`: a browser that stops answering never blocks a caller longer than this. */
+  constructor(
+    private readonly socket: CdpSocket,
+    { timeoutMs = 10_000 }: { timeoutMs?: number } = {},
+  ) {
+    this.timeoutMs = timeoutMs;
     socket.onMessage((data) => this.onMessage(data));
     socket.onClose(() => this.fail(new Error('DevTools connection closed')));
   }
@@ -56,7 +62,20 @@ export class CdpConnection {
     if (this.closed) return Promise.reject(new Error('DevTools connection closed'));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: (result) => resolve(result as T), reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`DevTools request timed out (${method})`));
+      }, this.timeoutMs);
+      this.pending.set(id, {
+        resolve: (result) => {
+          clearTimeout(timer);
+          resolve(result as T);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }

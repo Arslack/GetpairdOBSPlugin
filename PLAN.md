@@ -198,7 +198,7 @@ interface ProviderInstance {
 
 ### 9.1 Connexion navigateur (ajout validé avec l'utilisateur)
 
-- Bouton « Se connecter » (dock, M5) / commande `cli login` (M2) : le serveur ouvre **Edge ou Chrome/Chromium** (`TEXTE_DISTANT_BROWSER` pour un autre chemin) avec un **profil dédié à la Source** (`<données>/browser-profiles/<source>`), sur l'URL de l'overlay ; l'utilisateur se connecte normalement (e-mail, Discord, Google…).
+- Bouton « Se connecter » (dock, M5) / commande `cli login` (M2) : le serveur ouvre **Chrome** (par défaut), sinon Chromium ou Edge (`TEXTE_DISTANT_BROWSER` pour un autre chemin) avec un **profil dédié à la Source** (`<données>/browser-profiles/<source>`), sur l'URL de l'overlay ; l'utilisateur se connecte normalement (e-mail, Discord, Google…).
 - Le serveur lit les cookies par le protocole DevTools (WebSocket intégré à Node, sans Puppeteer) ; dès qu'ils ouvrent l'URL `/data`, il les enregistre dans `secrets.json` et ferme la fenêtre. Abandon si la fenêtre est fermée ou après 5 min.
 - **Renouvellement silencieux** : sur `AUTH_REJECTED` / `LOGIN_REDIRECT`, si un profil existe, le même navigateur est relancé **sans fenêtre** (30 s max) ; au plus une tentative toutes les 10 min par Source. Sinon la Source reste « reconnexion nécessaire ».
 - « Se déconnecter » supprime le profil et le cookie. Le cookie collé à la main reste possible (obligatoire sous Docker / serveur sans écran).

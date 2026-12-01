@@ -25,19 +25,13 @@ export class ConfigStore {
     const content = await readFileIfExists(file);
     if (content === undefined) return new ConfigStore(file, { version: 1, sources: [] });
 
-    let json: unknown;
     try {
-      json = JSON.parse(content.toString('utf8'));
+      return new ConfigStore(file, configFileSchema.parse(JSON.parse(content.toString('utf8'))));
     } catch (error) {
-      throw new StorageError(fr.storage.unreadable(file, (error as Error).message), {
-        cause: error,
-      });
+      const detail =
+        error instanceof z.ZodError ? z.prettifyError(error) : (error as Error).message;
+      throw new StorageError(fr.storage.unreadable(file, detail), { cause: error });
     }
-    const parsed = configFileSchema.safeParse(json);
-    if (!parsed.success) {
-      throw new StorageError(fr.storage.unreadable(file, z.prettifyError(parsed.error)));
-    }
-    return new ConfigStore(file, parsed.data);
   }
 
   get sources(): readonly Source[] {

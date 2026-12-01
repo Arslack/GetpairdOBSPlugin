@@ -45,7 +45,7 @@ const fakeProvider: ProviderDefinition<FakeConfig> = {
   }),
 };
 
-async function setup() {
+async function setup({ interactiveTimeoutMs = 100 } = {}) {
   const browser = new BrowserLoginService(
     dir,
     {
@@ -58,7 +58,7 @@ async function setup() {
           close: () => Promise.resolve(),
         }),
     },
-    { interactiveTimeoutMs: 100, silentTimeoutMs: 50 },
+    { interactiveTimeoutMs, silentTimeoutMs: 50 },
   );
   const secrets = await SecretStore.open(dir);
   const manager = new SourceManager({
@@ -210,6 +210,60 @@ describe('SourceManager — polling, timer and refreshed secrets', () => {
     expect((await SecretStore.open(dir)).get(source.id)).toEqual({ cookie: 'session=3' });
   });
 
+  /** Running Source whose site refreshed the cookie twice: session=2 saved, session=3 pending. */
+  async function withPendingCookie() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
+    const { manager, secrets } = await setup();
+    const source = await manager.create(INPUT);
+    manager.start();
+    await vi.advanceTimersByTimeAsync(10);
+    const instance = instances.at(-1);
+    if (instance === undefined) throw new Error('no instance');
+    instance.secrets = { cookie: 'session=2' };
+    await vi.advanceTimersByTimeAsync(1_500);
+    instance.secrets = { cookie: 'session=3' };
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(secrets.get(source.id)).toEqual({ cookie: 'session=2' });
+    return { manager, secrets, source };
+  }
+
+  it('keeps refreshed cookies not saved yet when a Source is updated', async () => {
+    const { manager, secrets, source } = await withPendingCookie();
+    await manager.update(source.id, { name: 'Dimanche' });
+    expect(secrets.get(source.id)).toEqual({ cookie: 'session=3' });
+    expect(instances.at(-1)?.secrets).toEqual({ cookie: 'session=3' });
+  });
+
+  it('never lets a pending refreshed cookie undo a logout', async () => {
+    const { manager, secrets, source } = await withPendingCookie();
+    const set = secrets.set.bind(secrets);
+    // The periodic save becomes due while the logout writes its empty cookie.
+    vi.spyOn(secrets, 'set').mockImplementation(async (id, values) => {
+      const write = set(id, values);
+      if (values['cookie'] === '') await vi.advanceTimersByTimeAsync(61_000);
+      await write;
+    });
+    await manager.logout(source.id);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(secrets.get(source.id)).toEqual({ cookie: '' });
+  });
+
+  it('survives a failed save of refreshed cookies and retries later', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
+    const { manager, secrets } = await setup();
+    const source = await manager.create(INPUT);
+    manager.start();
+    await vi.advanceTimersByTimeAsync(10);
+    const set = vi.spyOn(secrets, 'set').mockRejectedValueOnce(new Error('EBUSY'));
+    const instance = instances.at(-1);
+    if (instance) instance.secrets = { cookie: 'session=2' };
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(secrets.get(source.id)).toEqual({ cookie: 'session=1' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(secrets.get(source.id)).toEqual({ cookie: 'session=2' });
+  });
+
   it('never saves cookies of a Source configured without cookie', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
     const { manager } = await setup();
@@ -275,6 +329,18 @@ describe('SourceManager — browser login', () => {
     await vi.waitFor(() => expect(manager.getState(source.id)?.needsLogin).toBe(true));
     expect(logins).toEqual([]);
     await manager.stop();
+  });
+
+  it('cancels the login of a removed Source and keeps none of its secrets', async () => {
+    const { manager, browser, secrets } = await setup({ interactiveTimeoutMs: 10_000 });
+    const source = await manager.create(INPUT);
+    await mkdir(browser.profileDir(source.id), { recursive: true });
+    browserCookies = cookie('wrong');
+    const login = manager.login(source.id);
+    await manager.remove(source.id);
+    expect(await login).toMatchObject({ ok: false, reason: 'CANCELLED' });
+    expect(secrets.get(source.id)).toEqual({});
+    expect(browser.hasProfile(source.id)).toBe(false);
   });
 
   it('forgets the login and the cookie on logout', async () => {

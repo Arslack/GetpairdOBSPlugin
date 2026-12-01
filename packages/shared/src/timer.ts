@@ -9,6 +9,13 @@ export interface RoundTimer {
   paused: boolean;
 }
 
+/** A round is running when it is active and its timer is not paused. */
+export function isRoundRunning(
+  round: Pick<TournamentSnapshot['round'], 'status' | 'timerPausedRemainingSec'>,
+): boolean {
+  return round.status === 'active' && round.timerPausedRemainingSec === null;
+}
+
 /** `mm:ss` with minutes that may exceed 59; negative values count as 0. */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));

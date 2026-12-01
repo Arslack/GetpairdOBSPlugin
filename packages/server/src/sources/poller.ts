@@ -1,5 +1,7 @@
 import {
   fr,
+  isLoginError,
+  isRoundRunning,
   type PollingSettings,
   type SourceState,
   type SourceStatus,
@@ -30,8 +32,6 @@ export interface PollerHooks {
   onState(state: SourceState): void;
   onError?(error: ProviderError): void;
 }
-
-const LOGIN_ERRORS = new Set(['AUTH_REJECTED', 'LOGIN_REDIRECT']);
 
 /**
  * Polls one provider instance (PLAN.md §9): never two requests at once, fast while a round
@@ -66,7 +66,7 @@ export class Poller {
     if (this.loop !== null) return;
     this.controller = new AbortController();
     this.startedAt = this.now().getTime();
-    this.setState({ ...this.state, status: 'STARTING' });
+    this.setState(this.state);
     this.loop = this.run(this.controller.signal);
   }
 
@@ -77,7 +77,7 @@ export class Poller {
     await this.loop;
     this.loop = null;
     this.controller = null;
-    this.setState({ ...this.state, status: 'STOPPED' });
+    this.setState(this.state, { stopped: true });
   }
 
   /** Re-evaluates the status against the clock (called every second, even while waiting). */
@@ -99,10 +99,9 @@ export class Poller {
           consecutiveFailures: 0,
         });
         this.hooks.onSnapshot(snapshot);
-        delay =
-          snapshot.round.status === 'active' && snapshot.round.timerPausedRemainingSec === null
-            ? this.options.activeIntervalMs
-            : this.options.idleIntervalMs;
+        delay = isRoundRunning(snapshot.round)
+          ? this.options.activeIntervalMs
+          : this.options.idleIntervalMs;
       } catch (error) {
         if (signal.aborted) break;
         delay = this.onFailure(toProviderError(error));
@@ -114,7 +113,7 @@ export class Poller {
 
   private onFailure(error: ProviderError): number {
     const failures = this.state.consecutiveFailures + 1;
-    const needsLogin = LOGIN_ERRORS.has(error.code);
+    const needsLogin = isLoginError(error.code);
     this.setState({
       ...this.state,
       needsLogin,
@@ -144,11 +143,10 @@ export class Poller {
     });
   }
 
-  private setState(next: SourceState): void {
-    const status =
-      this.loop === null && next.status === 'STOPPED' ? 'STOPPED' : this.statusOf(next);
-    const state = { ...next, status };
-    if (JSON.stringify(state) === JSON.stringify(this.state)) return;
+  /** The status is always derived (from the clock and the counters), except when stopped. */
+  private setState(next: SourceState, { stopped = false } = {}): void {
+    const state = { ...next, status: stopped ? 'STOPPED' : this.statusOf(next) };
+    if (sameState(state, this.state)) return;
     this.state = state;
     this.hooks.onState(state);
   }
@@ -161,6 +159,17 @@ export class Poller {
     if (state.consecutiveFailures >= this.options.degradedAfterFailures) return 'DEGRADED';
     return lastSuccess === null ? 'STARTING' : 'OK';
   }
+}
+
+function sameState(a: SourceState, b: SourceState): boolean {
+  return (
+    a.status === b.status &&
+    a.needsLogin === b.needsLogin &&
+    a.lastSuccessAt === b.lastSuccessAt &&
+    a.latencyMs === b.latencyMs &&
+    a.consecutiveFailures === b.consecutiveFailures &&
+    a.lastError?.at === b.lastError?.at
+  );
 }
 
 function toProviderError(error: unknown): ProviderError {

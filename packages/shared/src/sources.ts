@@ -20,7 +20,7 @@ export const sourceSchema = z.object({
   providerId: z.string().min(1),
   enabled: z.boolean().default(true),
   config: z.record(z.string(), z.unknown()).default({}),
-  polling: pollingSettingsSchema.default({ activeIntervalMs: 500, idleIntervalMs: 5000 }),
+  polling: pollingSettingsSchema.prefault({}),
 });
 export type Source = z.output<typeof sourceSchema>;
 

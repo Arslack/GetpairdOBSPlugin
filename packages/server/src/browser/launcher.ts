@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { CdpConnection } from './cdp.js';
 
 export interface BrowserCookie {
@@ -70,9 +71,10 @@ export const launchBrowser: BrowserLauncher = async (options) => {
         return result.cookies;
       },
       async close() {
+        // Armed first: a browser that ignores Browser.close is killed all the same.
+        const killed = setTimeout(() => child.kill(), 3_000);
         if (!exited) await cdp.send('Browser.close').catch(() => undefined);
         cdp.close();
-        const killed = setTimeout(() => child.kill(), 3_000);
         await exit;
         clearTimeout(killed);
       },
@@ -91,7 +93,7 @@ async function waitForEndpoint(portFile: string, hasExited: () => boolean): Prom
     const content = await readFile(portFile, 'utf8').catch(() => '');
     const [port, target] = content.split(/\r?\n/);
     if (port && target) return `ws://127.0.0.1:${port.trim()}${target.trim()}`;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await sleep(100);
   }
   throw new Error('the browser did not start in time');
 }

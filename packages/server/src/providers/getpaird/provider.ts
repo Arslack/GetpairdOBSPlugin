@@ -60,9 +60,14 @@ export const getpairdProvider: ProviderDefinition<GetpairdConfig> = {
   configSchema: getpairdConfigSchema,
   secretFields: ['cookie'],
   create: (config, deps) => new GetpairdInstance(config, deps),
+  // The overlay URL answers a bare 401 JSON when logged out (no redirect): open the login page.
   browserLogin: (config) =>
     config.mode === 'live'
-      ? { startUrl: config.url, cookieUrl: config.url, secretField: 'cookie' }
+      ? {
+          startUrl: new URL('/login', config.url).href,
+          cookieUrl: config.url,
+          secretField: 'cookie',
+        }
       : null,
 };
 

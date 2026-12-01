@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import {
   computeRoundTimer,
   fr,
+  isLoginError,
   sourceSchema,
   type PollingSettings,
   type RoundTimer,
@@ -62,8 +63,6 @@ interface RunningSource {
   lastSecretsSave: number;
 }
 
-const LOGIN_ERRORS = new Set(['AUTH_REJECTED', 'LOGIN_REDIRECT']);
-
 /**
  * Owns the Sources (PLAN.md §9): persists them (secrets encrypted apart), runs one poller per
  * enabled Source, recomputes the round timers every second, saves the cookies the site
@@ -72,15 +71,27 @@ const LOGIN_ERRORS = new Set(['AUTH_REJECTED', 'LOGIN_REDIRECT']);
 export class SourceManager extends EventEmitter<SourceManagerEvents> {
   private readonly running = new Map<string, RunningSource>();
   private readonly now: () => Date;
+  private readonly secretsSaveIntervalMs: number;
   private ticker: NodeJS.Timeout | null = null;
 
   constructor(private readonly deps: SourceManagerDeps) {
     super();
     this.now = deps.now ?? (() => new Date());
+    this.secretsSaveIntervalMs = deps.secretsSaveIntervalMs ?? 60_000;
   }
 
   get sources(): readonly Source[] {
     return this.deps.config.sources;
+  }
+
+  /** Source by id or by name (case-insensitive). */
+  find(idOrName: string): Source {
+    const wanted = idOrName.toLowerCase();
+    const source = this.sources.find(
+      (s) => s.id.toLowerCase() === wanted || s.name.toLowerCase() === wanted,
+    );
+    if (source === undefined) throw new SourceError(fr.sources.notFound(idOrName));
+    return source;
   }
 
   getState(sourceId: string): SourceState | undefined {
@@ -127,8 +138,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const current = this.source(sourceId);
     const provider = this.provider(patch.providerId ?? current.providerId);
     const { config, secrets } = this.split(provider, { ...current.config, ...patch.config });
-    const allSecrets = { ...this.deps.secrets.get(sourceId), ...secrets };
-    provider.create({ ...config, ...allSecrets });
+    provider.create({ ...config, ...this.deps.secrets.get(sourceId), ...secrets }); // validates
     const source = sourceSchema.parse({
       ...current,
       ...patch,
@@ -136,18 +146,23 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
       config,
       polling: { ...current.polling, ...patch.polling },
     });
-    await this.deps.secrets.set(sourceId, allSecrets);
-    await this.saveSources(this.sources.map((s) => (s.id === sourceId ? source : s)));
-    await this.restart(source);
+    await this.restart(sourceId, async (pending) => {
+      // Cookies refreshed by the site and not saved yet are kept, unless the patch replaces them.
+      const stored = this.deps.secrets.get(sourceId);
+      await this.deps.secrets.set(sourceId, { ...stored, ...pending, ...secrets });
+      await this.saveSources(this.sources.map((s) => (s.id === sourceId ? source : s)));
+    });
     return source;
   }
 
   async remove(sourceId: string): Promise<void> {
     this.source(sourceId);
+    // Out of the list first: a login ending meanwhile then leaves the Source alone.
+    await this.saveSources(this.sources.filter((s) => s.id !== sourceId));
+    await this.deps.browser?.cancel(sourceId);
     await this.stopSource(sourceId, { saveSecrets: false });
     await this.deps.secrets.delete(sourceId);
     await this.deps.browser?.deleteProfile(sourceId);
-    await this.saveSources(this.sources.filter((s) => s.id !== sourceId));
   }
 
   /** Opens the login window; on success the cookie is saved and the Source restarted. */
@@ -157,16 +172,13 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
 
   /** Forgets the browser login and the saved cookie. */
   async logout(sourceId: string): Promise<void> {
-    const source = this.source(sourceId);
-    const target = this.loginTarget(source);
-    await this.deps.browser?.deleteProfile(sourceId);
-    if (target !== null) {
-      await this.deps.secrets.set(sourceId, {
-        ...this.deps.secrets.get(sourceId),
-        [target.secretField]: '',
-      });
-    }
-    await this.restart(source);
+    const target = this.loginTarget(this.source(sourceId));
+    await this.deps.browser?.cancel(sourceId);
+    // Cookies refreshed but not saved yet are dropped with the rest of the session.
+    await this.restart(sourceId, async () => {
+      await this.deps.browser?.deleteProfile(sourceId);
+      if (target !== null) await this.patchSecrets(sourceId, { [target.secretField]: '' });
+    });
   }
 
   private async browserLogin(sourceId: string, interactive: boolean): Promise<BrowserLoginResult> {
@@ -177,41 +189,41 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
       throw new SourceError(fr.sources.loginUnsupported);
 
     const provider = this.provider(source.providerId);
-    const fullConfig = (cookie: string) => ({
-      ...source.config,
-      ...this.deps.secrets.get(sourceId),
-      [target.secretField]: cookie,
-    });
     const result = await browser.login(
       sourceId,
       target,
-      async (cookie) =>
-        (await provider.create(fullConfig(cookie), this.deps.providerDeps).testConnection()).ok,
+      async (cookie) => {
+        const config = this.fullConfig(source, { [target.secretField]: cookie });
+        return (await provider.create(config, this.deps.providerDeps).testConnection()).ok;
+      },
       { interactive },
     );
     if (result.ok) {
-      await this.deps.secrets.set(sourceId, {
-        ...this.deps.secrets.get(sourceId),
-        [target.secretField]: result.cookie,
-      });
-      await this.restart(this.source(sourceId));
+      await this.restart(sourceId, () =>
+        this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
+      );
     }
     this.emit('login', sourceId, result);
     return result;
   }
 
   private loginTarget(source: Source) {
-    const provider = this.provider(source.providerId);
-    return provider.browserLogin({ ...source.config, ...this.deps.secrets.get(source.id) });
+    return this.provider(source.providerId).browserLogin(this.fullConfig(source));
+  }
+
+  /** Configuration given to the provider: settings + stored secrets (+ overrides). */
+  private fullConfig(source: Source, overrides: SecretValues = {}): Record<string, unknown> {
+    return { ...source.config, ...this.deps.secrets.get(source.id), ...overrides };
+  }
+
+  private patchSecrets(sourceId: string, values: SecretValues): Promise<void> {
+    return this.deps.secrets.set(sourceId, { ...this.deps.secrets.get(sourceId), ...values });
   }
 
   private startSource(source: Source): void {
     if (this.running.has(source.id)) return;
     const provider = this.provider(source.providerId);
-    const instance = provider.create(
-      { ...source.config, ...this.deps.secrets.get(source.id) },
-      this.deps.providerDeps,
-    );
+    const instance = provider.create(this.fullConfig(source), this.deps.providerDeps);
     const options: PollerOptions = {
       ...DEFAULT_POLLER_OPTIONS,
       ...this.deps.pollerOptions,
@@ -247,10 +259,27 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     if (saveSecrets) await this.saveRefreshedSecrets(sourceId, running);
   }
 
-  private async restart(source: Source): Promise<void> {
-    const wasRunning = this.running.has(source.id);
-    await this.stopSource(source.id, { saveSecrets: false });
-    if (source.enabled && (wasRunning || this.ticker !== null)) this.startSource(source);
+  /**
+   * Stops the Source, runs `write` (given the refreshed secrets not saved yet), then starts it
+   * again. Stopping first means no periodic save can overwrite what `write` stores; nothing
+   * is written for a Source removed in the meantime.
+   */
+  private async restart(
+    sourceId: string,
+    write: (pending: SecretValues | null) => Promise<void>,
+  ): Promise<void> {
+    const running = this.running.get(sourceId);
+    await this.stopSource(sourceId, { saveSecrets: false });
+    try {
+      if (this.sources.some((s) => s.id === sourceId)) {
+        await write(running?.pendingSecrets ?? null);
+      }
+    } finally {
+      const source = this.sources.find((s) => s.id === sourceId);
+      if (source?.enabled && (running !== undefined || this.ticker !== null)) {
+        this.startSource(source);
+      }
+    }
   }
 
   private onSnapshot(sourceId: string, running: RunningSource, snapshot: TournamentSnapshot): void {
@@ -259,16 +288,17 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     this.updateTimer(sourceId, running);
 
     // Only secrets that were configured are kept up to date (never guest cookies).
-    const stored = this.deps.secrets.get(sourceId);
+    const known = running.pendingSecrets ?? this.deps.secrets.get(sourceId);
     const refreshed = Object.entries(running.instance.currentSecrets?.() ?? {}).filter(
-      ([key, value]) => stored[key] && value && stored[key] !== value,
+      ([key, value]) => known[key] && value && known[key] !== value,
     );
-    if (refreshed.length > 0)
-      running.pendingSecrets = { ...stored, ...Object.fromEntries(refreshed) };
+    if (refreshed.length > 0) {
+      running.pendingSecrets = { ...known, ...Object.fromEntries(refreshed) };
+    }
   }
 
   private onError(sourceId: string, error: ProviderError): void {
-    if (!LOGIN_ERRORS.has(error.code) || !this.deps.browser?.canRenewSilently(sourceId)) return;
+    if (!isLoginError(error.code) || !this.deps.browser?.canRenewSilently(sourceId)) return;
     void this.browserLogin(sourceId, false).catch(() => undefined);
   }
 
@@ -277,8 +307,8 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     for (const [sourceId, running] of this.running) {
       running.poller.refresh();
       this.updateTimer(sourceId, running);
-      const interval = this.deps.secretsSaveIntervalMs ?? 60_000;
-      if (running.pendingSecrets !== null && now - running.lastSecretsSave >= interval) {
+      const due = now - running.lastSecretsSave >= this.secretsSaveIntervalMs;
+      if (running.pendingSecrets !== null && due) {
         void this.saveRefreshedSecrets(sourceId, running);
       }
     }
@@ -297,7 +327,12 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     if (pending === null) return;
     running.pendingSecrets = null;
     running.lastSecretsSave = this.now().getTime();
-    await this.deps.secrets.set(sourceId, pending);
+    try {
+      await this.deps.secrets.set(sourceId, pending);
+    } catch {
+      // Never fatal (e.g. a file locked by an antivirus): kept for the next periodic save.
+      running.pendingSecrets ??= pending;
+    }
   }
 
   private split(

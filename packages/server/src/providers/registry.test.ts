@@ -12,6 +12,16 @@ describe('ProviderRegistry', () => {
     expect(registry.get('unknown')).toBeUndefined();
   });
 
+  it('opens the getpaird login page for a browser login, never in replay mode', () => {
+    const provider = createDefaultRegistry().get('getpaird');
+    expect(provider?.browserLogin({ url: 'https://getpaird.io/overlay/x/data' })).toEqual({
+      startUrl: 'https://getpaird.io/login',
+      cookieUrl: 'https://getpaird.io/overlay/x/data',
+      secretField: 'cookie',
+    });
+    expect(provider?.browserLogin({ mode: 'replay', replayFile: 'a.json' })).toBeNull();
+  });
+
   it('refuses to register the same provider twice', () => {
     const registry = new ProviderRegistry().register(getpairdProvider);
     expect(() => registry.register(getpairdProvider)).toThrow(/already registered/);
