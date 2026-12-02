@@ -47,6 +47,66 @@ export const fr = {
       `Impossible de déchiffrer ${file} : la clé « secret.key » ne correspond pas ou le fichier est abîmé.`,
     invalidKey: (file: string): string =>
       `Clé de chiffrement invalide (${file}) : elle doit faire 32 octets.`,
+    stateIgnored: (file: string, detail: string): string =>
+      `Dernières valeurs ignorées : ${file} est illisible (${detail}).`,
+  },
+  profiles: {
+    invalidId: 'Identifiant de profil invalide : minuscules, chiffres et tirets uniquement.',
+    invalidCounterKey:
+      'Nom de compteur invalide : minuscules, chiffres et « _ », en commençant par une lettre.',
+    reservedCounterKey: 'Ce nom de compteur est déjà un champ joueur (name, score…).',
+    invalidFile: (file: string, detail: string): string =>
+      `Profil de jeu invalide (${file}) : ${detail}`,
+    duplicate: (id: string): string => `Deux profils de jeu ont le même identifiant : ${id}`,
+    unknown: (id: string): string => `Profil de jeu inconnu : ${id}`,
+    genericName: 'Générique',
+    folderUnreadable: (dir: string, detail: string): string =>
+      `Dossier des profils de jeu illisible (${dir}) : ${detail}`,
+  },
+  stations: {
+    notFound: (id: string): string => `Poste introuvable : ${id}`,
+    slotNotFound: (id: string): string => `Slot introuvable : ${id}`,
+    unknownField: (id: string): string => `Champ inconnu pour ce poste : ${id}`,
+    invalidFeatured: 'Le featured slot doit être 1, 2 ou 3.',
+    missingTable: 'Indiquez le numéro de table.',
+    invalidSlotId: 'Identifiant de slot invalide : lettres et chiffres, 8 au maximum (ex. « A »).',
+    duplicateSlot: 'Deux slots du poste ont le même identifiant.',
+    noToken: 'Ce poste n’a pas de jeton : créez-en un (commande « station token <poste> --new »).',
+    sourceInUse: (stations: string): string =>
+      `Cette Source est utilisée par le(s) poste(s) : ${stations}. Supprimez-les ou changez leur Source d'abord.`,
+  },
+  fields: {
+    global: {
+      'tournament.name': 'Tournoi · nom',
+      'tournament.game': 'Tournoi · jeu',
+      'tournament.format': 'Tournoi · format',
+      'tournament.status': 'Tournoi · état',
+      'tournament.twitch_channel': 'Tournoi · chaîne Twitch',
+      'round.number': 'Ronde · numéro',
+      'round.label': 'Ronde · libellé',
+      'round.status': 'Ronde · état',
+      'round.timer': 'Ronde · timer',
+      'list.pairings': 'Liste des appariements',
+      'list.standings': 'Classement',
+    } as Record<string, string>,
+    slot: (id: string, label: string): string => `Slot ${id}${label ? ` (${label})` : ''}`,
+    match: {
+      table: 'table',
+      score: 'score',
+      draws: 'nuls',
+      status: 'état du match',
+      bye: 'bye',
+    } as Record<string, string>,
+    player: (side: string): string => (side === 'p1' ? 'joueur 1' : 'joueur 2'),
+    playerField: {
+      name: 'nom',
+      username: "nom d'utilisateur",
+      score: 'score',
+      record: 'bilan',
+      archetype: 'archétype',
+    } as Record<string, string>,
+    raw: (path: string): string => `JSON · ${path}`,
+    bye: 'BYE',
   },
   sources: {
     notFound: (id: string): string => `Source introuvable : ${id}`,
@@ -74,6 +134,21 @@ export const fr = {
   login <source>                   ouvre la fenêtre de connexion
   logout <source>                  oublie la connexion et le cookie
   poll [source]                    interroge en continu et affiche l'état (Ctrl+C pour arrêter)
+  profiles                         profils de jeu disponibles
+  profile <source> <auto|profil>   force le profil de jeu d'une Source
+  stations                         liste des postes
+  station add <nom> <source>       crée un poste (slot A sur le featured 1)
+  station remove <poste>
+  station token <poste> [--new]    affiche (ou renouvelle) le jeton du poste
+  slot set <poste> <slot> featured <1|2|3> | table <n°> [--prompt|--keep]
+  slot remove <poste> <slot>
+  slot lock|unlock <poste> <slot>  « à l'antenne » : fige les valeurs du slot
+  field set <poste> <champ> <valeur>     valeur manuelle (mode FORCED)
+  field reset <poste> <champ>            ↺ annule la valeur manuelle
+  field answer <poste> <champ> <valeur>  répond à un champ obligatoire vide
+  field add <poste> raw:<chemin.json>    ajoute un champ lu dans le JSON brut
+  manual <poste>                   « Tout passer en manuel »
+  fields <poste>                   affiche les valeurs en continu (Ctrl+C pour arrêter)
 Option : --data-dir <dossier>`,
     dataDir: (dir: string): string => `Dossier de données : ${dir}`,
     noSources: '(aucune Source)',
@@ -88,6 +163,29 @@ Option : --data-dir <dossier>`,
     paused: ' (pause)',
     bye: 'bye',
     polling: 'Interrogation en cours, Ctrl+C pour arrêter.',
+    profiles: (list: string): string => `Profils de jeu : ${list}`,
+    profileSet: (source: string, profile: string): string =>
+      `Profil de jeu de « ${source} » : ${profile}`,
+    noStations: '(aucun poste)',
+    station: (name: string, id: string, source: string): string =>
+      `- ${name} (${id}) → Source « ${source} », jeton ••••`,
+    slotLine: (id: string, target: string, flags: string): string =>
+      `    slot ${id} : ${target}${flags}`,
+    featured: (n: number): string => `featured ${n}`,
+    table: (table: string): string => `table ${table}`,
+    lockedFlag: ' [à l’antenne]',
+    promptFlag: ' [choix à chaque ronde]',
+    stationCreated: (name: string, id: string): string =>
+      `Poste créé : ${name} (${id}). Slot A sur le featured 1.`,
+    stationRemoved: 'Poste supprimé.',
+    token: (token: string): string => `Jeton du poste : ${token}`,
+    done: 'C’est fait.',
+    awaiting: (slot: string): string => `Nouvelle ronde : choisissez la table du slot ${slot}.`,
+    required: (field: string): string => `Champ obligatoire vide : ${field}`,
+    notFound: ' [cible absente de la ronde]',
+    lines: (count: number): string => `(${count} lignes)`,
+    header: (station: string, source: string, status: string): string =>
+      `${station} — Source « ${source} » : ${status}`,
   },
   getpaird: {
     missingUrl: "Renseignez l'URL de l'overlay getpaird.",

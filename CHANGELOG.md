@@ -28,3 +28,18 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Connexion à getpaird par une fenêtre Chrome, ou Edge à défaut (profil dédié par Source) et renouvellement
   silencieux du cookie expiré (au plus toutes les 10 min).
 - Commandes `cli` (`sources`, `add`, `remove`, `login`, `logout`, `poll`) et guide `docs/SOURCES.md`.
+- Profils de jeu `mtg` et `generic` (`profiles/`), choisis d'après le jeu du tournoi ou forcés par
+  Source ; points de vie par défaut selon le format (Duel Commander 20, Commander 40).
+- Postes et slots (featured 1/2/3 ou numéro de table, verrou « à l'antenne », choix de la table à
+  chaque ronde en option), jeton de poste chiffré avec les secrets.
+- Catalogue de champs par poste (tournoi, ronde, timer, listes, champs de slot, compteurs du profil,
+  `raw:<chemin>`) et modèles de ligne des listes.
+- Résolveur des valeurs (modes `API` / `FORCED` / `REQUIRED` / `DEFAULT`, règles de secours, héritage
+  profil → poste → slot, origine et âge de chaque valeur), demandes de saisie, « Tout passer en manuel ».
+- Dernières valeurs affichées gardées dans `state.json` pour survivre à un redémarrage pendant une panne.
+- Commandes `cli` des postes (`stations`, `station`, `slot`, `field`, `manual`, `fields`, `profiles`,
+  `profile`) et guides `docs/PROFILES.md` et `docs/FIELDS.md`.
+
+### Corrigé
+
+- L'arrêt d'une Source attend la fin d'un enregistrement de cookie encore en cours.

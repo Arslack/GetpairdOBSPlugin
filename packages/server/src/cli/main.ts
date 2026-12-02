@@ -1,12 +1,12 @@
 /**
- * Command-line access to the Sources until the dock exists (M5):
+ * Command-line access to the Sources and stations until the dock exists (M5):
  *
  *   pnpm --filter @texte-distant/server cli sources
  *   pnpm --filter @texte-distant/server cli add "<nom>" <https://getpaird.io/overlay/<token>/data | fichier.json>
  *   pnpm --filter @texte-distant/server cli login <source>
- *   pnpm --filter @texte-distant/server cli logout <source>
- *   pnpm --filter @texte-distant/server cli poll [source]
- *   pnpm --filter @texte-distant/server cli remove <source>
+ *   pnpm --filter @texte-distant/server cli station add "<nom>" <source>
+ *   pnpm --filter @texte-distant/server cli fields <poste>
+ *   … (`cli` without argument lists every command)
  *
  * Options: --data-dir <dossier> (default: see storage/data-dir.ts).
  * A cookie pasted by hand is read from the GETPAIRD_COOKIE environment variable.
@@ -21,7 +21,11 @@ import { ConfigStore } from '../storage/config-store.js';
 import { resolveDataDir } from '../storage/data-dir.js';
 import { StorageError } from '../storage/files.js';
 import { SecretStore } from '../storage/secret-store.js';
+import { StateStore } from '../storage/state-store.js';
+import { ProfileError, loadProfiles } from '../profiles/loader.js';
+import { StationError, StationManager } from '../stations/station-manager.js';
 import { featuredPairings, getpairdConfigFromTarget } from './common.js';
+import { runStationCommand, STATION_COMMANDS } from './stations.js';
 
 const t = fr.cli;
 
@@ -35,12 +39,25 @@ async function main(argv: string[]): Promise<number> {
   const [command, key, target] = args;
 
   const registry = createDefaultRegistry();
+  const config = await ConfigStore.open(dataDir);
+  const secrets = await SecretStore.open(dataDir);
   const manager = new SourceManager({
     registry,
-    config: await ConfigStore.open(dataDir),
-    secrets: await SecretStore.open(dataDir),
+    config,
+    secrets,
     browser: new BrowserLoginService(dataDir),
   });
+  // Profiles and last values only matter to the station commands: a problem there never
+  // blocks the Source commands (`sources`, `login`…).
+  if (command !== undefined && STATION_COMMANDS.has(command)) {
+    const state = await StateStore.open(dataDir);
+    if (state.warning !== null) console.warn(state.warning);
+    const profiles = await loadProfiles();
+    const stations = new StationManager({ config, secrets, state, sources: manager, profiles });
+    const handled = await runStationCommand(args, { sources: manager, stations, profiles });
+    await stations.stop(); // writes the pending last values
+    if (handled !== null) return handled;
+  }
 
   switch (command) {
     case 'sources':
@@ -132,7 +149,9 @@ try {
   if (
     error instanceof ProviderError ||
     error instanceof SourceError ||
-    error instanceof StorageError
+    error instanceof StorageError ||
+    error instanceof StationError ||
+    error instanceof ProfileError
   ) {
     console.error(error.message);
     process.exitCode = 1;

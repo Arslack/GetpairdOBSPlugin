@@ -5,7 +5,10 @@
 export const PROTOCOL_VERSION = 1;
 
 export * from './errors.js';
+export * from './fields.js';
 export * from './i18n/fr.js';
 export * from './models.js';
+export * from './profiles.js';
 export * from './sources.js';
+export * from './stations.js';
 export * from './timer.js';
