@@ -7,3 +7,5 @@ export const PROTOCOL_VERSION = 1;
 export * from './errors.js';
 export * from './i18n/fr.js';
 export * from './models.js';
+export * from './sources.js';
+export * from './timer.js';

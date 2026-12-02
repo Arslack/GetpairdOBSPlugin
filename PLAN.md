@@ -194,6 +194,15 @@ interface ProviderInstance {
 - **Intervalle adaptatif** (réglable) : rapide pendant une ronde en cours (défaut 0,5 s, minimum 0,25 s), lent sinon (défaut 5 s).
 - Backoff progressif en cas d'erreurs répétées (plafonné, ex. 5 s).
 - **État de la Source** : `OK` / `DEGRADED` (≥ 3 échecs consécutifs) / `DOWN` (aucun succès depuis N secondes, défaut 10 s), avec dernier succès, dernière erreur (code + message), latence. Diffusé à tous les docks.
+- Ajouts M2 : états `STARTING` (avant la première réponse) et `STOPPED` (Source désactivée) ; indicateur **« reconnexion nécessaire »** (`AUTH_REJECTED` / `LOGIN_REDIRECT`) : une tentative toutes les 30 s seulement ; `Retry-After` respecté (429). Les cookies renouvelés par le site (`Set-Cookie`) sont **enregistrés** dans `secrets.json` (au plus une fois par minute, et à l'arrêt) pour survivre à un redémarrage.
+
+### 9.1 Connexion navigateur (ajout validé avec l'utilisateur)
+
+- Bouton « Se connecter » (dock, M5) / commande `cli login` (M2) : le serveur ouvre **Chrome** (par défaut), sinon Chromium ou Edge (`TEXTE_DISTANT_BROWSER` pour un autre chemin) avec un **profil dédié à la Source** (`<données>/browser-profiles/<source>`), sur la page de connexion du site (l'URL `/data` répond un simple 401 JSON sans redirection quand on n'est pas connecté) ; l'utilisateur se connecte normalement (e-mail, Discord, Google…).
+- Le serveur lit les cookies par le protocole DevTools (WebSocket intégré à Node, sans Puppeteer) ; dès qu'ils ouvrent l'URL `/data`, il les enregistre dans `secrets.json` et ferme la fenêtre. Abandon si la fenêtre est fermée ou après 5 min.
+- **Renouvellement silencieux** : sur `AUTH_REJECTED` / `LOGIN_REDIRECT`, si un profil existe, le même navigateur est relancé **sans fenêtre** (30 s max) ; au plus une tentative toutes les 10 min par Source. Sinon la Source reste « reconnexion nécessaire ».
+- « Se déconnecter » supprime le profil et le cookie. Le cookie collé à la main reste possible (obligatoire sous Docker / serveur sans écran).
+- Constat : le cookie de session getpaird s'appelle `getpaird-session` (avec `XSRF-TOKEN`).
 
 ## 10. Profils de jeu (`profiles/*.json`)
 
@@ -367,10 +376,10 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 **V1 — local, getpaird, MTG**
 - **M0** — Monorepo, outillage (pnpm, TS, lint, Vitest, CI), `CLAUDE.md`, `.gitignore`, `legacy/` (script sans `.ini`).
 - **M1** — `shared` (modèles, schémas, protocole) + provider getpaird + mode rejeu + tests sur fixtures.
-- **M2** — Stockage JSON + secrets, Sources, poller adaptatif, état de Source, timer.
+- **M2** — Stockage JSON + secrets, Sources, poller adaptatif, état de Source, timer, connexion navigateur (§9.1) et commandes `cli`.
 - **M3** — Profils de jeu (`mtg.json`, `generic`), postes/slots, catalogue de champs, résolveur + tests.
 - **M4** — API REST + WebSocket + `docs/PROTOCOL.md`.
-- **M5** — Dock web (Direct, Sources, Postes, pop-ups, état).
+- **M5** — Dock web (Direct, Sources, Postes, pop-ups, état, bouton « Se connecter » et alerte « reconnexion nécessaire »).
 - **M6** — Sortie `.txt` de compatibilité.
 - **M7** — Plugin OBS : réglages, source `remote_text`, WS, dock automatique, compatibilité, builds Windows/Linux.
 - **M8** — Packaging serveur (Windows, `.deb`, Docker), vérification des mises à jour, Releases.

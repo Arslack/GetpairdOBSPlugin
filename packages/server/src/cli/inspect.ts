@@ -7,10 +7,10 @@
  * The session cookie, if needed, is read from the GETPAIRD_COOKIE environment variable so that
  * it never ends up in the shell history.
  */
-import { resolve } from 'node:path';
 import { FEATURED_SLOTS, type MatchPlayer, type TournamentSnapshot } from '@texte-distant/shared';
 import { createDefaultRegistry } from '../providers/registry.js';
 import { ProviderError } from '../providers/types.js';
+import { featuredPairings, getpairdConfigFromTarget } from './common.js';
 
 function player(p: MatchPlayer | null): string {
   if (p === null) return '(bye)';
@@ -27,8 +27,9 @@ function print(s: TournamentSnapshot): void {
     `Ronde     : ${r.label || '—'} (${r.status || '—'}) fin ${r.timerEndsAt ?? '—'}` +
       (r.timerPausedRemainingSec === null ? '' : `, en pause : ${r.timerPausedRemainingSec} s`),
   );
+  const featured = featuredPairings(s);
   for (const slot of FEATURED_SLOTS) {
-    const pairing = s.pairings.find((p) => p.id === s.featured[slot]);
+    const pairing = featured.find((f) => f.slot === slot)?.pairing;
     console.log(
       `Slot ${slot}    : ${pairing ? `table ${pairing.table ?? '?'} — ${player(pairing.p1)} vs ${player(pairing.p2)}` : '—'}`,
     );
@@ -53,10 +54,7 @@ async function main(): Promise<number> {
     console.error("Usage : inspect <URL « data » de l'overlay | fichier.json>");
     return 2;
   }
-  const isUrl = /^https?:\/\//i.test(target);
-  const config = isUrl
-    ? { mode: 'live', url: target, cookie: process.env['GETPAIRD_COOKIE'] ?? '' }
-    : { mode: 'replay', replayFile: resolve(process.env['INIT_CWD'] ?? process.cwd(), target) };
+  const config = getpairdConfigFromTarget(target);
   const provider = createDefaultRegistry().get('getpaird');
   if (provider === undefined) throw new Error('getpaird provider is not registered');
   try {

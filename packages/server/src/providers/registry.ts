@@ -1,6 +1,7 @@
 import { getpairdProvider } from './getpaird/provider.js';
 import {
   ProviderError,
+  type BrowserLoginTarget,
   type ProviderDefinition,
   type ProviderDeps,
   type ProviderInstance,
@@ -13,6 +14,8 @@ export interface RegisteredProvider {
   secretFields: readonly string[];
   /** Validates `config` (e.g. as received from the dock), then creates the instance. */
   create(config: unknown, deps?: Partial<ProviderDeps>): ProviderInstance;
+  /** Validates `config`; `null` when this configuration cannot log in with a browser. */
+  browserLogin(config: unknown): BrowserLoginTarget | null;
 }
 
 /** Pairing sites known to the server. See docs/PROVIDERS.md to add one. */
@@ -23,18 +26,20 @@ export class ProviderRegistry {
     if (this.providers.has(definition.id)) {
       throw new Error(`Provider "${definition.id}" is already registered`);
     }
+    const parse = (config: unknown): C => {
+      const parsed = definition.configSchema.safeParse(config);
+      if (!parsed.success) {
+        const message = parsed.error.issues.map((issue) => issue.message).join(' ');
+        throw new ProviderError('INVALID_CONFIG', message);
+      }
+      return parsed.data;
+    };
     this.providers.set(definition.id, {
       id: definition.id,
       displayName: definition.displayName,
       secretFields: definition.secretFields,
-      create(config, deps) {
-        const parsed = definition.configSchema.safeParse(config);
-        if (!parsed.success) {
-          const message = parsed.error.issues.map((issue) => issue.message).join(' ');
-          throw new ProviderError('INVALID_CONFIG', message);
-        }
-        return definition.create(parsed.data, deps);
-      },
+      create: (config, deps) => definition.create(parse(config), deps),
+      browserLogin: (config) => definition.browserLogin?.(parse(config)) ?? null,
     });
     return this;
   }

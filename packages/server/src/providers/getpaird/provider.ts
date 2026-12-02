@@ -60,6 +60,15 @@ export const getpairdProvider: ProviderDefinition<GetpairdConfig> = {
   configSchema: getpairdConfigSchema,
   secretFields: ['cookie'],
   create: (config, deps) => new GetpairdInstance(config, deps),
+  // The overlay URL answers a bare 401 JSON when logged out (no redirect): open the login page.
+  browserLogin: (config) =>
+    config.mode === 'live'
+      ? {
+          startUrl: new URL('/login', config.url).href,
+          cookieUrl: config.url,
+          secretField: 'cookie',
+        }
+      : null,
 };
 
 export class GetpairdInstance implements ProviderInstance {
@@ -113,6 +122,10 @@ export class GetpairdInstance implements ProviderInstance {
   dispose(): Promise<void> {
     this.jar.reset();
     return Promise.resolve();
+  }
+
+  currentSecrets(): Record<string, string> {
+    return this.config.mode === 'live' ? { cookie: this.jar.header() ?? '' } : {};
   }
 
   private async readReplay(): Promise<string> {
