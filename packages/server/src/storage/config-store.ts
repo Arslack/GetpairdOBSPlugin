@@ -8,7 +8,7 @@ import {
   type Source,
   type Station,
 } from '@texte-distant/shared';
-import { z } from 'zod';
+import * as z from 'zod';
 import { errorDetail, isJsonObject, NOT_FOUND } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 

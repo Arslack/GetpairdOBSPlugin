@@ -20,9 +20,12 @@ pnpm --filter @texte-distant/server start   # après pnpm build
 | `TEXTE_DISTANT_DATA_DIR`      | voir [`SOURCES.md`](SOURCES.md) | Dossier de données                                                                                                               |
 | `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                                                                               |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
+| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`    | Dossier du dock construit, servi sur `/dock/`                                                                                    |
 
 Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le
 signale au démarrage : n'importe qui sur le réseau local pourrait alors changer les textes.
+
+Le dock web est servi sur `/dock/` (`/` y mène) : voir [`DOCK.md`](DOCK.md).
 
 ## 2. API REST
 
@@ -107,14 +110,14 @@ corps garde sa valeur.
 
 ### Champs
 
-| Méthode et chemin                              | Corps / réponse                                                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/stations/:id/fields`                 | Catalogue : `{ id, label, slotId, value, config }` par champ                                                                      |
-| `GET /api/stations/:id/fields/:field`          | Texte brut affiché (`text/plain`), pratique pour tester                                                                           |
-| `PATCH /api/stations/:id/fields/:field`        | Réglages d'un niveau (`mode`, `defaultValue`, `fallback`…) ; `null` les retire. `:field` peut être un champ sans slot (`p1.name`) |
-| `PUT /api/stations/:id/fields/:field/value`    | `{ text }` : valeur manuelle                                                                                                      |
-| `DELETE /api/stations/:id/fields/:field/value` | Retour au réglage précédent                                                                                                       |
-| `POST /api/stations/:id/fields/:field/answer`  | `{ text }` : réponse à une demande de saisie → 204                                                                                |
+| Méthode et chemin                              | Corps / réponse                                                                                                                                                                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/stations/:id/fields?lang=`           | Catalogue : `{ id, label, slotId, value, apiValue, config }` par champ ; `apiValue` est la valeur du site, `?lang=fr` ou `en` les libellés dans une autre langue que celle du serveur                                                           |
+| `GET /api/stations/:id/fields/:field`          | Texte brut affiché (`text/plain`), pratique pour tester                                                                                                                                                                                         |
+| `PATCH /api/stations/:id/fields/:field`        | Réglages d'un niveau (`mode`, `defaultValue`, `fallback`…) : les clés données remplacent les leurs, une clé à `null` est retirée, les autres sont gardées ; un corps `null` retire le niveau. `:field` peut être un champ sans slot (`p1.name`) |
+| `PUT /api/stations/:id/fields/:field/value`    | `{ text }` : valeur manuelle                                                                                                                                                                                                                    |
+| `DELETE /api/stations/:id/fields/:field/value` | Retour au réglage précédent                                                                                                                                                                                                                     |
+| `POST /api/stations/:id/fields/:field/answer`  | `{ text }` : réponse à une demande de saisie → 204                                                                                                                                                                                              |
 
 ### Profils
 
@@ -162,8 +165,9 @@ Ensuite, seuls les changements sont envoyés.
 | `type`         | Destinataires         | Contenu                                                                                         |
 | -------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
 | `welcome`      | tous                  | `serverVersion`, `protocolVersion`                                                              |
-| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`                                               |
+| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`, `apiValues`                                  |
 | `values`       | plugin, dock du poste | `stationId`, `values` : uniquement les champs qui ont changé                                    |
+| `apiValues`    | dock du poste         | `stationId`, `values` : valeurs du site qui ont changé (`null` : aucune)                        |
 | `prompt`       | dock du poste         | `stationId`, `prompt` : saisie demandée à l'opérateur                                           |
 | `promptClosed` | dock du poste         | `stationId`, `prompt` : demande devenue inutile                                                 |
 | `slots`        | dock du poste         | `stationId`, `slots` : match suivi par chaque slot                                              |

@@ -11,8 +11,8 @@ Le système se compose de :
 2. un **dock web** pour choisir les tables suivies et corriger les valeurs à la main ;
 3. un **plugin OBS** qui ajoute une source « Texte distant ».
 
-> 🚧 Projet en cours de développement (jalons M0 à M4 : lecture de getpaird, Sources, postes et
-> champs, serveur avec API REST et WebSocket, commande `cli`). Le plan complet est dans [`PLAN.md`](PLAN.md).
+> 🚧 Projet en cours de développement (jalons M0 à M5 : lecture de getpaird, Sources, postes et
+> champs, serveur avec API REST et WebSocket, dock web, commande `cli`). Le plan complet est dans [`PLAN.md`](PLAN.md).
 > La documentation d'installation et d'utilisation arrivera au jalon M9 ; la documentation
 > technique est dans [`docs/`](docs/README.md).
 
@@ -25,10 +25,12 @@ Prérequis : Node.js ≥ 22 et pnpm 10 (`corepack enable`).
 
 ```bash
 pnpm install
-pnpm check
-pnpm --filter @texte-distant/server dev   # serveur sur http://127.0.0.1:8787
+pnpm check                                # construit aussi le dock
+pnpm --filter @texte-distant/server dev   # serveur sur http://127.0.0.1:8787, dock sur /dock/
+pnpm --filter @texte-distant/dock start   # dock en mode dev sur http://localhost:4200/dock/
 ```
 
-Réglages du serveur et protocole : [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+Réglages du serveur et protocole : [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Dock web :
+[`docs/DOCK.md`](docs/DOCK.md).
 
 Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) (branches, commits, PR) et [`CLAUDE.md`](CLAUDE.md) pour les conventions.

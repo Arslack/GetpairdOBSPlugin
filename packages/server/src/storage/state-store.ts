@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fieldValueSchema, msg } from '@texte-distant/shared';
-import { z } from 'zod';
+import * as z from 'zod';
 import { errorDetail } from '../util.js';
 import { readFileIfExists, SerialQueue, writeFileAtomic } from './files.js';
 

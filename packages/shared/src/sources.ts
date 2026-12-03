@@ -1,13 +1,16 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import type { ProviderErrorInfo } from './errors.js';
 import { AUTO_PROFILE } from './profiles.js';
+
+/** Shortest polling interval accepted. */
+export const MIN_POLL_INTERVAL_MS = 250;
 
 /** Polling settings of a Source (PLAN.md §9). */
 export const pollingSettingsSchema = z.object({
   /** Interval while a round is running. */
-  activeIntervalMs: z.number().int().min(250).default(500),
+  activeIntervalMs: z.number().int().min(MIN_POLL_INTERVAL_MS).default(500),
   /** Interval otherwise (between rounds, paused round, login required…). */
-  idleIntervalMs: z.number().int().min(250).default(5000),
+  idleIntervalMs: z.number().int().min(MIN_POLL_INTERVAL_MS).default(5000),
 });
 export type PollingSettings = z.output<typeof pollingSettingsSchema>;
 

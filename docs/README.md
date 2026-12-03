@@ -10,6 +10,7 @@
 | [`PROFILES.md`](PROFILES.md)         | Profils de jeu (`mtg`, `generic`) et ajout d'un jeu                                   |
 | [`FIELDS.md`](FIELDS.md)             | Postes, slots, liste des champs, modèles de ligne, modes et règles de secours         |
 | [`PROTOCOL.md`](PROTOCOL.md)         | Démarrage du serveur, API REST et protocole WebSocket (dock, plugin OBS)              |
+| [`DOCK.md`](DOCK.md)                 | Dock web : ouverture dans OBS, pages, mot de passe, développement                     |
 
 Voir aussi : [`PLAN.md`](../PLAN.md) (plan du projet), [`CLAUDE.md`](../CLAUDE.md) (conventions),
 [`legacy/`](../legacy/) (ancien script PowerShell).

@@ -219,6 +219,39 @@ describe('StationManager — live values', () => {
     expect(value('slot.A.p1.life')?.text).toBe('17');
   });
 
+  it('emits the site values that change, for the dock', async () => {
+    const { manager, sources, id } = await running();
+    const apiChanges: Record<string, string | null>[] = [];
+    manager.on('apiValues', (_id, values) => apiChanges.push(values));
+    expect(manager.apiValues(id)['slot.A.p1.name']).toBe('Denis Moreau');
+
+    await manager.setManualValue(id, 'slot.A.p1.name', 'Denis M.');
+    sources.push(variant((s) => (table257(s).p1.name = 'Denis Moreau-Durand')));
+    // Shown by hand, but the site value still moves (with the lists naming the player).
+    expect(apiChanges).toHaveLength(1);
+    expect(Object.keys(apiChanges[0] ?? {}).sort()).toEqual(['list.pairings', 'slot.A.p1.name']);
+    expect(apiChanges[0]?.['slot.A.p1.name']).toBe('Denis Moreau-Durand');
+  });
+
+  it('changes only the settings given, a null removing one', async () => {
+    const { manager, id } = await running();
+    await manager.setManualValue(id, 'slot.A.p1.name', 'X');
+    await manager.setFieldConfig(id, 'slot.A.p1.name', { mode: 'DEFAULT', defaultValue: 'TBD' });
+    let station = await manager.setFieldConfig(id, 'slot.A.p1.name', { mode: 'API' });
+    expect(station.fields['slot.A.p1.name']).toEqual({
+      override: 'X',
+      mode: 'API',
+      defaultValue: 'TBD',
+    });
+    station = await manager.setFieldConfig(id, 'slot.A.p1.name', {
+      defaultValue: null,
+      override: null,
+    });
+    expect(station.fields['slot.A.p1.name']).toEqual({ mode: 'API' });
+    station = await manager.setFieldConfig(id, 'slot.A.p1.name', null);
+    expect(station.fields).toEqual({});
+  });
+
   it('only updates the timer when a second goes by', async () => {
     const { sources, changes } = await running();
     clock = new Date(clock.getTime() + 1_000);

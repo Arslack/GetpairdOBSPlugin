@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { en } from './en.js';
 import { fr, type Messages } from './fr.js';
 

@@ -15,6 +15,7 @@
     "dev": "tsx --conditions=source src/index.ts"
   },
   "dependencies": {
+    "@fastify/static": "^9.3.0",
     "@fastify/websocket": "^11.3.8",
     "@texte-distant/shared": "workspace:*",
     "fastify": "^5.12.8",

@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { msg, type TournamentSnapshot } from '@texte-distant/shared';
-import { z } from 'zod';
+import { msg, type ConnectionTestResult, type TournamentSnapshot } from '@texte-distant/shared';
+import * as z from 'zod';
 import {
   ProviderError,
-  type ConnectionTestResult,
   type ProviderDefinition,
   type ProviderDeps,
   type ProviderInstance,

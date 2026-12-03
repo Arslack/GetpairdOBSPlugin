@@ -7,7 +7,7 @@ import {
   type Standing,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
-import { z } from 'zod';
+import * as z from 'zod';
 import { isJsonObject as isObject, scalarText, type JsonObject } from '../../util.js';
 import { ProviderError } from '../types.js';
 

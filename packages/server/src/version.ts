@@ -1,10 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { PROTOCOL_VERSION } from '@texte-distant/shared';
-
-export interface VersionInfo {
-  version: string;
-  protocolVersion: number;
-}
+import { PROTOCOL_VERSION, type VersionInfo } from '@texte-distant/shared';
 
 /** Payload of `GET /api/version` (PLAN.md §13.1). */
 export function getVersionInfo(version: string): VersionInfo {

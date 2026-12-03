@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { z } from 'zod';
+import * as z from 'zod';
 
 /** Readable id from a name: `Tournoi samedi` → `tournoi-samedi-1a2b3c`. */
 export function slugId(name: string, fallback: string): string {

@@ -1,35 +1,81 @@
-import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { detectLanguage, messagesFor, PROTOCOL_VERSION } from '@texte-distant/shared';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
+import type { BrowserLoginOutcome } from '@texte-distant/shared';
+import { I18n } from './core/i18n';
+import { Live } from './core/live';
+import { Notices } from './core/notices';
+import { SourceList } from './core/sources';
 
+/** Shell of the dock: navigation, connection state and notices around the pages. */
 @Component({
   selector: 'td-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (!onLogin()) {
+      <header class="topbar">
+        <strong class="brand">{{ t().title }}</strong>
+        <nav>
+          <a routerLink="/direct" routerLinkActive="active">{{ t().nav.direct }}</a>
+          <a routerLink="/sources" routerLinkActive="active">{{ t().nav.sources }}</a>
+          <a routerLink="/stations" routerLinkActive="active">{{ t().nav.stations }}</a>
+          <a routerLink="/profiles" routerLinkActive="active">{{ t().nav.profiles }}</a>
+          <a routerLink="/settings" routerLinkActive="active">{{ t().nav.settings }}</a>
+        </nav>
+        <span
+          class="dot"
+          [class.tone-ok]="live.connected()"
+          [class.tone-error]="!live.connected()"
+          [title]="live.connected() ? t().connection.online : t().connection.offline"
+        ></span>
+      </header>
+      @if (live.failure(); as failure) {
+        <p class="banner tone-error">{{ failure.message }}</p>
+      } @else if (!live.connected()) {
+        <p class="banner tone-warn">{{ t().connection.offline }}</p>
+      }
+    }
     <main>
-      <h1>Texte distant</h1>
-      <p>{{ text.subtitle(protocolVersion) }}</p>
       <router-outlet />
     </main>
-  `,
-  styles: `
-    main {
-      padding: 1rem;
-    }
+    <div class="notices" aria-live="polite">
+      @for (notice of notices.list(); track notice.id) {
+        <button class="notice" [class]="'tone-' + notice.kind" (click)="notices.dismiss(notice.id)">
+          {{ notice.text }}
+        </button>
+      }
+    </div>
   `,
 })
 export class App {
-  private readonly document = inject(DOCUMENT);
-  /** Browser language for now; a fr/en selector arrives with the dock pages (M5). */
-  protected readonly language = detectLanguage(
-    this.document.defaultView?.navigator.languages ?? [],
+  protected readonly t = inject(I18n).t;
+  protected readonly live = inject(Live);
+  protected readonly notices = inject(Notices);
+  private readonly router = inject(Router);
+  private readonly sources = inject(SourceList);
+  protected readonly onLogin = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url.startsWith('/login')),
+    ),
+    { initialValue: false },
   );
-  protected readonly text = messagesFor(this.language).dock;
-  protected readonly protocolVersion = PROTOCOL_VERSION;
 
   constructor() {
-    this.document.documentElement.lang = this.language;
+    this.live.start();
+    // Result of a « Se connecter » window, whichever page is open.
+    this.live.logins
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ sourceId, result }) => void this.announceLogin(sourceId, result));
+  }
+
+  private async announceLogin(sourceId: string, result: BrowserLoginOutcome): Promise<void> {
+    if (!this.sources.list().some((s) => s.id === sourceId)) await this.sources.reload();
+    const name = this.sources.name(sourceId);
+    const t = this.t().status;
+    if (result.ok) this.notices.show('ok', t.loginOk(name));
+    else this.notices.show('error', t.loginFailed(name, result.message));
   }
 }

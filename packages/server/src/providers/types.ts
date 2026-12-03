@@ -1,9 +1,10 @@
 import type {
+  ConnectionTestResult,
   ProviderErrorCode,
   ProviderErrorInfo,
   TournamentSnapshot,
 } from '@texte-distant/shared';
-import type { z } from 'zod';
+import type * as z from 'zod';
 import { UserError } from '../util.js';
 
 /** Error raised by a provider, with a code; see `UserError`. */
@@ -30,11 +31,6 @@ export interface ProviderDeps {
   fetch: typeof globalThis.fetch;
   readFile: (path: string) => Promise<string>;
   now: () => Date;
-}
-
-export interface ConnectionTestResult {
-  ok: boolean;
-  message: string;
 }
 
 /** A configured provider, polled by one Source (PLAN.md §8). */

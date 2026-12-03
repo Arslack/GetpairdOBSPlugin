@@ -1,6 +1,6 @@
 import { msg } from '@texte-distant/shared';
 import type { FastifyError, FastifyInstance } from 'fastify';
-import type { z } from 'zod';
+import type * as z from 'zod';
 import { NOT_FOUND, parseOrThrow, UserError } from '../util.js';
 
 /** Error tied to HTTP (status chosen by the route), with a stable `code`. */
@@ -58,6 +58,6 @@ export function registerErrorHandling(app: FastifyInstance): void {
   });
 }
 
-function errorBody(code: string, message: string) {
+export function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }

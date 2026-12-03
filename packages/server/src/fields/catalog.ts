@@ -1,6 +1,7 @@
 import {
+  getLanguage,
   localize,
-  msg,
+  messagesFor,
   GLOBAL_FIELDS,
   MATCH_FIELDS,
   PLAYER_FIELDS,
@@ -8,6 +9,7 @@ import {
   RAW_PREFIX,
   type FieldInfo,
   type GameProfile,
+  type Language,
   type PlayerSide,
   type Station,
 } from '@texte-distant/shared';
@@ -42,9 +44,14 @@ export function parseFieldId(id: string): ParsedFieldId | null {
 
 /**
  * Fields of a station with this profile: global fields, the fields of each slot with the
- * profile's counters, and the `raw:` fields the station configured.
+ * profile's counters, and the `raw:` fields the station configured. Labels in `language`.
  */
-export function buildCatalog(profile: GameProfile, station: Station): FieldInfo[] {
+export function buildCatalog(
+  profile: GameProfile,
+  station: Station,
+  language: Language = getLanguage(),
+): FieldInfo[] {
+  const msg = messagesFor(language);
   const catalog: FieldInfo[] = GLOBAL_FIELDS.map((id) => ({
     id,
     label: msg.fields.global[id] ?? id,
@@ -71,7 +78,7 @@ export function buildCatalog(profile: GameProfile, station: Station): FieldInfo[
       for (const counter of profile.playerCounters) {
         catalog.push({
           id: `slot.${slot.id}.${side}.${counter.key}`,
-          label: `${player} · ${localize(counter.label)}`,
+          label: `${player} · ${localize(counter.label, language)}`,
           slotId: slot.id,
         });
       }

@@ -1,19 +1,26 @@
 import {
-  fieldConfigPatchSchema,
+  fieldConfigChangeSchema,
   FEATURED_SLOTS,
   lineTemplatesSchema,
   localize,
   msg,
+  parseLanguage,
   pollingSettingsSchema,
   slotSchema,
   sourceSchema,
   stationSchema,
+  type CreatedStation,
   type GameProfile,
+  type Language,
+  type ProfileView,
+  type SourceView,
+  type StationLiveState,
+  type TableInfo,
   type Source,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import * as z from 'zod';
 import type { SourceManager } from '../sources/source-manager.js';
 import type { StationManager } from '../stations/station-manager.js';
 import { getVersionInfo } from '../version.js';
@@ -38,6 +45,10 @@ interface SlotParams {
 interface FieldParams {
   id: string;
   fieldId: string;
+}
+/** `?lang=fr|en`: language of the labels (the server's by default). */
+interface LangQuery {
+  lang?: string;
 }
 
 /** Routes reachable without a dock session. */
@@ -117,7 +128,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   // --- Sources -----------------------------------------------------------------------------
 
   const knownSource = (id: string): Source => orNotFound(sources.get(id), msg.sources.notFound(id));
-  const sourceView = (s: Source) => ({
+  const sourceView = (s: Source): SourceView => ({
     ...s,
     secrets: sources.maskedSecrets(s.id),
     state: sources.getState(s.id) ?? null,
@@ -182,7 +193,8 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   // The token is only given here and by `POST …/token`: never by a GET.
   app.post('/api/stations', async (request, reply) => {
     const created = await stations.create(parseBody(stationInputSchema, request.body));
-    return reply.code(201).send({ station: created, token: stations.token(created.id) });
+    const body: CreatedStation = { station: created, token: stations.token(created.id) };
+    return reply.code(201).send(body);
   });
 
   app.get<{ Params: IdParams }>('/api/stations/:id', (request) =>
@@ -202,7 +214,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     token: await stations.regenerateToken(request.params.id),
   }));
 
-  app.get<{ Params: IdParams }>('/api/stations/:id/state', (request) => ({
+  app.get<{ Params: IdParams }>('/api/stations/:id/state', (request): StationLiveState => ({
     slots: stations.slotStatus(request.params.id),
     prompts: stations.prompts(request.params.id),
   }));
@@ -233,8 +245,8 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   // --- Fields ------------------------------------------------------------------------------
 
-  app.get<{ Params: IdParams }>('/api/stations/:id/fields', (request) =>
-    stations.fields(request.params.id),
+  app.get<{ Params: IdParams; Querystring: LangQuery }>('/api/stations/:id/fields', (request) =>
+    stations.fields(request.params.id, languageOf(request.query)),
   );
 
   // Raw text, for tests and simple integrations.
@@ -245,10 +257,11 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     return reply.type('text/plain; charset=utf-8').send(value?.text ?? '');
   });
 
-  // Settings of one level: a field id, or a field without its slot (`p1.name`); `null` removes them.
+  // Settings of one level (a field id, or a field without its slot: `p1.name`): the keys given
+  // replace the stored ones, a `null` key is removed; a `null` body removes the level.
   app.patch<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId', (request) => {
-    const patch = request.body === null ? null : parseBody(fieldConfigPatchSchema, request.body);
-    return stations.setFieldConfig(request.params.id, request.params.fieldId, patch);
+    const change = request.body === null ? null : parseBody(fieldConfigChangeSchema, request.body);
+    return stations.setFieldConfig(request.params.id, request.params.fieldId, change);
   });
 
   app.put<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId/value', (request) => {
@@ -271,7 +284,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   // --- Profiles ----------------------------------------------------------------------------
 
-  const profileView = (p: GameProfile) => ({ ...p, name: localize(p.displayName) });
+  const profileView = (p: GameProfile): ProfileView => ({ ...p, name: localize(p.displayName) });
 
   app.get('/api/profiles', () => profiles.map(profileView));
 
@@ -287,7 +300,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 }
 
 /** Tables of the current round, for the choice of a slot target in the dock. */
-function tablesOf(snapshot: TournamentSnapshot) {
+function tablesOf(snapshot: TournamentSnapshot): TableInfo[] {
   return snapshot.pairings.map((pairing) => ({
     pairingId: pairing.id,
     table: pairing.table,
@@ -296,6 +309,10 @@ function tablesOf(snapshot: TournamentSnapshot) {
     bye: pairing.bye,
     featured: FEATURED_SLOTS.find((n) => snapshot.featured[n] === pairing.id) ?? null,
   }));
+}
+
+function languageOf(query: LangQuery): Language | undefined {
+  return parseLanguage(query.lang) ?? undefined;
 }
 
 function bearer(request: FastifyRequest): string | undefined {

@@ -2,7 +2,7 @@ import { msg } from '@texte-distant/shared';
 import { BrowserLoginService } from './browser/login.js';
 import { buildApp } from './http/app.js';
 import { DockAuth } from './http/dock-auth.js';
-import { isOpenToNetwork, readServerSettings } from './http/settings.js';
+import { DEFAULT_HOST, isOpenToNetwork, readServerSettings } from './http/settings.js';
 import { initLanguage } from './language.js';
 import { loadProfiles } from './profiles/loader.js';
 import { createDefaultRegistry } from './providers/registry.js';
@@ -42,6 +42,7 @@ async function main(): Promise<number> {
     auth,
     version: SERVER_VERSION,
     allowedHosts: settings.allowedHosts,
+    dockDir: settings.dockDir,
   });
   const stopManagers = () => Promise.all([stations.stop(), sources.stop()]);
 
@@ -59,7 +60,11 @@ async function main(): Promise<number> {
   }
 
   const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
+  // Listening on every address: the dock is reached through this PC's own address.
+  const everywhere = settings.host === '0.0.0.0' || settings.host === '::';
+  const url = `http://${everywhere ? DEFAULT_HOST : shownHost}:${settings.port}`;
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
+  console.log(msg.server.dockAt(`${url}/dock/`));
   const open = isOpenToNetwork(settings.host);
   if (open) console.log(msg.server.lanOpen(settings.host));
   if (auth.required) console.log(msg.server.passwordOn);

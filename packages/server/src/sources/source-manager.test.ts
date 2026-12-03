@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { RoundTimer, TournamentSnapshot } from '@texte-distant/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import * as z from 'zod';
 import type { BrowserCookie, BrowserSession } from '../browser/launcher.js';
 import { BrowserLoginService } from '../browser/login.js';
 import { ProviderRegistry } from '../providers/registry.js';

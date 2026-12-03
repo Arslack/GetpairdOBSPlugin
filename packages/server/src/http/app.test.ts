@@ -1,9 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   PROTOCOL_VERSION,
   type ClientMessage,
+  type FieldDetail,
   type HelloMessage,
   type ServerMessage,
   type TournamentSnapshot,
@@ -11,7 +12,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { z } from 'zod';
+import * as z from 'zod';
 import { loadProfiles } from '../profiles/loader.js';
 import { normalizeGetpaird } from '../providers/getpaird/normalize.js';
 import { loadFixture } from '../providers/getpaird/test-helpers.js';
@@ -46,7 +47,7 @@ beforeAll(() => {
   fixture = normalizeGetpaird(loadFixture('round-active-life.json'), new Date());
 });
 
-async function setup(password: string | null = null) {
+async function setup(password: string | null = null, dockDir: string | null = null) {
   const [config, secrets, state, profiles] = await Promise.all([
     ConfigStore.open(dir),
     SecretStore.open(dir),
@@ -67,6 +68,7 @@ async function setup(password: string | null = null) {
     profiles,
     auth: new DockAuth(password),
     version: '1.2.3',
+    dockDir,
   });
   await app.ready();
 }
@@ -285,6 +287,20 @@ describe('REST API', () => {
     });
   });
 
+  it('labels the fields in the asked language, with the value read from the site', async () => {
+    await setup();
+    const { station } = await createStation();
+    const fields = async (lang: string) =>
+      (await app.inject(`/api/stations/${station.id}/fields?lang=${lang}`)).json<FieldDetail[]>();
+    const [fr, en] = [await fields('fr'), await fields('en')];
+    const label = (list: FieldDetail[]) => list.find((f) => f.id === 'slot.A.p1.name')?.label;
+    expect(label(fr)).not.toBe(label(en));
+    await stations.setManualValue(station.id, 'tournament.name', 'Finale');
+    const name = (await fields('fr')).find((f) => f.id === 'tournament.name');
+    expect(name?.value?.text).toBe('Finale');
+    expect(name?.apiValue).toBe(fixture.tournament.name);
+  });
+
   it('lists the profiles with their localized name', async () => {
     await setup();
     const profiles = (await app.inject('/api/profiles')).json<{ id: string; name: string }[]>();
@@ -457,6 +473,7 @@ describe('WebSocket', () => {
     let message = await dock.next();
     while (message.type !== 'snapshot') message = await dock.next();
     expect(Object.keys(message.values).length).toBeGreaterThan(1);
+    expect(message.apiValues?.['tournament.name']).toBeDefined();
     dock.close();
   });
 });
@@ -490,5 +507,38 @@ describe('protection against other sites', () => {
       const reply = await app.inject(url);
       expect(reply.statusCode, url).not.toBe(200);
     }
+  });
+});
+
+describe('dock files', () => {
+  it('serves the dock, its pages and leads / to it', async () => {
+    const dockDir = path.join(dir, 'dock');
+    await mkdir(dockDir);
+    await writeFile(path.join(dockDir, 'index.html'), '<td-root></td-root>');
+    await writeFile(path.join(dockDir, 'main.js'), 'console.log(1)');
+    await setup(null, dockDir);
+    expect((await app.inject('/')).headers.location).toBe('/dock/');
+    expect((await app.inject('/dock/main.js')).body).toBe('console.log(1)');
+    expect((await app.inject('/dock/')).body).toContain('td-root');
+    expect((await app.inject('/dock/sources')).body).toContain('td-root');
+    expect((await app.inject('/dock/sources?x=1')).body).toContain('td-root');
+    expect((await app.inject('/dock/missing.js')).statusCode).toBe(404);
+    expect((await app.inject('/api/nothing')).statusCode).toBe(404);
+    // A new build is served without restarting.
+    await writeFile(path.join(dockDir, 'chunk-2.js'), 'console.log(2)');
+    expect((await app.inject('/dock/chunk-2.js')).body).toBe('console.log(2)');
+  });
+
+  it('tells how to build a missing dock, and serves it once built', async () => {
+    const dockDir = path.join(dir, 'later');
+    await setup(null, dockDir);
+    const reply = await app.inject('/dock/');
+    expect(reply.statusCode).toBe(503);
+    expect(reply.body).toContain('pnpm build');
+
+    await mkdir(dockDir);
+    await writeFile(path.join(dockDir, 'index.html'), '<td-root></td-root>');
+    expect((await app.inject('/dock/')).body).toContain('td-root');
+    expect((await app.inject('/dock/direct')).body).toContain('td-root');
   });
 });
