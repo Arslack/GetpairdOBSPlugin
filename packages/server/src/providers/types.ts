@@ -11,7 +11,7 @@ export class ProviderError extends UserError {
   override readonly name = 'ProviderError';
 
   constructor(
-    readonly code: ProviderErrorCode,
+    override readonly code: ProviderErrorCode,
     message: string,
     readonly retryAfterSec?: number,
     options?: ErrorOptions,

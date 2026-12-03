@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
   AUTO_PROFILE,
@@ -18,6 +17,7 @@ import {
   type LineTemplates,
   type Pairing,
   type Slot,
+  type SlotStatusMessage,
   type SourceState,
   type SourceStatus,
   type Station,
@@ -32,7 +32,17 @@ import type { SourceManager, SourceManagerEvents } from '../sources/source-manag
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore } from '../storage/secret-store.js';
 import type { StateStore, StationState } from '../storage/state-store.js';
-import { findByIdOrName, findByIdOrThrow, parseOrThrow, slugId, UserError } from '../util.js';
+import {
+  findByIdOrName,
+  findByIdOrThrow,
+  NOT_FOUND,
+  parseOrThrow,
+  randomToken,
+  sameSecret,
+  slugId,
+  UserError,
+  withoutUndefined,
+} from '../util.js';
 
 /** Station management failure; see `UserError`. */
 export class StationError extends UserError {
@@ -43,16 +53,8 @@ export class StationError extends UserError {
 export type StationSources = Pick<SourceManager, 'get' | 'getSnapshot' | 'getState'> &
   Pick<EventEmitter<SourceManagerEvents>, 'on' | 'off'>;
 
-interface SlotRuntime {
-  /** Pairing followed (kept while the target is missing from the round). */
-  pairingId: string | null;
-  /** The target exists in the current round (featured slot filled, table found). */
-  found: boolean;
-  /** New round with `onNewRound: prompt`: values frozen until a target is chosen. */
-  awaitingChoice: boolean;
-}
-
-export type SlotStatus = SlotRuntime & { slotId: string };
+export type SlotStatus = SlotStatusMessage;
+type SlotRuntime = Omit<SlotStatus, 'slotId'>;
 
 export interface StationManagerEvents {
   stations: [stations: readonly Station[]];
@@ -139,7 +141,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   /** Station by id or by name (case-insensitive). */
   find(idOrName: string): Station {
     const station = findByIdOrName(this.stations, idOrName);
-    if (station === undefined) throw new StationError(msg.stations.notFound(idOrName));
+    if (station === undefined) {
+      throw new StationError(msg.stations.notFound(idOrName), { code: NOT_FOUND });
+    }
     return station;
   }
 
@@ -205,6 +209,12 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   prompts(stationId: string): StationPrompt[] {
     return [...this.existingRuntime(stationId).prompts.values()];
+  }
+
+  /** `token` is the token of the station (constant-time comparison). */
+  verifyToken(stationId: string, token: string): boolean {
+    const stored = this.deps.secrets.get(TOKEN_KEY(stationId))['token'];
+    return stored !== undefined && stored !== '' && sameSecret(token, stored);
   }
 
   /** Token of the station; never empty (a missing token is an error, not "no token"). */
@@ -273,7 +283,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     if (current === undefined && input.target === undefined) {
       throw new StationError(msg.stations.slotNotFound(id));
     }
-    const slot = parse(slotSchema, { ...current, ...input, id });
+    const slot = parse(slotSchema, { ...current, ...withoutUndefined(input), id });
     const rt = this.runtime(stationId);
     const slotRuntime = rt.slots.get(id);
     if (slotRuntime?.awaitingChoice) {
@@ -600,7 +610,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   // --- Helpers ---------------------------------------------------------------------------
 
   private async writeNewToken(stationId: string): Promise<string> {
-    const token = randomBytes(24).toString('base64url');
+    const token = randomToken();
     await this.deps.secrets.set(TOKEN_KEY(stationId), { token });
     return token;
   }
@@ -621,7 +631,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return findByIdOrThrow(
       this.stations,
       stationId,
-      () => new StationError(msg.stations.notFound(stationId)),
+      () => new StationError(msg.stations.notFound(stationId), { code: NOT_FOUND }),
     );
   }
 

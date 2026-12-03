@@ -1,26 +1,25 @@
 import { msg } from '@texte-distant/shared';
 import type { FastifyError, FastifyInstance } from 'fastify';
 import type { z } from 'zod';
-import { parseOrThrow, UserError } from '../util.js';
+import { NOT_FOUND, parseOrThrow, UserError } from '../util.js';
 
-/** HTTP error with a stable `code` and a localized `message`. */
+/** Error tied to HTTP (status chosen by the route), with a stable `code`. */
 export class ApiError extends UserError {
   override readonly name = 'ApiError';
 
   constructor(
     readonly statusCode: number,
-    readonly code: string,
+    code: string,
     message: string,
   ) {
-    super(message);
+    super(message, { code });
   }
 }
 
-export const notFound = (message: string): ApiError => new ApiError(404, 'NOT_FOUND', message);
-
-/** Body of every error answer. */
-export interface ErrorBody {
-  error: { code: string; message: string };
+/** `value`, or a 404 with `message`. */
+export function orNotFound<T>(value: T | undefined, message: string): T {
+  if (value === undefined) throw new ApiError(404, NOT_FOUND, message);
+  return value;
 }
 
 /** Request body checked against `schema`; a 400 with the details otherwise. */
@@ -33,21 +32,20 @@ export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.outp
 }
 
 /**
- * Error answers: `ApiError` as given, other `UserError`s (refused by a manager: unknown field,
- * Source in use…) as 400, Fastify errors (bad JSON…) with their status, anything else as 500
+ * Error answers: `ApiError` with its status, other `UserError`s with their `code` (404 for
+ * `NOT_FOUND`, otherwise 400 and `REFUSED` when they have none: unknown field, Source in
+ * use…), Fastify errors (bad JSON…) with their status, anything else as 500
  * without details (they go to the server console, never secrets: messages only).
  */
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setNotFoundHandler((_request, reply) =>
-    reply.code(404).send(errorBody('NOT_FOUND', msg.api.notFound)),
+    reply.code(404).send(errorBody(NOT_FOUND, msg.api.notFound)),
   );
   app.setErrorHandler((error: FastifyError | Error, _request, reply) => {
-    if (error instanceof ApiError) {
-      return reply.code(error.statusCode).send(errorBody(error.code, error.message));
-    }
     if (error instanceof UserError) {
-      const code = 'code' in error && typeof error.code === 'string' ? error.code : 'REFUSED';
-      return reply.code(400).send(errorBody(code, error.message));
+      const code = error.code ?? 'REFUSED';
+      const status = error instanceof ApiError ? error.statusCode : code === NOT_FOUND ? 404 : 400;
+      return reply.code(status).send(errorBody(code, error.message));
     }
     const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
     if (status < 500) {
@@ -60,6 +58,6 @@ export function registerErrorHandling(app: FastifyInstance): void {
   });
 }
 
-export function errorBody(code: string, message: string): ErrorBody {
+function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }

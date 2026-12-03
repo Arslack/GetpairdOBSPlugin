@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomToken, sameSecret } from '../util.js';
 
 /**
  * Optional password of the dock (PLAN.md §18). Without password everything is open; with one,
@@ -6,23 +6,18 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
  * dock WebSocket (`hello.token`) require. Sessions live in memory until the server stops.
  */
 export class DockAuth {
-  private readonly passwordDigest: Buffer | null;
   private readonly sessions = new Set<string>();
 
-  constructor(password: string | null) {
-    this.passwordDigest = password === null ? null : digest(password);
-  }
+  constructor(private readonly password: string | null) {}
 
   get required(): boolean {
-    return this.passwordDigest !== null;
+    return this.password !== null;
   }
 
   /** New session for the right password, `null` otherwise. */
   login(password: string): string | null {
-    if (this.passwordDigest === null || !sameSecret(digest(password), this.passwordDigest)) {
-      return null;
-    }
-    const session = randomBytes(24).toString('base64url');
+    if (this.password === null || !sameSecret(password, this.password)) return null;
+    const session = randomToken();
     this.sessions.add(session);
     return session;
   }
@@ -35,15 +30,4 @@ export class DockAuth {
   allows(session: string | undefined): boolean {
     return !this.required || (session !== undefined && this.sessions.has(session));
   }
-}
-
-/** Constant-time comparison of two secrets (`token` of a station, password digest…). */
-export function sameSecret(a: Buffer | string, b: Buffer | string): boolean {
-  const left = digest(a);
-  const right = digest(b);
-  return timingSafeEqual(left, right);
-}
-
-function digest(value: Buffer | string): Buffer {
-  return createHash('sha256').update(value).digest();
 }

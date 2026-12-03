@@ -1,21 +1,19 @@
+import type { EventEmitter } from 'node:events';
 import {
   clientMessageSchema,
   msg,
   PING_INTERVAL_SEC,
+  PROTOCOL_ERRORS,
   PROTOCOL_VERSION,
   type ClientRole,
   type FieldValue,
+  type HelloMessage,
   type ProtocolErrorCode,
   type ServerMessage,
-  type SourceState,
   type Station,
-  type StationPrompt,
 } from '@texte-distant/shared';
-import type { BrowserLoginResult } from '../browser/login.js';
-import type { SourceManager } from '../sources/source-manager.js';
-import type { SlotStatus, StationManager } from '../stations/station-manager.js';
 import { errorDetail } from '../util.js';
-import { sameSecret, type DockAuth } from './dock-auth.js';
+import type { AppDeps } from './app.js';
 
 /** What the hub needs from a WebSocket connection (`ws` socket). */
 export interface HubSocket {
@@ -26,16 +24,6 @@ export interface HubSocket {
   on(event: 'close', listener: () => void): unknown;
 }
 
-/** Close codes sent with a protocol error (4000 + HTTP-like status). */
-export const CLOSE_CODES: Record<ProtocolErrorCode, number> = {
-  BAD_MESSAGE: 4400,
-  HELLO_REQUIRED: 4400,
-  AUTH_FAILED: 4401,
-  STATION_NOT_FOUND: 4404,
-  TOKEN_CHANGED: 4409,
-  PROTOCOL_VERSION: 4426,
-};
-
 interface Client {
   socket: HubSocket;
   /** `null` until the `hello` is accepted. */
@@ -43,17 +31,11 @@ interface Client {
   stationId: string | null;
   /** Fields sent to a plugin (`null`: all). */
   fields: ReadonlySet<string> | null;
-  /** Answered the last ping. */
+  /** Sent something since the last ping. */
   alive: boolean;
 }
 
-export interface WsHubDeps {
-  sources: SourceManager;
-  stations: StationManager;
-  auth: DockAuth;
-  version: string;
-  pingIntervalMs?: number;
-}
+export type WsHubDeps = Omit<AppDeps, 'profiles'>;
 
 /**
  * WebSocket side of the server (PLAN.md §13.2, docs/PROTOCOL.md): checks each `hello`, sends
@@ -62,81 +44,63 @@ export interface WsHubDeps {
  */
 export class WsHub {
   private readonly clients = new Set<Client>();
-  private pingTimer: NodeJS.Timeout | null = null;
-
-  private readonly onValues = (stationId: string, values: Record<string, FieldValue>) => {
-    for (const client of this.clientsOf(stationId)) {
-      const sent = client.fields === null ? values : pick(values, client.fields);
-      if (Object.keys(sent).length > 0) send(client, { type: 'values', stationId, values: sent });
-    }
-  };
-  private readonly onPrompt = (stationId: string, prompt: StationPrompt) =>
-    this.toDocks({ type: 'prompt', stationId, prompt }, stationId);
-  private readonly onPromptClosed = (stationId: string, prompt: StationPrompt) =>
-    this.toDocks({ type: 'promptClosed', stationId, prompt }, stationId);
-  private readonly onSlots = (stationId: string, slots: SlotStatus[]) =>
-    this.toDocks({ type: 'slots', stationId, slots }, stationId);
-  private readonly onStations = (stations: readonly Station[]) => {
-    this.toDocks({ type: 'stations', stations });
-    for (const client of this.clients) {
-      if (client.stationId !== null && !stations.some((s) => s.id === client.stationId)) {
-        this.fail(client, 'STATION_NOT_FOUND', msg.ws.stationNotFound(client.stationId));
-      }
-    }
-  };
-  private readonly onToken = (stationId: string) => {
-    for (const client of this.clientsOf(stationId)) {
-      if (client.role === 'plugin') this.fail(client, 'TOKEN_CHANGED', msg.ws.tokenChanged);
-    }
-  };
-  private readonly onSourceState = (sourceId: string, state: SourceState) =>
-    this.toDocks({ type: 'sourceStatus', sourceId, state });
-  // The cookie of a successful login never leaves the server.
-  private readonly onLogin = (sourceId: string, result: BrowserLoginResult) =>
-    this.toDocks({
-      type: 'login',
-      sourceId,
-      result: result.ok
-        ? { ok: true, message: result.message }
-        : { ok: false, reason: result.reason, message: result.message },
-    });
+  /** Undoes what `start()` did. */
+  private readonly cleanups: (() => void)[] = [];
 
   constructor(private readonly deps: WsHubDeps) {}
 
   start(): void {
     const { sources, stations } = this.deps;
-    stations.on('values', this.onValues);
-    stations.on('prompt', this.onPrompt);
-    stations.on('promptClosed', this.onPromptClosed);
-    stations.on('slots', this.onSlots);
-    stations.on('stations', this.onStations);
-    stations.on('token', this.onToken);
-    sources.on('state', this.onSourceState);
-    sources.on('login', this.onLogin);
-    const interval = this.deps.pingIntervalMs ?? PING_INTERVAL_SEC * 1000;
-    this.pingTimer = setInterval(() => this.ping(), interval);
-    this.pingTimer.unref();
+    this.listen(stations, 'values', (stationId, values) => {
+      for (const client of this.clients) {
+        if (client.role === null || client.stationId !== stationId) continue;
+        const sent = visible(client, values);
+        if (Object.keys(sent).length > 0) send(client, { type: 'values', stationId, values: sent });
+      }
+    });
+    this.listen(stations, 'prompt', (stationId, prompt) =>
+      this.toDocks({ type: 'prompt', stationId, prompt }, stationId),
+    );
+    this.listen(stations, 'promptClosed', (stationId, prompt) =>
+      this.toDocks({ type: 'promptClosed', stationId, prompt }, stationId),
+    );
+    this.listen(stations, 'slots', (stationId, slots) =>
+      this.toDocks({ type: 'slots', stationId, slots }, stationId),
+    );
+    this.listen(stations, 'stations', (list: readonly Station[]) => {
+      this.toDocks({ type: 'stations', stations: list });
+      for (const client of this.clients) {
+        if (client.stationId !== null && !list.some((s) => s.id === client.stationId)) {
+          this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(client.stationId));
+        }
+      }
+    });
+    this.listen(stations, 'token', (stationId) => {
+      for (const client of this.clients) {
+        if (client.role === 'plugin' && client.stationId === stationId) {
+          this.fail(client, 'TOKEN_CHANGED', msg.ws.tokenChanged);
+        }
+      }
+    });
+    this.listen(sources, 'state', (sourceId, state) =>
+      this.toDocks({ type: 'sourceStatus', sourceId, state }),
+    );
+    this.listen(sources, 'login', (sourceId, result) =>
+      this.toDocks({ type: 'login', sourceId, result }),
+    );
+
+    const timer = setInterval(
+      () => this.ping(),
+      this.deps.pingIntervalMs ?? PING_INTERVAL_SEC * 1000,
+    );
+    timer.unref();
+    this.cleanups.push(() => clearInterval(timer));
   }
 
   stop(): void {
-    const { sources, stations } = this.deps;
-    stations.off('values', this.onValues);
-    stations.off('prompt', this.onPrompt);
-    stations.off('promptClosed', this.onPromptClosed);
-    stations.off('slots', this.onSlots);
-    stations.off('stations', this.onStations);
-    stations.off('token', this.onToken);
-    sources.off('state', this.onSourceState);
-    sources.off('login', this.onLogin);
-    if (this.pingTimer !== null) clearInterval(this.pingTimer);
-    this.pingTimer = null;
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
     for (const client of this.clients) client.socket.close(1001);
     this.clients.clear();
-  }
-
-  /** Number of accepted connections (tests, diagnostics). */
-  get connections(): number {
-    return [...this.clients].filter((c) => c.role !== null).length;
   }
 
   attach(socket: HubSocket): void {
@@ -146,18 +110,30 @@ export class WsHub {
     socket.on('message', (data) => this.onMessage(client, data));
   }
 
+  private listen<E extends Record<keyof E, unknown[]>, K extends keyof E & string>(
+    emitter: EventEmitter<E>,
+    event: K,
+    listener: (...args: E[K]) => void,
+  ): void {
+    // The typed overloads of EventEmitter do not accept a generic event name.
+    const untyped = emitter as unknown as EventEmitter;
+    const handler = listener as (...args: unknown[]) => void;
+    untyped.on(event, handler);
+    this.cleanups.push(() => untyped.off(event, handler));
+  }
+
   private onMessage(client: Client, data: unknown): void {
     client.alive = true;
     let json: unknown;
     try {
       json = JSON.parse(String(data));
     } catch (error) {
-      this.reject(client, 'BAD_MESSAGE', msg.ws.badMessage(errorDetail(error)));
+      this.reject(client, msg.ws.badMessage(errorDetail(error)));
       return;
     }
     const parsed = clientMessageSchema.safeParse(json);
     if (!parsed.success) {
-      this.reject(client, 'BAD_MESSAGE', msg.ws.badMessage(errorDetail(parsed.error)));
+      this.reject(client, msg.ws.badMessage(errorDetail(parsed.error)));
       return;
     }
     const message = parsed.data;
@@ -166,31 +142,27 @@ export class WsHub {
     else if (client.role === null) this.fail(client, 'HELLO_REQUIRED', msg.ws.helloRequired);
   }
 
-  private hello(
-    client: Client,
-    hello: Extract<ReturnType<typeof clientMessageSchema.parse>, { type: 'hello' }>,
-  ): void {
+  private hello(client: Client, hello: HelloMessage): void {
     const { stations, sources, auth, version } = this.deps;
     if (client.role !== null) {
-      send(client, { type: 'error', code: 'BAD_MESSAGE', message: msg.ws.badMessage('hello') });
+      this.reject(client, msg.ws.badMessage('hello'));
       return;
     }
     if (hello.protocolVersion !== PROTOCOL_VERSION) {
-      this.fail(
-        client,
-        'PROTOCOL_VERSION',
-        msg.ws.protocolVersion(hello.protocolVersion, PROTOCOL_VERSION),
-      );
+      const text = msg.ws.protocolVersion(hello.protocolVersion, PROTOCOL_VERSION);
+      this.fail(client, 'PROTOCOL_VERSION', text);
       return;
     }
     const stationId = hello.stationId ?? null;
     if (stationId !== null && stations.get(stationId) === undefined) {
-      this.fail(client, 'STATION_NOT_FOUND', msg.ws.stationNotFound(stationId));
+      this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(stationId));
       return;
     }
     const allowed =
       hello.role === 'plugin'
-        ? stationId !== null && this.tokenMatches(stationId, hello.token)
+        ? stationId !== null &&
+          hello.token !== undefined &&
+          stations.verifyToken(stationId, hello.token)
         : auth.allows(hello.token);
     if (!allowed) {
       this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
@@ -210,11 +182,10 @@ export class WsHub {
       }
     }
     if (stationId !== null) {
-      const values = stations.values(stationId);
       send(client, {
         type: 'snapshot',
         stationId,
-        values: client.fields === null ? values : pick(values, client.fields),
+        values: visible(client, stations.values(stationId)),
         ...(client.role === 'dock'
           ? { prompts: stations.prompts(stationId), slots: stations.slotStatus(stationId) }
           : {}),
@@ -222,38 +193,26 @@ export class WsHub {
     }
   }
 
-  private tokenMatches(stationId: string, token: string | undefined): boolean {
-    if (token === undefined || token === '') return false;
-    try {
-      return sameSecret(token, this.deps.stations.token(stationId));
-    } catch {
-      return false; // no token stored for the station
-    }
-  }
-
-  private clientsOf(stationId: string): Client[] {
-    return [...this.clients].filter((c) => c.role !== null && c.stationId === stationId);
-  }
-
   private toDocks(message: ServerMessage, stationId?: string): void {
+    const data = JSON.stringify(message);
     for (const client of this.clients) {
       if (client.role !== 'dock') continue;
       if (stationId !== undefined && client.stationId !== stationId) continue;
-      send(client, message);
+      client.socket.send(data);
     }
   }
 
   /** Error that ends the connection. */
   private fail(client: Client, code: ProtocolErrorCode, message: string): void {
     send(client, { type: 'error', code, message });
-    client.socket.close(CLOSE_CODES[code], code);
+    client.socket.close(PROTOCOL_ERRORS[code], code);
     this.clients.delete(client);
   }
 
   /** Bad message: ends a connection not yet accepted, only reported to an accepted one. */
-  private reject(client: Client, code: ProtocolErrorCode, message: string): void {
-    if (client.role === null) this.fail(client, code, message);
-    else send(client, { type: 'error', code, message });
+  private reject(client: Client, message: string): void {
+    if (client.role === null) this.fail(client, 'BAD_MESSAGE', message);
+    else send(client, { type: 'error', code: 'BAD_MESSAGE', message });
   }
 
   private ping(): void {
@@ -273,6 +232,9 @@ function send(client: Client, message: ServerMessage): void {
   client.socket.send(JSON.stringify(message));
 }
 
-function pick(values: Record<string, FieldValue>, fields: ReadonlySet<string>) {
+/** The values a client asked for. */
+function visible(client: Client, values: Record<string, FieldValue>): Record<string, FieldValue> {
+  const { fields } = client;
+  if (fields === null) return values;
   return Object.fromEntries(Object.entries(values).filter(([id]) => fields.has(id)));
 }

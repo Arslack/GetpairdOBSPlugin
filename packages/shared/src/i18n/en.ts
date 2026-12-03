@@ -211,8 +211,6 @@ Option: --data-dir <folder>`,
   },
   api: {
     notFound: 'Unknown address.',
-    sourceNotFound: (id) => `Source not found: ${id}`,
-    stationNotFound: (id) => `Station not found: ${id}`,
     profileNotFound: (id) => `Game profile not found: ${id}`,
     fieldNotFound: (id) => `Field not found: ${id}`,
     unauthorized: 'Dock login required: open a session with the password.',
@@ -227,7 +225,6 @@ Option: --data-dir <folder>`,
     protocolVersion: (client, server) =>
       `Different protocol version (client ${client}, server ${server}): update the plugin or the server.`,
     authFailed: 'Station token or dock session refused.',
-    stationNotFound: (id) => `Station not found: ${id}`,
     tokenChanged: 'The token of this station was regenerated: enter the new token in the plugin.',
   },
   dock: {

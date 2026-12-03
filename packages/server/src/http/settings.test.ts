@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DockAuth, sameSecret } from './dock-auth.js';
+import { sameSecret } from '../util.js';
+import { DockAuth } from './dock-auth.js';
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,

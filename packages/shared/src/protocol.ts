@@ -28,7 +28,7 @@ export const helloMessageSchema = z.object({
   token: z.string().optional(),
   subscribe: z.union([z.literal('all'), z.array(z.string().min(1))]).default('all'),
 });
-export type HelloMessage = z.input<typeof helloMessageSchema>;
+export type HelloMessage = z.output<typeof helloMessageSchema>;
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   helloMessageSchema,
@@ -37,21 +37,22 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ClientMessage = z.input<typeof clientMessageSchema>;
 
-export const PROTOCOL_ERROR_CODES = [
-  /** Not JSON, unknown `type` or invalid fields. */
-  'BAD_MESSAGE',
+/** Error codes and the WebSocket close code sent with them (4000 + HTTP-like status). */
+export const PROTOCOL_ERRORS = {
+  /** Not JSON, unknown `type` or invalid fields (only closes a connection not yet welcomed). */
+  BAD_MESSAGE: 4400,
   /** Another message than `hello` before the welcome. */
-  'HELLO_REQUIRED',
-  /** `protocolVersion` differs from the server's: update the plugin or the server. */
-  'PROTOCOL_VERSION',
+  HELLO_REQUIRED: 4400,
   /** Wrong station token or dock session. */
-  'AUTH_FAILED',
+  AUTH_FAILED: 4401,
   /** Unknown station, or station removed while connected. */
-  'STATION_NOT_FOUND',
+  STATION_NOT_FOUND: 4404,
   /** The station token was regenerated: the plugin must use the new one. */
-  'TOKEN_CHANGED',
-] as const;
-export type ProtocolErrorCode = (typeof PROTOCOL_ERROR_CODES)[number];
+  TOKEN_CHANGED: 4409,
+  /** `protocolVersion` differs from the server's: update the plugin or the server. */
+  PROTOCOL_VERSION: 4426,
+} as const;
+export type ProtocolErrorCode = keyof typeof PROTOCOL_ERRORS;
 
 export type ServerMessage =
   | { type: 'welcome'; serverVersion: string; protocolVersion: number }

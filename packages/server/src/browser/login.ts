@@ -2,17 +2,15 @@ import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { msg, type BrowserLoginFailure } from '@texte-distant/shared';
+import { msg, type BrowserLoginFailure, type BrowserLoginOutcome } from '@texte-distant/shared';
 import type { BrowserLoginTarget } from '../providers/types.js';
 import { errorDetail } from '../util.js';
 import { findBrowser } from './find-browser.js';
 import { launchBrowser, type BrowserCookie, type BrowserLauncher } from './launcher.js';
 
-export type { BrowserLoginFailure };
-
+/** Outcome of a login, with the cookie on success (never sent outside the server). */
 export type BrowserLoginResult =
-  | { ok: true; cookie: string; message: string }
-  | { ok: false; reason: BrowserLoginFailure; message: string };
+  { ok: true; cookie: string; message: string } | Extract<BrowserLoginOutcome, { ok: false }>;
 
 export interface BrowserLoginDeps {
   launch: BrowserLauncher;

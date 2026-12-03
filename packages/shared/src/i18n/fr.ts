@@ -228,8 +228,6 @@ Option : --data-dir <dossier>`,
   },
   api: {
     notFound: 'Adresse inconnue.',
-    sourceNotFound: (id: string): string => `Source introuvable : ${id}`,
-    stationNotFound: (id: string): string => `Poste introuvable : ${id}`,
     profileNotFound: (id: string): string => `Profil de jeu introuvable : ${id}`,
     fieldNotFound: (id: string): string => `Champ introuvable : ${id}`,
     unauthorized: 'Connexion au dock requise : ouvrez une session avec le mot de passe.',
@@ -244,7 +242,6 @@ Option : --data-dir <dossier>`,
     protocolVersion: (client: number, server: number): string =>
       `Version de protocole différente (client ${client}, serveur ${server}) : mettez à jour le plugin ou le serveur.`,
     authFailed: 'Jeton du poste ou session du dock refusé.',
-    stationNotFound: (id: string): string => `Poste introuvable : ${id}`,
     tokenChanged:
       'Le jeton de ce poste a été régénéré : saisissez le nouveau jeton dans le plugin.',
   },

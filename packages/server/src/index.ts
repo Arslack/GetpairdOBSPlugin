@@ -35,14 +35,15 @@ async function main(): Promise<number> {
   });
   const stations = new StationManager({ config, secrets, state, sources, profiles });
   const auth = new DockAuth(settings.dockPassword);
-  const { app } = await buildApp({ sources, stations, profiles, auth, version: SERVER_VERSION });
+  const app = await buildApp({ sources, stations, profiles, auth, version: SERVER_VERSION });
+  const stopManagers = () => Promise.all([stations.stop(), sources.stop()]);
 
   sources.start();
   stations.start();
   try {
     await app.listen({ host: settings.host, port: settings.port });
   } catch (error) {
-    await Promise.all([stations.stop(), sources.stop()]);
+    await stopManagers();
     if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') {
       console.error(msg.server.portInUse(settings.port));
       return 1;
@@ -52,12 +53,10 @@ async function main(): Promise<number> {
 
   const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
-  if (isOpenToNetwork(settings.host)) {
-    console.log(msg.server.lanOpen(settings.host));
-    console.log(auth.required ? msg.server.passwordOn : msg.server.passwordOffLan);
-  } else if (auth.required) {
-    console.log(msg.server.passwordOn);
-  }
+  const open = isOpenToNetwork(settings.host);
+  if (open) console.log(msg.server.lanOpen(settings.host));
+  if (auth.required) console.log(msg.server.passwordOn);
+  else if (open) console.log(msg.server.passwordOffLan);
 
   await new Promise<void>((done) => {
     process.once('SIGINT', done);
@@ -65,7 +64,7 @@ async function main(): Promise<number> {
   });
   console.log(msg.server.stopping);
   await app.close();
-  await Promise.all([stations.stop(), sources.stop()]);
+  await stopManagers();
   return 0;
 }
 

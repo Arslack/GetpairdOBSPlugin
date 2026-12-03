@@ -5,12 +5,13 @@ import {
   isLoginError,
   sourceSchema,
   type PollingSettings,
+  type BrowserLoginOutcome,
   type RoundTimer,
   type Source,
   type SourceState,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
-import type { BrowserLoginResult, BrowserLoginService } from '../browser/login.js';
+import type { BrowserLoginService } from '../browser/login.js';
 import type { ProviderRegistry, RegisteredProvider } from '../providers/registry.js';
 import {
   ProviderError,
@@ -24,9 +25,11 @@ import {
   errorDetail,
   findByIdOrName,
   findByIdOrThrow,
+  NOT_FOUND,
   parseOrThrow,
   slugId,
   UserError,
+  withoutUndefined,
 } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
 
@@ -54,7 +57,8 @@ export interface SourceManagerEvents {
   snapshot: [sourceId: string, snapshot: TournamentSnapshot];
   state: [sourceId: string, state: SourceState];
   timer: [sourceId: string, timer: RoundTimer];
-  login: [sourceId: string, result: BrowserLoginResult];
+  /** Never carries the cookie: it is saved before the event. */
+  login: [sourceId: string, result: BrowserLoginOutcome];
 }
 
 export interface SourceManagerDeps {
@@ -164,10 +168,10 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     provider.create({ ...config, ...this.deps.secrets.get(sourceId), ...secrets }); // validates
     const source = parseSource({
       ...current,
-      ...patch,
+      ...withoutUndefined(patch),
       id: sourceId,
       config,
-      polling: { ...current.polling, ...patch.polling },
+      polling: { ...current.polling, ...withoutUndefined(patch.polling ?? {}) },
     });
     await this.restart(sourceId, async (pending) => {
       // Cookies refreshed by the site and not saved yet are kept, unless the patch replaces them.
@@ -221,7 +225,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   }
 
   /** Opens the login window; on success the cookie is saved and the Source restarted. */
-  login(sourceId: string): Promise<BrowserLoginResult> {
+  login(sourceId: string): Promise<BrowserLoginOutcome> {
     return this.browserLogin(sourceId, true);
   }
 
@@ -236,7 +240,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     });
   }
 
-  private async browserLogin(sourceId: string, interactive: boolean): Promise<BrowserLoginResult> {
+  private async browserLogin(sourceId: string, interactive: boolean): Promise<BrowserLoginOutcome> {
     const source = this.source(sourceId);
     const target = this.loginTarget(source);
     const browser = this.deps.browser;
@@ -258,8 +262,9 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
         this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
       );
     }
-    this.emit('login', sourceId, result);
-    return result;
+    const outcome: BrowserLoginOutcome = result.ok ? { ok: true, message: result.message } : result;
+    this.emit('login', sourceId, outcome);
+    return outcome;
   }
 
   private loginTarget(source: Source) {
@@ -434,7 +439,8 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const secrets: SecretValues = {};
     for (const [key, value] of Object.entries(input)) {
       if (!provider.secretFields.includes(key)) config[key] = value;
-      else if (typeof value === 'string') secrets[key] = value;
+      // A masked secret (sent back by the dock, see `maskedSecrets`) means "unchanged".
+      else if (typeof value === 'string' && value !== SECRET_MASK) secrets[key] = value;
     }
     return { config, secrets };
   }
@@ -443,7 +449,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     return findByIdOrThrow(
       this.sources,
       sourceId,
-      () => new SourceError(msg.sources.notFound(sourceId)),
+      () => new SourceError(msg.sources.notFound(sourceId), { code: NOT_FOUND }),
     );
   }
 

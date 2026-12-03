@@ -9,7 +9,7 @@ import {
   type Station,
 } from '@texte-distant/shared';
 import { z } from 'zod';
-import { errorDetail, isJsonObject } from '../util.js';
+import { errorDetail, isJsonObject, NOT_FOUND } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
 export const CONFIG_FILE = 'config.json';
@@ -73,7 +73,9 @@ export class ConfigStore {
   saveStations(stations: readonly Station[]): Promise<void> {
     const orphan = stations.find((st) => !this.data.sources.some((s) => s.id === st.sourceId));
     if (orphan !== undefined) {
-      return Promise.reject(new StorageError(msg.sources.notFound(orphan.sourceId)));
+      return Promise.reject(
+        new StorageError(msg.sources.notFound(orphan.sourceId), { code: NOT_FOUND }),
+      );
     }
     return this.save({ ...this.data, stations: [...stations] });
   }

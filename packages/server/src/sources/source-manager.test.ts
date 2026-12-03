@@ -329,7 +329,7 @@ describe('SourceManager — browser login', () => {
     manager.start();
     browserCookies = cookie('new');
     const result = await manager.login(source.id);
-    expect(result).toMatchObject({ ok: true, cookie: 'session=new' });
+    expect(result).toEqual({ ok: true, message: expect.any(String) as string }); // no cookie
     expect((await SecretStore.open(dir)).get(source.id)).toEqual({ cookie: 'session=new' });
     expect(instances.at(-1)?.secrets).toEqual({ cookie: 'session=new' });
     await manager.stop();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   PROTOCOL_VERSION,
   type ClientMessage,
+  type HelloMessage,
   type ServerMessage,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
@@ -24,7 +25,6 @@ import { SecretStore } from '../storage/secret-store.js';
 import { StateStore } from '../storage/state-store.js';
 import { buildApp } from './app.js';
 import { DockAuth } from './dock-auth.js';
-import type { WsHub } from './ws-hub.js';
 
 const COOKIE = 'session=secret-value';
 let fixture: TournamentSnapshot;
@@ -39,7 +39,6 @@ const fakeProvider: ProviderDefinition<{ url: string; cookie: string }> = {
 
 let dir: string;
 let app: FastifyInstance;
-let hub: WsHub;
 let sources: SourceManager;
 let stations: StationManager;
 
@@ -62,13 +61,13 @@ async function setup(password: string | null = null) {
   stations = new StationManager({ config, secrets, state, sources, profiles });
   sources.start();
   stations.start();
-  ({ app, hub } = await buildApp({
+  app = await buildApp({
     sources,
     stations,
     profiles,
     auth: new DockAuth(password),
     version: '1.2.3',
-  }));
+  });
   await app.ready();
 }
 
@@ -101,24 +100,39 @@ async function createStation(headers: Record<string, string> = {}) {
   return created.json<{ station: { id: string }; token: string }>();
 }
 
+/** `POST /api/login`. */
+function login(password: string) {
+  return app.inject({ method: 'POST', url: '/api/login', payload: { password } });
+}
+
+const hello = (extra: Partial<HelloMessage>): ClientMessage => ({
+  type: 'hello',
+  role: 'plugin',
+  protocolVersion: PROTOCOL_VERSION,
+  ...extra,
+});
+
+/** Plugin connected to its station, past the welcome and the snapshot. */
+async function connectPlugin(stationId: string, token: string) {
+  const client = await connect();
+  client.send(hello({ stationId, token }));
+  await client.next(); // welcome
+  await client.next(); // snapshot
+  return client;
+}
+
 /** WebSocket client reading the server messages in order. */
 async function connect() {
   const socket: WebSocket = await app.injectWS('/ws');
   const queue: ServerMessage[] = [];
   const waiting: ((message: ServerMessage) => void)[] = [];
-  let closeCode: number | null = null;
   socket.on('message', (data: Buffer) => {
     const message = JSON.parse(data.toString()) as ServerMessage;
     const waiter = waiting.shift();
     if (waiter === undefined) queue.push(message);
     else waiter(message);
   });
-  const closed = new Promise<number>((done) =>
-    socket.on('close', (code: number) => {
-      closeCode = code;
-      done(code);
-    }),
-  );
+  const closed = new Promise<number>((done) => socket.on('close', done));
   return {
     send: (message: ClientMessage | string) =>
       socket.send(typeof message === 'string' ? message : JSON.stringify(message)),
@@ -129,9 +143,6 @@ async function connect() {
         else done(queued);
       }),
     closed,
-    get closeCode() {
-      return closeCode;
-    },
     close: () => socket.terminate(),
   };
 }
@@ -151,8 +162,24 @@ describe('REST API', () => {
     const unknown = await app.inject('/api/nothing');
     expect(unknown.statusCode).toBe(404);
     expect(unknown.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
-    const station = await app.inject('/api/stations/nope');
-    expect(station.statusCode).toBe(404);
+    for (const [method, url] of [
+      ['GET', '/api/stations/nope'],
+      ['DELETE', '/api/stations/nope'],
+      ['GET', '/api/stations/nope/fields'],
+      ['DELETE', '/api/sources/nope'],
+      ['GET', '/api/sources/nope/status'],
+      ['GET', '/api/profiles/nope'],
+    ] as const) {
+      const reply = await app.inject({ method, url });
+      expect(reply.statusCode, `${method} ${url}`).toBe(404);
+      expect(reply.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    }
+    const orphan = await app.inject({
+      method: 'POST',
+      url: '/api/stations',
+      payload: { name: 'Table 9', sourceId: 'nope' },
+    });
+    expect(orphan.statusCode).toBe(404);
   });
 
   it('rejects an invalid body with 400', async () => {
@@ -253,18 +280,9 @@ describe('REST API', () => {
       expect(denied.statusCode).toBe(401);
       expect(denied.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
 
-      const wrong = await app.inject({
-        method: 'POST',
-        url: '/api/login',
-        payload: { password: 'nope' },
-      });
-      expect(wrong.statusCode).toBe(401);
-      const login = await app.inject({
-        method: 'POST',
-        url: '/api/login',
-        payload: { password: 'pass' },
-      });
-      const headers = { authorization: `Bearer ${login.json<{ token: string }>().token}` };
+      expect((await login('nope')).statusCode).toBe(401);
+      const session = (await login('pass')).json<{ token: string }>().token;
+      const headers = { authorization: `Bearer ${session}` };
       expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
 
       await app.inject({ method: 'POST', url: '/api/logout', headers });
@@ -273,11 +291,7 @@ describe('REST API', () => {
 
     it('refuses a login when no password is set', async () => {
       await setup();
-      const reply = await app.inject({
-        method: 'POST',
-        url: '/api/login',
-        payload: { password: 'x' },
-      });
+      const reply = await login('x');
       expect(reply.statusCode).toBe(400);
       expect(reply.json()).toMatchObject({ error: { code: 'NO_PASSWORD' } });
     });
@@ -285,13 +299,6 @@ describe('REST API', () => {
 });
 
 describe('WebSocket', () => {
-  const hello = (extra: Partial<Extract<ClientMessage, { type: 'hello' }>>): ClientMessage => ({
-    type: 'hello',
-    role: 'plugin',
-    protocolVersion: PROTOCOL_VERSION,
-    ...extra,
-  });
-
   it('sends the welcome, the snapshot, then the changed values to a plugin', async () => {
     await setup();
     const { station, token } = await createStation();
@@ -362,10 +369,7 @@ describe('WebSocket', () => {
   it('closes the plugins of a station whose token is regenerated', async () => {
     await setup();
     const { station, token } = await createStation();
-    const client = await connect();
-    client.send(hello({ stationId: station.id, token }));
-    await client.next(); // welcome
-    await client.next(); // snapshot
+    const client = await connectPlugin(station.id, token);
     await stations.regenerateToken(station.id);
     expect(await client.next()).toMatchObject({ code: 'TOKEN_CHANGED' });
     expect(await client.closed).toBe(4409);
@@ -374,10 +378,7 @@ describe('WebSocket', () => {
   it('closes the plugins of a removed station', async () => {
     await setup();
     const { station, token } = await createStation();
-    const client = await connect();
-    client.send(hello({ stationId: station.id, token }));
-    await client.next();
-    await client.next();
+    const client = await connectPlugin(station.id, token);
     await stations.remove(station.id);
     expect(await client.next()).toMatchObject({ code: 'STATION_NOT_FOUND' });
     expect(await client.closed).toBe(4404);
@@ -395,7 +396,6 @@ describe('WebSocket', () => {
     expect(snapshot).toMatchObject({ type: 'snapshot', stationId: station.id });
     expect(snapshot).toHaveProperty('prompts');
     expect(snapshot).toHaveProperty('slots');
-    expect(hub.connections).toBe(1);
     dock.close();
   });
 
@@ -406,13 +406,10 @@ describe('WebSocket', () => {
     expect(await denied.next()).toMatchObject({ code: 'AUTH_FAILED' });
     await denied.closed;
 
-    const login = await app.inject({
-      method: 'POST',
-      url: '/api/login',
-      payload: { password: 'pass' },
-    });
     const dock = await connect();
-    dock.send(hello({ role: 'dock', token: login.json<{ token: string }>().token }));
+    dock.send(
+      hello({ role: 'dock', token: (await login('pass')).json<{ token: string }>().token }),
+    );
     expect(await dock.next()).toMatchObject({ type: 'welcome' });
     dock.close();
   });
