@@ -8,6 +8,7 @@ contredit le plan.
 
 Détail et exemples : [`CONTRIBUTING.md`](CONTRIBUTING.md). À suivre à la lettre.
 
+- **Jalon et ticket** : jalon en majuscule (`M4`) ; ticket = numéro d'issue GitHub (`12`).
 - **Branche** : `<type>/<jalon ou ticket>-<description-en-3-mots>`, types `feature/` (nouvelle
   fonctionnalité), `bugfix/` (bug), `hotfix/` (bug sur la branche de production `main`), `refacto/`
   (remaniement). Ex. : `feature/M4-websocket-server-protocol`.
@@ -28,7 +29,6 @@ Détail et exemples : [`CONTRIBUTING.md`](CONTRIBUTING.md). À suivre à la lett
 Choix par défaut, en attente de validation par l'utilisateur (les lui rappeler s'ils ne sont pas
 tranchés) :
 
-- jalon écrit en majuscule (`M4`) ; ticket = numéro d'issue GitHub ;
 - descriptions de branche et de commit en anglais ;
 - titre de PR au format d'un commit (il devient le message du squash) ;
 - description de PR en français ;
