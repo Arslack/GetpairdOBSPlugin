@@ -68,7 +68,8 @@ Un repère inconnu est laissé tel quel.
   mode d'avant.
 - **Réponse à une demande** (`cli field answer`) : utilisée tant que le slot suit le même match. Quand
   le slot passe à un autre match, les dernières valeurs et les réponses du slot sont oubliées.
-- **Tout passer en manuel** (`cli manual <poste>`) : chaque valeur affichée devient `FORCED`.
+- **Tout passer en manuel** (`cli manual <poste>`) : chaque valeur venue du site devient `FORCED`
+  (sauf le chronomètre, qui continue de tourner, les listes et les valeurs vides ou par défaut).
 
 Les dernières valeurs affichées sont enregistrées dans `state.json` (au plus toutes les 5 s) pour que
 `KEEP_LAST` fonctionne aussi après un redémarrage du serveur pendant une panne.

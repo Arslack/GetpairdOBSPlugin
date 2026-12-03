@@ -67,6 +67,8 @@ export const fr = {
     notFound: (id: string): string => `Poste introuvable : ${id}`,
     slotNotFound: (id: string): string => `Slot introuvable : ${id}`,
     unknownField: (id: string): string => `Champ inconnu pour ce poste : ${id}`,
+    overrideNeedsField: (key: string): string =>
+      `Une valeur saisie s’applique à un champ précis (ex. slot.A.${key}), pas à « ${key} ».`,
     invalidFeatured: 'Le featured slot doit être 1, 2 ou 3.',
     missingTable: 'Indiquez le numéro de table.',
     invalidSlotId: 'Identifiant de slot invalide : lettres et chiffres, 8 au maximum (ex. « A »).',
