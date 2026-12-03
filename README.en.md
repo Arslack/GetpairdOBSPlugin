@@ -29,4 +29,4 @@ pnpm install
 pnpm check
 ```
 
-See [`CLAUDE.md`](CLAUDE.md) (French) for the conventions.
+See [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md) (branches, commits, PRs) and [`CLAUDE.md`](CLAUDE.md) (French) for the conventions.

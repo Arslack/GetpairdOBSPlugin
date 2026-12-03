@@ -1,8 +1,36 @@
 # CLAUDE.md — conventions du projet « Texte distant »
 
-Le plan de référence est [`PLAN.md`](PLAN.md). Travailler **jalon par jalon** (PLAN.md §20) :
-une branche et une pull request par jalon, validation de l'utilisateur avant de passer au suivant.
-Poser la question avant toute décision qui contredit le plan.
+Le plan de référence est [`PLAN.md`](PLAN.md). Travailler **jalon par jalon** (PLAN.md §20),
+validation de l'utilisateur avant de passer au suivant. Poser la question avant toute décision qui
+contredit le plan.
+
+## Git — branches, commits, pull requests
+
+Détail et exemples : [`CONTRIBUTING.md`](CONTRIBUTING.md). À suivre à la lettre.
+
+- **Jalon et ticket** : jalon en majuscule (`M4`) ; ticket = numéro d'issue GitHub (`12`).
+- **Branche** : `<type>/<jalon ou ticket>-<description-en-3-mots>`, types `feature/` (nouvelle
+  fonctionnalité), `bugfix/` (bug), `hotfix/` (bug sur la branche de production `main`), `refacto/`
+  (remaniement). Ex. : `feature/M4-websocket-server-protocol`.
+- **Commit** : `type(sujet-en-2-mots) : <jalon ou ticket> : <description en 4-5 mots>`, ex.
+  `feat(color-rules) : M4 : lock default color rules`. Types : `feat`, `bugfix` (pas `fix`),
+  `refacto` (pas `refactor` ; même comportement, moins de code ou renommage), `perf`, `style`
+  (mise en forme seule), `docs`, `test`, `build`, `ci`, `chore`. Pas de liste à puces dans le corps.
+- **Corrections de revue de PR** : commit `refacto/<jalon> : <description en 4-5 mots>` (toujours
+  `refacto`, même pour un bug ou un message), sur la dernière branche de la pile de PR, puis un
+  commentaire sur la PR pour prévenir le relecteur.
+- **Langue** : noms de branche, commits, titre et description de PR en **anglais**.
+- **Pull request** : une par fonctionnalité ou correction ; titre au format d'un commit ; **montrer
+  le titre et la description à l'utilisateur avant de l'ouvrir** ; description courte en un seul
+  paragraphe, sans sections « Changes » ni « To check ».
+- **Contrôle** : le job CI `conventions` (`scripts/check-conventions.js`) vérifie branche, titre de
+  PR et commits ; le lancer en local avant de pousser (commande dans `CONTRIBUTING.md`).
+- **Fusion** : squash de préférence. PR empilées : commits de fusion, de bas en haut.
+- **Après fusion** : supprimer les branches devenues inutiles (le proxy de session peut refuser la
+  suppression distante : le signaler à l'utilisateur).
+
+Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour les PR empilées, endpoint
+à identifier ; en attendant, `PUT /pulls/{n}/merge` avec `merge_method` `squash` ou `merge`.
 
 ## Langues
 
