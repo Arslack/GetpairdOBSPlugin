@@ -1,5 +1,7 @@
 # Providers — ajouter un site de pairing
 
+🇬🇧 [English version](en/PROVIDERS.md)
+
 Un **provider** lit un site de pairing et le convertit en `TournamentSnapshot`
 (modèle commun défini dans `packages/shared/src/models.ts`). Le reste du serveur
 (poller, résolveur de champs, WebSocket) ne connaît que ce modèle.

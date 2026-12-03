@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
 
 /** Storage failure; `message` is in French. */
 export class StorageError extends Error {
@@ -44,7 +44,7 @@ export async function readFileIfExists(file: string): Promise<Buffer | undefined
     return await readFile(file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw new StorageError(fr.storage.unreadable(file, (error as Error).message), {
+    throw new StorageError(msg.storage.unreadable(file, (error as Error).message), {
       cause: error,
     });
   }

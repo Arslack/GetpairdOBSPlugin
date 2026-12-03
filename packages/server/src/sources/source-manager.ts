@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import {
   computeRoundTimer,
-  fr,
+  msg,
   isLoginError,
   sourceSchema,
   type PollingSettings,
@@ -89,7 +89,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   /** Source by id or by name (case-insensitive). */
   find(idOrName: string): Source {
     const source = findByIdOrName(this.sources, idOrName);
-    if (source === undefined) throw new SourceError(fr.sources.notFound(idOrName));
+    if (source === undefined) throw new SourceError(msg.sources.notFound(idOrName));
     return source;
   }
 
@@ -187,7 +187,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const target = this.loginTarget(source);
     const browser = this.deps.browser;
     if (target === null || browser === undefined)
-      throw new SourceError(fr.sources.loginUnsupported);
+      throw new SourceError(msg.sources.loginUnsupported);
 
     const provider = this.provider(source.providerId);
     const result = await browser.login(
@@ -353,13 +353,13 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
 
   private source(sourceId: string): Source {
     const source = this.sources.find((s) => s.id === sourceId);
-    if (source === undefined) throw new SourceError(fr.sources.notFound(sourceId));
+    if (source === undefined) throw new SourceError(msg.sources.notFound(sourceId));
     return source;
   }
 
   private provider(providerId: string): RegisteredProvider {
     const provider = this.deps.registry.get(providerId);
-    if (provider === undefined) throw new SourceError(fr.sources.unknownProvider(providerId));
+    if (provider === undefined) throw new SourceError(msg.sources.unknownProvider(providerId));
     return provider;
   }
 

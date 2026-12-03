@@ -9,10 +9,11 @@
  *   … (`cli` without argument lists every command)
  *
  * Options: --data-dir <dossier> (default: see storage/data-dir.ts).
+ * Language: TEXTE_DISTANT_LANG=fr|en, else the system language (see language.ts).
  * A cookie pasted by hand is read from the GETPAIRD_COOKIE environment variable.
  */
 import { resolve } from 'node:path';
-import { fr, type Source } from '@texte-distant/shared';
+import { getLanguage, LOCALE_TAGS, msg, type Source } from '@texte-distant/shared';
 import { BrowserLoginService } from '../browser/login.js';
 import { createDefaultRegistry } from '../providers/registry.js';
 import { ProviderError } from '../providers/types.js';
@@ -26,10 +27,12 @@ import { ProfileError, loadProfiles } from '../profiles/loader.js';
 import { StationError, StationManager } from '../stations/station-manager.js';
 import { featuredPairings, getpairdConfigFromTarget } from './common.js';
 import { runStationCommand, STATION_COMMANDS } from './stations.js';
+import { initLanguage } from '../language.js';
 
-const t = fr.cli;
+const t = msg.cli;
 
 async function main(argv: string[]): Promise<number> {
+  initLanguage();
   const dataDirIndex = argv.indexOf('--data-dir');
   const dataDir =
     dataDirIndex >= 0 && argv[dataDirIndex + 1] !== undefined
@@ -112,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
 async function poll(manager: SourceManager, only: Source | null): Promise<void> {
   const shown = (id: string) => only === null || only.id === id;
   const name = (id: string) => manager.sources.find((s) => s.id === id)?.name ?? id;
-  const time = () => new Date().toLocaleTimeString('fr-FR');
+  const time = () => new Date().toLocaleTimeString(LOCALE_TAGS[getLanguage()]);
 
   manager.on('state', (id, state) => {
     if (!shown(id)) return;
@@ -136,7 +139,7 @@ async function poll(manager: SourceManager, only: Source | null): Promise<void> 
     );
   });
 
-  if (only !== null && !only.enabled) throw new SourceError(fr.sources.disabled(only.name));
+  if (only !== null && !only.enabled) throw new SourceError(msg.sources.disabled(only.name));
   manager.start();
   console.log(t.polling);
   await new Promise<void>((done) => process.once('SIGINT', done));

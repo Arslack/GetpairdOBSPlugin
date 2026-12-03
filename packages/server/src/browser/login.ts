@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
 import type { BrowserLoginTarget } from '../providers/types.js';
 import { findBrowser } from './find-browser.js';
 import { launchBrowser, type BrowserCookie, type BrowserLauncher } from './launcher.js';
@@ -125,7 +125,7 @@ export class BrowserLoginService {
     validate: (cookie: string) => Promise<boolean>,
     { interactive }: { interactive: boolean },
   ): Promise<BrowserLoginResult> {
-    if (this.running.has(sourceId)) return Promise.resolve(failure('BUSY', fr.browser.busy));
+    if (this.running.has(sourceId)) return Promise.resolve(failure('BUSY', msg.browser.busy));
     if (!interactive) this.lastSilentAttempt.set(sourceId, this.deps.now());
 
     const abort = new AbortController();
@@ -144,7 +144,7 @@ export class BrowserLoginService {
     signal: AbortSignal,
   ): Promise<BrowserLoginResult> {
     const executable = this.deps.findBrowser();
-    if (executable === null) return failure('NO_BROWSER', fr.browser.notFound);
+    if (executable === null) return failure('NO_BROWSER', msg.browser.notFound);
 
     let session;
     try {
@@ -155,7 +155,7 @@ export class BrowserLoginService {
         headless: !interactive,
       });
     } catch (error) {
-      return failure('LAUNCH_FAILED', fr.browser.launchFailed((error as Error).message));
+      return failure('LAUNCH_FAILED', msg.browser.launchFailed((error as Error).message));
     }
 
     const timeout = interactive ? this.options.interactiveTimeoutMs : this.options.silentTimeoutMs;
@@ -163,22 +163,22 @@ export class BrowserLoginService {
     let lastTried = '';
     try {
       while (this.deps.now() < deadline) {
-        if (signal.aborted) return failure('CANCELLED', fr.browser.cancelled);
-        if (session.exited) return failure('CLOSED', fr.browser.closed);
+        if (signal.aborted) return failure('CANCELLED', msg.browser.cancelled);
+        if (session.exited) return failure('CLOSED', msg.browser.closed);
         const cookie = cookieHeaderFor(await session.cookies().catch(() => []), target.cookieUrl);
         // Each new set of cookies is checked once against the site; a set the provider
         // rejects outright (malformed cookie) only means "not logged in yet".
         if (cookie !== '' && cookie !== lastTried) {
           lastTried = cookie;
           if (await validate(cookie).catch(() => false)) {
-            return { ok: true, cookie, message: fr.browser.success };
+            return { ok: true, cookie, message: msg.browser.success };
           }
         }
         await sleep(this.deps.pollMs, undefined, { signal }).catch(() => undefined);
       }
       return interactive
-        ? failure('TIMEOUT', fr.browser.timeout)
-        : failure('NOT_LOGGED_IN', fr.browser.notLoggedIn);
+        ? failure('TIMEOUT', msg.browser.timeout)
+        : failure('NOT_LOGGED_IN', msg.browser.notLoggedIn);
     } finally {
       await session.close().catch(() => undefined);
     }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { fieldConfigPatchSchema, PLAYER_FIELDS } from './fields.js';
-import { fr } from './i18n/fr.js';
+import { fieldConfigPatchSchema, PLAYER_FIELDS, type FieldConfigPatch } from './fields.js';
+import { localize, localizedTextSchema, messagesFor, msg, type Language } from './i18n/index.js';
 
 /** Game profiles (`profiles/*.json`, PLAN.md §10). */
 
@@ -10,11 +10,12 @@ export const playerCounterSchema = z.object({
   /** Field name: `slot.<S>.p1.<key>`. */
   key: z
     .string()
-    .regex(/^[a-z][a-z0-9_]*$/, fr.profiles.invalidCounterKey)
+    .regex(/^[a-z][a-z0-9_]*$/, { error: () => msg.profiles.invalidCounterKey })
     .refine((key) => !(PLAYER_FIELDS as readonly string[]).includes(key), {
-      message: fr.profiles.reservedCounterKey,
+      error: () => msg.profiles.reservedCounterKey,
     }),
-  label: z.string().min(1),
+  /** Label in the field catalogue: one text, or one per language. */
+  label: localizedTextSchema,
   type: z.enum(['number', 'text']).default('number'),
   /** Name of the counter in the snapshot (`MatchPlayer.counters`). */
   source: z.string().min(1),
@@ -24,14 +25,21 @@ export const playerCounterSchema = z.object({
 });
 export type PlayerCounter = z.output<typeof playerCounterSchema>;
 
+/** A field setting of a profile: like a station setting, with translatable values. */
+export const fieldPresetSchema = fieldConfigPatchSchema.extend({
+  manualValue: localizedTextSchema.optional(),
+  defaultValue: localizedTextSchema.optional(),
+});
+export type FieldPreset = z.output<typeof fieldPresetSchema>;
+
 export const gameProfileSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/, fr.profiles.invalidId),
-  displayName: z.string().min(1),
+  id: z.string().regex(/^[a-z0-9-]+$/, { error: () => msg.profiles.invalidId }),
+  displayName: localizedTextSchema,
   /** Values of `tournament.game` selecting this profile (case-insensitive). */
   match: z.object({ game: z.array(z.string()).default([]) }).prefault({}),
   playerCounters: z.array(playerCounterSchema).default([]),
   /** Settings keyed by field id without slot (`p1.name`, `round.timer`…). */
-  fieldPresets: z.record(z.string(), fieldConfigPatchSchema).default({}),
+  fieldPresets: z.record(z.string(), fieldPresetSchema).default({}),
 });
 export type GameProfile = z.output<typeof gameProfileSchema>;
 
@@ -41,7 +49,10 @@ export const AUTO_PROFILE = 'auto';
 /** Used when no `generic.json` is available: common fields only. */
 export const BUILTIN_GENERIC_PROFILE: GameProfile = {
   id: GENERIC_PROFILE_ID,
-  displayName: fr.profiles.genericName,
+  displayName: {
+    fr: messagesFor('fr').profiles.genericName,
+    en: messagesFor('en').profiles.genericName,
+  },
   match: { game: [] },
   playerCounters: [],
   fieldPresets: {},
@@ -74,4 +85,14 @@ export function counterDefault(counter: PlayerCounter, format: string): string {
     if (normalize(key) === wanted) return value;
   }
   return counter.default;
+}
+
+/** A profile preset with its translatable values in `language` (current by default). */
+export function localizePreset(preset: FieldPreset, language?: Language): FieldConfigPatch {
+  const { manualValue, defaultValue, ...rest } = preset;
+  return {
+    ...rest,
+    ...(manualValue === undefined ? {} : { manualValue: localize(manualValue, language) }),
+    ...(defaultValue === undefined ? {} : { defaultValue: localize(defaultValue, language) }),
+  };
 }

@@ -1,6 +1,7 @@
 import {
   AUTO_PROFILE,
-  fr,
+  localize,
+  msg,
   type FeaturedSlot,
   type GameProfile,
   type Slot,
@@ -8,7 +9,7 @@ import {
 import type { SourceManager } from '../sources/source-manager.js';
 import { StationError, type StationManager } from '../stations/station-manager.js';
 
-const t = fr.cli;
+const t = msg.cli;
 
 export interface StationCliContext {
   sources: SourceManager;
@@ -38,13 +39,15 @@ export async function runStationCommand(
 
   switch (command) {
     case 'profiles':
-      console.log(t.profiles(profiles.map((p) => `${p.id} (${p.displayName})`).join(', ')));
+      console.log(
+        t.profiles(profiles.map((p) => `${p.id} (${localize(p.displayName)})`).join(', ')),
+      );
       return 0;
 
     case 'profile': {
       if (sub === undefined || a === undefined) return null;
       if (a !== AUTO_PROFILE && !profiles.some((p) => p.id === a)) {
-        throw new StationError(fr.profiles.unknown(a));
+        throw new StationError(msg.profiles.unknown(a));
       }
       const source = sources.find(sub);
       await sources.update(source.id, { profileId: a });

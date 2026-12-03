@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import {
   AUTO_PROFILE,
   fieldConfigPatchSchema,
-  fr,
+  msg,
   selectProfile,
   slotSchema,
   stationSchema,
@@ -11,6 +11,8 @@ import {
   type FieldInfo,
   type FieldValue,
   type GameProfile,
+  getLanguage,
+  templatesFor,
   type LineTemplates,
   type Pairing,
   type Slot,
@@ -123,7 +125,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   /** Station by id or by name (case-insensitive). */
   find(idOrName: string): Station {
     const station = findByIdOrName(this.stations, idOrName);
-    if (station === undefined) throw new StationError(fr.stations.notFound(idOrName));
+    if (station === undefined) throw new StationError(msg.stations.notFound(idOrName));
     return station;
   }
 
@@ -176,7 +178,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   /** Token of the station; never empty (a missing token is an error, not "no token"). */
   token(stationId: string): string {
     const token = this.deps.secrets.get(TOKEN_KEY(this.station(stationId).id))['token'];
-    if (token === undefined || token === '') throw new StationError(fr.stations.noToken);
+    if (token === undefined || token === '') throw new StationError(msg.stations.noToken);
     return token;
   }
 
@@ -230,7 +232,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const id = parse(slotSchema.shape.id, input.id);
     const current = station.slots.find((s) => s.id === id);
     if (current === undefined && input.target === undefined) {
-      throw new StationError(fr.stations.slotNotFound(id));
+      throw new StationError(msg.stations.slotNotFound(id));
     }
     const slot = parse(slotSchema, { ...current, ...input, id });
     const rt = this.runtime(stationId);
@@ -249,7 +251,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const station = this.station(stationId);
     const id = parse(slotSchema.shape.id, slotId);
     if (!station.slots.some((s) => s.id === id)) {
-      throw new StationError(fr.stations.slotNotFound(slotId));
+      throw new StationError(msg.stations.slotNotFound(slotId));
     }
     const fields = Object.fromEntries(
       Object.entries(station.fields).filter(([key]) => !key.startsWith(slotPrefix(id))),
@@ -330,7 +332,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const siteUp =
       snapshot !== null && status !== undefined && status !== 'DOWN' && status !== 'STOPPED';
     const ctx: ExtractContext | null =
-      snapshot === null ? null : { snapshot, pairings, profile, templates: station.templates, now };
+      snapshot === null
+        ? null
+        : { snapshot, pairings, profile, templates: templatesFor(station.templates), now };
     const format = snapshot?.tournament.format ?? rt.values.get('tournament.format')?.text ?? '';
     if (ctx !== null) this.refreshLists(rt, ctx);
 
@@ -380,9 +384,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     if (dirty) this.persist(station.id, rt);
   }
 
-  /** Renders `list.*` again only for a new snapshot, templates or profile. */
+  /** Renders `list.*` again only for a new snapshot, templates, profile or language. */
   private refreshLists(rt: Runtime, ctx: ExtractContext): void {
-    const key = [ctx.snapshot, ctx.templates, ctx.profile];
+    const { pairing, pairingBye, standing } = ctx.templates;
+    const key = [ctx.snapshot, pairing, pairingBye, standing, ctx.profile, getLanguage()];
     if (rt.lists !== null && key.every((part, i) => part === rt.lists?.key[i])) return;
     const values = new Map<string, string | null>();
     for (const id of ['list.pairings', 'list.standings']) values.set(id, extractValue(id, ctx));
@@ -535,7 +540,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   private station(stationId: string): Station {
     const station = this.stations.find((s) => s.id === stationId);
-    if (station === undefined) throw new StationError(fr.stations.notFound(stationId));
+    if (station === undefined) throw new StationError(msg.stations.notFound(stationId));
     return station;
   }
 
@@ -544,7 +549,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     // Before the first answer of the site the game is unknown: any profile's field is accepted.
     const profiles = this.profileKnown(station) ? [this.profileFor(station)] : this.deps.profiles;
     if (!profiles.some((profile) => isStationField(profile, station, fieldId))) {
-      throw new StationError(fr.stations.unknownField(fieldId));
+      throw new StationError(msg.stations.unknownField(fieldId));
     }
     return station;
   }

@@ -1,6 +1,6 @@
 import {
   computeRoundTimer,
-  fr,
+  msg,
   PLAYER_FIELDS,
   PLAYERS,
   type GameProfile,
@@ -101,7 +101,7 @@ function matchValue(pairing: Pairing, field: string): string | null {
     case 'status':
       return pairing.status;
     case 'bye':
-      return pairing.bye ? fr.fields.bye : '';
+      return pairing.bye ? msg.fields.bye : '';
     default:
       return null;
   }

@@ -1,11 +1,12 @@
 import {
   DEFAULT_FIELD_CONFIG,
   gameProfileSchema,
+  setLanguage,
   stationSchema,
   type FieldConfig,
   type FieldValue,
 } from '@texte-distant/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { effectiveConfig, resolveField, type ResolveInput } from './resolve.js';
 
 const NOW = '2026-10-30T14:00:00.000Z';
@@ -222,5 +223,21 @@ describe('effectiveConfig — inheritance', () => {
       '',
     );
     expect(config).toMatchObject({ mode: 'FORCED', fallback: 'EMPTY' });
+  });
+});
+
+describe('effectiveConfig — language', () => {
+  afterEach(() => setLanguage('fr'));
+
+  it('takes the translated values of the profile presets', () => {
+    const profile = gameProfileSchema.parse({
+      id: 'mtg',
+      displayName: 'Magic',
+      fieldPresets: { 'p1.name': { defaultValue: { fr: 'Joueur 1', en: 'Player 1' } } },
+    });
+    const station = stationSchema.parse({ id: 'st', name: 'S', sourceId: 's' });
+    expect(effectiveConfig('slot.A.p1.name', profile, station, '').defaultValue).toBe('Joueur 1');
+    setLanguage('en');
+    expect(effectiveConfig('slot.A.p1.name', profile, station, '').defaultValue).toBe('Player 1');
   });
 });

@@ -1,24 +1,67 @@
 {
   "id": "mtg",
   "displayName": "Magic: The Gathering",
-  "match": { "game": ["Magic: The Gathering", "Magic", "MTG"] },
+  "match": {
+    "game": ["Magic: The Gathering", "Magic", "MTG"]
+  },
   "playerCounters": [
     {
       "key": "life",
-      "label": "points de vie",
+      "label": {
+        "fr": "points de vie",
+        "en": "life"
+      },
       "type": "number",
       "source": "life",
       "default": 20,
-      "defaultByFormat": { "Commander": 40, "Duel Commander": 20 }
+      "defaultByFormat": {
+        "Commander": 40,
+        "Duel Commander": 20
+      }
     },
-    { "key": "poison", "label": "poison", "type": "number", "source": "poison", "default": 0 }
+    {
+      "key": "poison",
+      "label": {
+        "fr": "poison",
+        "en": "poison"
+      },
+      "type": "number",
+      "source": "poison",
+      "default": 0
+    }
   ],
   "fieldPresets": {
-    "p1.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 1" },
-    "p2.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 2" },
-    "p1.archetype": { "mode": "REQUIRED", "fallback": "KEEP_LAST" },
-    "p2.archetype": { "mode": "REQUIRED", "fallback": "KEEP_LAST" },
-    "p1.life": { "mode": "API", "fallback": "KEEP_LAST" },
-    "p2.life": { "mode": "API", "fallback": "KEEP_LAST" }
+    "p1.name": {
+      "mode": "API",
+      "fallback": "KEEP_LAST",
+      "defaultValue": {
+        "fr": "Joueur 1",
+        "en": "Player 1"
+      }
+    },
+    "p2.name": {
+      "mode": "API",
+      "fallback": "KEEP_LAST",
+      "defaultValue": {
+        "fr": "Joueur 2",
+        "en": "Player 2"
+      }
+    },
+    "p1.archetype": {
+      "mode": "REQUIRED",
+      "fallback": "KEEP_LAST"
+    },
+    "p2.archetype": {
+      "mode": "REQUIRED",
+      "fallback": "KEEP_LAST"
+    },
+    "p1.life": {
+      "mode": "API",
+      "fallback": "KEEP_LAST"
+    },
+    "p2.life": {
+      "mode": "API",
+      "fallback": "KEEP_LAST"
+    }
   }
 }

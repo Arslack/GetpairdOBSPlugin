@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fr, sourceSchema, stationSchema, type Source, type Station } from '@texte-distant/shared';
+import { msg, sourceSchema, stationSchema, type Source, type Station } from '@texte-distant/shared';
 import { z } from 'zod';
 import { errorDetail } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
@@ -32,7 +32,7 @@ export class ConfigStore {
     try {
       return new ConfigStore(file, configFileSchema.parse(JSON.parse(content.toString('utf8'))));
     } catch (error) {
-      throw new StorageError(fr.storage.unreadable(file, errorDetail(error)), { cause: error });
+      throw new StorageError(msg.storage.unreadable(file, errorDetail(error)), { cause: error });
     }
   }
 
@@ -52,7 +52,7 @@ export class ConfigStore {
     const users = this.data.stations.filter((st) => removed(st.sourceId));
     if (users.length > 0) {
       const names = users.map((st) => st.name).join(', ');
-      return Promise.reject(new StorageError(fr.stations.sourceInUse(names)));
+      return Promise.reject(new StorageError(msg.stations.sourceInUse(names)));
     }
     return this.save({ ...this.data, sources: [...sources] });
   }
@@ -61,7 +61,7 @@ export class ConfigStore {
   saveStations(stations: readonly Station[]): Promise<void> {
     const orphan = stations.find((st) => !this.data.sources.some((s) => s.id === st.sourceId));
     if (orphan !== undefined) {
-      return Promise.reject(new StorageError(fr.sources.notFound(orphan.sourceId)));
+      return Promise.reject(new StorageError(msg.sources.notFound(orphan.sourceId)));
     }
     return this.save({ ...this.data, stations: [...stations] });
   }

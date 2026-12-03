@@ -1,5 +1,7 @@
 # Sources, stockage et connexion navigateur
 
+🇬🇧 [English version](en/SOURCES.md)
+
 ## Dossier de données
 
 | Système | Dossier par défaut                                                 |
@@ -33,6 +35,22 @@ pnpm --filter @texte-distant/server cli remove "Tournoi samedi"
 ```
 
 Un cookie collé à la main peut être fourni à `add` par la variable `GETPAIRD_COOKIE`.
+
+## Langue
+
+Les messages, la commande `cli` et les libellés des champs existent en **français** et en
+**anglais**. La langue est choisie au démarrage :
+
+1. variable `TEXTE_DISTANT_LANG` (`fr` ou `en`) ;
+2. sinon la langue du système (`LC_ALL`, `LC_MESSAGES`, `LANG`, puis la langue de Windows/macOS) ;
+3. sinon le français.
+
+```bash
+TEXTE_DISTANT_LANG=en pnpm --filter @texte-distant/server cli sources
+```
+
+Sous Windows (PowerShell) : `$env:TEXTE_DISTANT_LANG = "en"` avant la commande.
+Les données venant du site (nom du tournoi, libellé de ronde…) ne sont jamais traduites.
 
 ## Interrogation
 

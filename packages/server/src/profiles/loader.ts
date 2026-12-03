@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fr, gameProfileSchema, type GameProfile } from '@texte-distant/shared';
+import { msg, gameProfileSchema, type GameProfile } from '@texte-distant/shared';
 import { errorDetail } from '../util.js';
 
 /** Error in a game profile file; `message` is in French. */
@@ -20,7 +20,9 @@ export async function loadProfiles(dir: string = DEFAULT_PROFILES_DIR): Promise<
   try {
     files = (await readdir(dir)).filter((f) => f.endsWith('.json')).sort();
   } catch (error) {
-    throw new ProfileError(fr.profiles.folderUnreadable(dir, errorDetail(error)), { cause: error });
+    throw new ProfileError(msg.profiles.folderUnreadable(dir, errorDetail(error)), {
+      cause: error,
+    });
   }
   const profiles: GameProfile[] = [];
   for (const name of files) {
@@ -29,10 +31,10 @@ export async function loadProfiles(dir: string = DEFAULT_PROFILES_DIR): Promise<
     try {
       profile = gameProfileSchema.parse(JSON.parse(await readFile(file, 'utf8')));
     } catch (error) {
-      throw new ProfileError(fr.profiles.invalidFile(file, errorDetail(error)), { cause: error });
+      throw new ProfileError(msg.profiles.invalidFile(file, errorDetail(error)), { cause: error });
     }
     if (profiles.some((p) => p.id === profile.id)) {
-      throw new ProfileError(fr.profiles.duplicate(profile.id));
+      throw new ProfileError(msg.profiles.duplicate(profile.id));
     }
     profiles.push(profile);
   }

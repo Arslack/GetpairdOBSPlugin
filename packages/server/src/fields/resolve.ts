@@ -1,6 +1,7 @@
 import {
   counterDefault,
   DEFAULT_FIELD_CONFIG,
+  localizePreset,
   type FieldConfig,
   type FieldConfigPatch,
   type FieldValue,
@@ -11,7 +12,7 @@ import { parseFieldId } from './catalog.js';
 
 /**
  * Settings of a field, the most precise level winning (PLAN.md §12): built-in defaults →
- * profile counter default → profile preset → station (`p1.name`) → slot (`slot.A.p1.name`).
+ * profile counter default → profile preset (in the current language) → station (`p1.name`) → slot (`slot.A.p1.name`).
  */
 export function effectiveConfig(
   fieldId: string,
@@ -26,7 +27,7 @@ export function effectiveConfig(
 
   const layers: (FieldConfigPatch | undefined)[] = [
     counter ? { defaultValue: counterDefault(counter, format) } : undefined,
-    profile.fieldPresets[generic],
+    localizePresetIfAny(profile.fieldPresets[generic]),
     station.fields[generic],
     generic === fieldId ? undefined : station.fields[fieldId],
   ];
@@ -41,6 +42,12 @@ export function effectiveConfig(
   // A value typed in the dock shows as FORCED, the settings underneath staying as they are.
   const override = station.fields[fieldId]?.override;
   return override === undefined ? config : { ...config, mode: 'FORCED', manualValue: override };
+}
+
+function localizePresetIfAny(
+  preset: GameProfile['fieldPresets'][string] | undefined,
+): FieldConfigPatch | undefined {
+  return preset === undefined ? undefined : localizePreset(preset);
 }
 
 export interface ResolveInput {

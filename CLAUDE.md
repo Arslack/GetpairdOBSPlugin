@@ -7,8 +7,12 @@ Poser la question avant toute décision qui contredit le plan.
 ## Langues
 
 - Code, identifiants, commentaires, messages de commit : **anglais**.
-- Interface (dock, plugin OBS), messages d'erreur destinés à l'utilisateur, documentation utilisateur : **français**
-  (prévoir une i18n simple : textes regroupés, pas de chaînes françaises éparpillées dans la logique).
+- Interface (dock, plugin OBS), messages d'erreur destinés à l'utilisateur, documentation : **français et anglais**.
+  - Tout texte affiché va dans `packages/shared/src/i18n/fr.ts` **et** `en.ts` (mêmes clés, imposées par le
+    type `Messages`) et se lit par `msg.…` ; jamais de chaîne d'interface en dur dans la logique.
+  - Textes des profils de jeu : `{ "fr": "…", "en": "…" }` quand ils diffèrent.
+  - Toute page de `docs/` a sa traduction dans `docs/en/` (et `README.md` ↔ `README.en.md`) : les mettre
+    à jour ensemble.
 
 ## Structure
 

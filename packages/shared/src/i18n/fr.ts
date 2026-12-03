@@ -1,6 +1,6 @@
 /**
- * French user-facing texts. Every string shown to users is gathered here so that another
- * language can be added later without touching the logic.
+ * French user-facing texts (reference language). Every string shown to users is gathered here;
+ * `en.ts` must provide the same keys, which the `Messages` type enforces.
  * `site` is the provider's display name (e.g. "getpaird").
  */
 export const fr = {
@@ -191,4 +191,30 @@ Option : --data-dir <dossier>`,
     missingUrl: "Renseignez l'URL de l'overlay getpaird.",
     dataUrlHint: " L'URL de l'overlay doit se terminer par « /data ».",
   },
-} as const;
+  inspect: {
+    usage: "Usage : inspect <URL « data » de l'overlay | fichier.json>",
+    tournament: (name: string, game: string, format: string, status: string): string =>
+      `Tournoi   : ${name} — ${game} / ${format} (${status})`,
+    round: (label: string, status: string, endsAt: string): string =>
+      `Ronde     : ${label} (${status}) fin ${endsAt}`,
+    paused: (seconds: number): string => `, en pause : ${seconds} s`,
+    slot: (slot: number, text: string): string => `Slot ${slot}    : ${text}`,
+    table: (table: string): string => `table ${table}`,
+    tables: (count: number): string => `Tables    : ${count}`,
+    standings: (count: number): string => `Classement: ${count} joueurs`,
+    elapsed: (ms: number): string => `(lu en ${ms} ms)`,
+    error: (code: string, message: string): string => `Erreur ${code} : ${message}`,
+  },
+  language: {
+    invalid: (value: string): string =>
+      `Langue inconnue dans TEXTE_DISTANT_LANG : « ${value} » (valeurs possibles : fr, en). Langue du système utilisée.`,
+    invalidText: 'Texte traduit vide : indiquez au moins une langue (fr ou en).',
+  },
+  dock: {
+    subtitle: (protocolVersion: number): string =>
+      `Dock de pilotage — protocole v${protocolVersion}`,
+  },
+};
+
+/** Shape every language must provide. */
+export type Messages = typeof fr;

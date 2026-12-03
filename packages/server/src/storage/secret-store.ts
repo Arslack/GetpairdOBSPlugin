@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
 import { z } from 'zod';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
@@ -74,7 +74,7 @@ export class SecretStore {
 async function loadOrCreateKey(file: string): Promise<Buffer> {
   const existing = await readFileIfExists(file);
   if (existing !== undefined) {
-    if (existing.length !== KEY_BYTES) throw new StorageError(fr.storage.invalidKey(file));
+    if (existing.length !== KEY_BYTES) throw new StorageError(msg.storage.invalidKey(file));
     return existing;
   }
   const key = randomBytes(KEY_BYTES);
@@ -107,6 +107,6 @@ function decrypt(file: string, key: Buffer, content: string): Record<string, Sec
     ]).toString('utf8');
     return secretsSchema.parse(JSON.parse(plain));
   } catch (error) {
-    throw new StorageError(fr.storage.undecipherable(file), { cause: error });
+    throw new StorageError(msg.storage.undecipherable(file), { cause: error });
   }
 }

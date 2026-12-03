@@ -1,5 +1,5 @@
 import {
-  fr,
+  msg,
   isLoginError,
   isRoundRunning,
   type PollingSettings,
@@ -175,5 +175,5 @@ function sameState(a: SourceState, b: SourceState): boolean {
 function toProviderError(error: unknown): ProviderError {
   if (error instanceof ProviderError) return error;
   const detail = error instanceof Error ? error.message : String(error);
-  return new ProviderError('INTERNAL', fr.provider.internal(detail), undefined, { cause: error });
+  return new ProviderError('INTERNAL', msg.provider.internal(detail), undefined, { cause: error });
 }

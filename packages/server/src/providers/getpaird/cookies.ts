@@ -1,4 +1,4 @@
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
 import { ProviderError } from '../types.js';
 
 const SET_COOKIE_ATTRIBUTE = /(^|;)\s*(expires|max-age|path|domain|samesite)\s*=/i;
@@ -20,7 +20,7 @@ export function parseCookieInput(input: string): Map<string, string> {
   if (value === '') return new Map();
 
   if (SET_COOKIE_ATTRIBUTE.test(value)) {
-    throw new ProviderError('INVALID_CONFIG', fr.config.cookieLooksLikeSetCookie);
+    throw new ProviderError('INVALID_CONFIG', msg.config.cookieLooksLikeSetCookie);
   }
   const cookies = new Map(
     value
@@ -29,7 +29,7 @@ export function parseCookieInput(input: string): Map<string, string> {
       .filter((pair) => pair !== null),
   );
   if (cookies.size === 0) {
-    throw new ProviderError('INVALID_CONFIG', fr.config.cookieWithoutPair);
+    throw new ProviderError('INVALID_CONFIG', msg.config.cookieWithoutPair);
   }
   return cookies;
 }

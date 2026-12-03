@@ -1,6 +1,6 @@
 import {
   FEATURED_SLOTS,
-  fr,
+  msg,
   type CounterValue,
   type MatchPlayer,
   type Pairing,
@@ -36,7 +36,7 @@ const responseSchema = z.looseObject({
 
 export function normalizeGetpaird(raw: unknown, fetchedAt: Date): TournamentSnapshot {
   const parsed = responseSchema.safeParse(raw);
-  if (!parsed.success) throw new ProviderError('PARSE', fr.provider.parse(SITE));
+  if (!parsed.success) throw new ProviderError('PARSE', msg.provider.parse(SITE));
   const data = parsed.data;
   const tournament = data.tournament ?? {};
   const round = data.round ?? {};

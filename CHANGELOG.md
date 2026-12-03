@@ -40,6 +40,9 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Commandes `cli` des postes (`stations`, `station`, `slot`, `field`, `manual`, `fields`, `profiles`,
   `profile`) et guides `docs/PROFILES.md` et `docs/FIELDS.md`.
 - Guide `docs/ARCHITECTURE.md` (vue d'ensemble du code) et index `docs/README.md` à jour.
+- Version anglaise : tous les textes (messages, commande `cli`, libellés des champs, dock) en français et en
+  anglais, langue choisie par `TEXTE_DISTANT_LANG` ou la langue du système ; textes traduisibles dans les profils
+  de jeu ; modèles de ligne par défaut selon la langue ; documentation anglaise dans `docs/en/` et `README.en.md`.
 
 ### Corrigé
 
