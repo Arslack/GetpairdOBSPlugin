@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Wiki pages built from the user guide (docs/USAGE.md and docs/en/USAGE.md), so that the guide is
- * written once in the repository. Pure functions, used by `build-wiki.js`.
+ * Wiki pages built from the user guides (docs/USAGE.md, docs/PLUGIN.md and their English versions),
+ * so that the guides are written once in the repository. Pure functions, used by `build-wiki.js`.
  */
 import path from 'node:path';
 
@@ -9,16 +9,18 @@ import path from 'node:path';
 export const WIKI_PAGES = [
   { source: 'docs/USAGE.md', page: 'Guide-utilisation' },
   { source: 'docs/en/USAGE.md', page: 'User-guide' },
+  { source: 'docs/PLUGIN.md', page: 'Plugin-OBS' },
+  { source: 'docs/en/PLUGIN.md', page: 'OBS-plugin' },
 ];
 
 /** Home page of the wiki: one link per language. */
 export const WIKI_HOME = `# Texte distant
 
-- 🇫🇷 [Guide d'utilisation](Guide-utilisation)
-- 🇬🇧 [User guide](User-guide)
+- 🇫🇷 [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS)
+- 🇬🇧 [User guide](User-guide) · [OBS plugin](OBS-plugin)
 
-Ces pages sont générées depuis \`docs/USAGE.md\` : modifiez le dépôt, pas le wiki.
-These pages are generated from \`docs/en/USAGE.md\`: edit the repository, not the wiki.
+Ces pages sont générées depuis \`docs/USAGE.md\` et \`docs/PLUGIN.md\` : modifiez le dépôt, pas le wiki.
+These pages are generated from \`docs/en/USAGE.md\` and \`docs/en/PLUGIN.md\`: edit the repository, not the wiki.
 `;
 
 /**

@@ -41,4 +41,11 @@ pnpm --filter @texte-distant/dock start   # dock en mode dev sur http://localhos
 Réglages du serveur et protocole : [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Dock web :
 [`docs/DOCK.md`](docs/DOCK.md).
 
+Plugin OBS (C++17, CMake ; OBS, Qt et dépendances : voir [`docs/PLUGIN.md`](docs/PLUGIN.md#7-compiler)) :
+
+```bash
+cmake -S obs-plugin/tests -B build_tests && cmake --build build_tests && ctest --test-dir build_tests
+cd obs-plugin && cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x86_64
+```
+
 Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) (branches, commits, PR) et [`CLAUDE.md`](CLAUDE.md) pour les conventions.

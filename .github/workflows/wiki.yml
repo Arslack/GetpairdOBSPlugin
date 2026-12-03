@@ -9,6 +9,8 @@ on:
     paths:
       - docs/USAGE.md
       - docs/en/USAGE.md
+      - docs/PLUGIN.md
+      - docs/en/PLUGIN.md
       - scripts/wiki.js
       - scripts/build-wiki.js
       - .github/workflows/wiki.yml

@@ -42,4 +42,11 @@ pnpm --filter @texte-distant/dock start   # dev dock on http://localhost:4200/do
 Server settings and protocol: [`docs/en/PROTOCOL.md`](docs/en/PROTOCOL.md). Web dock:
 [`docs/en/DOCK.md`](docs/en/DOCK.md).
 
+OBS plugin (C++17, CMake; OBS, Qt and dependencies: see [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#7-building)):
+
+```bash
+cmake -S obs-plugin/tests -B build_tests && cmake --build build_tests && ctest --test-dir build_tests
+cd obs-plugin && cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x86_64
+```
+
 See [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md) (branches, commits, PRs) and [`CLAUDE.md`](CLAUDE.md) (French) for the conventions.

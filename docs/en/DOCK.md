@@ -14,7 +14,8 @@ For a step-by-step walkthrough with screenshots, see the [user guide](USAGE.md).
 1. Build the project once: `pnpm build` (the dock is built in `packages/dock/dist/browser`).
 2. Start the server (see [`PROTOCOL.md`](PROTOCOL.md) §1): it prints the dock address,
    `http://127.0.0.1:8787/dock/` by default.
-3. In OBS: **Docks → Custom Browser Docks**, name "Texte distant", URL above.
+3. In OBS: the plugin adds the dock by itself once connected (see [`PLUGIN.md`](PLUGIN.md));
+   without the plugin, **Docks → Custom Browser Docks**, name "Texte distant", URL above.
 
 If the dock has not been built, `/dock/` answers an error page saying so.
 `TEXTE_DISTANT_DOCK_DIR` serves a dock built elsewhere.
@@ -24,13 +25,13 @@ browser until "Close the session" (Settings page) or until the server stops.
 
 ## 2. Pages
 
-| Page         | Content                                                                                                                                   |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Live**     | Station choice, Source state, tournament fields then each slot's, target of each slot, "On air", "Switch all to manual", operator prompts |
-| **Sources**  | Adding and setting up Sources (overlay URL, cookie, replay, intervals, game profile), connection test, "Forget the login"                 |
-| **Stations** | Stations and their Source, slots (featured 1/2/3 or table number, behaviour at each round), list line templates, OBS plugin token         |
-| **Profiles** | Loaded game profiles (read only in V1)                                                                                                    |
-| **Settings** | Dock language (French, English or the browser's), session, server version                                                                 |
+| Page         | Content                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Live**     | Station choice, Source state, tournament fields then each slot's, target of each slot, "On air", "Switch all to manual", operator prompts        |
+| **Sources**  | Adding and setting up Sources (overlay URL, cookie, replay, intervals, game profile), connection test, "Forget the login"                        |
+| **Stations** | Stations and their Source, slots (featured 1/2/3 or table number, behaviour at each round), list line templates, id and token for the OBS plugin |
+| **Profiles** | Loaded game profiles (read only in V1)                                                                                                           |
+| **Settings** | Dock language (French, English or the browser's), session, server version                                                                        |
 
 The dot at the top right is green while the dock is connected to the server. Otherwise a banner
 says so and the dock reconnects by itself (1 s, 2 s, 5 s, then every 10 s).
@@ -58,8 +59,11 @@ moves them to a banner to come back to them.
 
 ### Station token
 
-A station token is only shown when the station is created or with **New token**: copy it into the
-"Texte distant" source of the OBS plugin. A new token disconnects the plugins using the old one.
+A station token is only shown when the station is created or with **New token**, with the server
+address and the station id (the latter stays shown on the station card). The three values are
+entered in OBS, menu **Tools → Texte distant…** (see [`PLUGIN.md`](PLUGIN.md)). A new token
+disconnects the plugins using the old one: OBS shows "Refused by the server" until the new one is
+entered.
 
 ## 3. Development
 

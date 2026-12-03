@@ -162,6 +162,9 @@ The server answers `welcome`, then:
 
 Afterwards, only the changes are sent.
 
+The OBS plugin of this repository sends `subscribe: "all"` and the language of OBS (see
+[`PLUGIN.md`](PLUGIN.md)).
+
 ### Server messages
 
 | `type`         | Recipients                  | Contents                                                                                                                            |

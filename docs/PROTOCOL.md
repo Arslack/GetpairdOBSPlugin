@@ -162,6 +162,9 @@ Le serveur répond `welcome`, puis :
 
 Ensuite, seuls les changements sont envoyés.
 
+Le plugin OBS de ce dépôt envoie `subscribe: "all"` et la langue d'OBS (voir
+[`PLUGIN.md`](PLUGIN.md)).
+
 ### Messages du serveur
 
 | `type`         | Destinataires         | Contenu                                                                                                                         |
