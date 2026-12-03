@@ -209,6 +209,11 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     patch: { name?: string; sourceId?: string; templates?: Partial<LineTemplates> },
   ): Promise<Station> {
     const current = this.station(stationId);
+    if (patch.sourceId !== undefined && patch.sourceId !== current.sourceId) {
+      // Another tournament: rounds, matches, values and answers of the old one no longer apply.
+      this.runtimes.delete(stationId);
+      this.deps.state.set(stationId, undefined);
+    }
     return this.replace({
       ...current,
       ...(patch.name === undefined ? {} : { name: patch.name }),
@@ -278,8 +283,12 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     key: string,
     patch: FieldConfigPatch | null,
   ): Promise<Station> {
-    const station = this.station(stationId);
+    const station = this.checkFieldKey(stationId, key);
     const value = patch === null ? null : parse(fieldConfigPatchSchema, patch);
+    if (value?.override !== undefined && !isStationField(this.profileFor(station), station, key)) {
+      // A typed value belongs to one displayed field, never to a whole level.
+      throw new StationError(msg.stations.overrideNeedsField(key));
+    }
     return this.replace({ ...station, fields: withField(station.fields, key, value) });
   }
 
@@ -299,11 +308,16 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return this.replace({ ...station, fields: withField(station.fields, fieldId, rest) });
   }
 
-  /** "Tout passer en manuel" (long outage): every displayed value becomes a typed value. */
+  /**
+   * "Tout passer en manuel" (long outage): every value shown from the site becomes a typed
+   * value. The timer (which keeps counting), the lists and empty or default values are left.
+   */
   async allManual(stationId: string): Promise<Station> {
     const station = this.station(stationId);
     const fields = { ...station.fields };
     for (const [fieldId, value] of this.runtime(stationId).values) {
+      if (fieldId === TIMER_FIELD || fieldId.startsWith('list.')) continue;
+      if (value.origin === 'empty' || value.origin === 'default') continue;
       fields[fieldId] = { ...fields[fieldId], override: value.text };
     }
     return this.replace({ ...station, fields });
@@ -563,6 +577,21 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return this.runtime(this.station(stationId).id);
   }
 
+  /**
+   * `key` is a settings level: a field of the station (`checkField`) or a field without its
+   * slot (`table`, `p1.name`, `p1.life`), inherited by every slot.
+   */
+  private checkFieldKey(stationId: string, key: string): Station {
+    const station = this.station(stationId);
+    const { profile, known: profileKnown } = this.profileChoice(station);
+    const profiles = profileKnown ? [profile] : this.deps.profiles;
+    const generic = { ...station, slots: [genericSlot] };
+    const known = profiles.some((profile) =>
+      isStationField(profile, generic, `${slotPrefix(GENERIC_SLOT)}${key}`),
+    );
+    return known ? station : this.checkField(stationId, key);
+  }
+
   private checkField(stationId: string, fieldId: string): Station {
     const station = this.station(stationId);
     // Before the first answer of the site the game is unknown: any profile's field is accepted.
@@ -591,6 +620,16 @@ function hasData(
 }
 
 const slotPrefix = (slotId: string) => `slot.${slotId}.`;
+
+/** Stand-in slot used to check slot-less field keys against the catalogue. */
+const GENERIC_SLOT = '_';
+const genericSlot: Slot = {
+  id: GENERIC_SLOT,
+  label: '',
+  target: { kind: 'featured', n: 1 },
+  onNewRound: 'keep',
+  locked: false,
+};
 
 function slotStatuses(rt: Runtime): SlotStatus[] {
   return [...rt.slots].map(([slotId, s]) => ({ slotId, ...s }));

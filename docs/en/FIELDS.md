@@ -98,7 +98,8 @@ The default templates follow the server language (in French: `Table {table} : {p
   the previous mode.
 - **Answer to a prompt** (`cli field answer`): used as long as the slot follows the same match. When
   the slot moves to another match, the last values and the answers of the slot are forgotten.
-- **Switch everything to manual** (`cli manual <station>`): every displayed value becomes `FORCED`.
+- **Switch everything to manual** (`cli manual <station>`): every value shown from the site becomes
+  `FORCED` (except the timer, which keeps counting, the lists and empty or default values).
 
 The last displayed values are saved in `state.json` (at most every 5 s) so that `KEEP_LAST`
 also works after a server restart during an outage.

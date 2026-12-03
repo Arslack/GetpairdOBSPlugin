@@ -58,6 +58,8 @@ export const en: Messages = {
     notFound: (id) => `Station not found: ${id}`,
     slotNotFound: (id) => `Slot not found: ${id}`,
     unknownField: (id) => `Unknown field for this station: ${id}`,
+    overrideNeedsField: (key) =>
+      `A typed value applies to one field (e.g. slot.A.${key}), not to “${key}”.`,
     invalidFeatured: 'The featured slot must be 1, 2 or 3.',
     missingTable: 'Enter the table number.',
     invalidSlotId: 'Invalid slot id: letters and digits, 8 at most (e.g. “A”).',

@@ -283,6 +283,38 @@ describe('StationManager — live values', () => {
     expect(value('slot.A.p1.name')).toMatchObject({ text: 'alicedupont', origin: 'api' });
   });
 
+  it('leaves the timer, the lists and empty values out of "tout passer en manuel"', async () => {
+    const { manager, id } = await running();
+    const station = await manager.allManual(id);
+    expect(station.fields['round.timer']).toBeUndefined();
+    expect(station.fields['list.pairings']).toBeUndefined();
+    expect(station.fields['slot.A.p1.archetype']).toBeUndefined(); // empty in the fixture
+    expect(station.fields['slot.A.p1.name']?.override).toBe('Denis Moreau');
+  });
+
+  it('only accepts known field keys, and typed values on full field ids', async () => {
+    const { manager, id } = await running();
+    await manager.setFieldConfig(id, 'p1.name', { mode: 'DEFAULT', defaultValue: 'Joueur' });
+    await manager.setFieldConfig(id, 'p1.life', { fallback: 'EMPTY' });
+    await manager.setFieldConfig(id, 'table', { mode: 'API' });
+    await expect(manager.setFieldConfig(id, 'p1.nope', {})).rejects.toThrow('Champ inconnu');
+    await expect(manager.setFieldConfig(id, 'slot.Z.p1.name', {})).rejects.toThrow('Champ inconnu');
+    await expect(manager.setFieldConfig(id, 'p1.name', { override: 'X' })).rejects.toThrow(
+      'champ précis',
+    );
+  });
+
+  it('starts afresh when the station moves to another Source', async () => {
+    const { manager, config, value, id } = await running();
+    const other = sourceSchema.parse({ id: 'other', name: 'Dimanche', providerId: 'x' });
+    await config.saveSources([...config.sources, other]);
+    await manager.update(id, { sourceId: 'other' });
+    expect(value('slot.A.p1.name')).toMatchObject({ text: 'Joueur 1', origin: 'default' });
+    expect(manager.slotStatus(id)).toEqual([
+      { slotId: 'A', pairingId: null, found: false, awaitingChoice: false },
+    ]);
+  });
+
   it('adds a raw field to the station', async () => {
     const { manager, value, id } = await running();
     await manager.setFieldConfig(id, 'raw:round.timer_minutes', {});

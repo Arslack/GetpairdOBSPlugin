@@ -2,6 +2,7 @@ import {
   AUTO_PROFILE,
   localize,
   msg,
+  RAW_PREFIX,
   type FeaturedSlot,
   type GameProfile,
   type Slot,
@@ -112,7 +113,7 @@ export async function runStationCommand(
       if (sub === 'set' && c !== undefined) await stations.setManualValue(id, b, c);
       else if (sub === 'reset') await stations.resetField(id, b);
       else if (sub === 'answer' && c !== undefined) stations.answerPrompt(id, b, c);
-      else if (sub === 'add') await stations.setFieldConfig(id, b, {});
+      else if (sub === 'add' && b.startsWith(RAW_PREFIX)) await stations.setFieldConfig(id, b, {});
       else return null;
       console.log(t.done);
       return 0;
