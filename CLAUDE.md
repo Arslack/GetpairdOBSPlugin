@@ -4,10 +4,37 @@ Le plan de référence est [`PLAN.md`](PLAN.md). Travailler **jalon par jalon** 
 validation de l'utilisateur avant de passer au suivant. Poser la question avant toute décision qui
 contredit le plan.
 
-**Branches, commits et pull requests** : suivre [`CONTRIBUTING.md`](CONTRIBUTING.md) à la lettre —
-`<type>/<jalon ou ticket>-<3-mots>`, `type(sujet) : <jalon ou ticket> : <4-5 mots>`, une PR par
-fonctionnalité ou correction, titre et description montrés à l'utilisateur **avant** d'ouvrir la PR,
-fusion en squash (PR empilées : commits de fusion, de bas en haut).
+## Git — branches, commits, pull requests
+
+Détail et exemples : [`CONTRIBUTING.md`](CONTRIBUTING.md). À suivre à la lettre.
+
+- **Branche** : `<type>/<jalon ou ticket>-<description-en-3-mots>`, types `feature/` (nouvelle
+  fonctionnalité), `bugfix/` (bug), `hotfix/` (bug sur la branche de production `main`), `refacto/`
+  (remaniement). Ex. : `feature/M4-websocket-server-protocol`.
+- **Commit** : `type(sujet-en-2-mots) : <jalon ou ticket> : <description en 4-5 mots>`, ex.
+  `feat(color-rules) : M4 : lock default color rules`. Types : `feat`, `bugfix` (pas `fix`),
+  `refacto` (pas `refactor` ; même comportement, moins de code ou renommage), `perf`, `style`
+  (mise en forme seule), `docs`, `test`, `build`, `ci`, `chore`. Pas de liste à puces dans le corps.
+- **Corrections de revue de PR** : commit `refacto/<jalon> : <description en 4-5 mots>` (toujours
+  `refacto`, même pour un bug ou un message), sur la dernière branche de la pile de PR, puis un
+  commentaire sur la PR pour prévenir le relecteur.
+- **Pull request** : une par fonctionnalité ou correction ; **montrer le titre et la description à
+  l'utilisateur avant de l'ouvrir** ; description courte en un seul paragraphe, sans sections
+  « Changes » ni « To check ».
+- **Fusion** : squash de préférence. PR empilées : commits de fusion, de bas en haut.
+- **Après fusion** : supprimer les branches devenues inutiles (le proxy de session peut refuser la
+  suppression distante : le signaler à l'utilisateur).
+
+Choix par défaut, en attente de validation par l'utilisateur (les lui rappeler s'ils ne sont pas
+tranchés) :
+
+- jalon écrit en majuscule (`M4`) ; ticket = numéro d'issue GitHub ;
+- descriptions de branche et de commit en anglais ;
+- titre de PR au format d'un commit (il devient le message du squash) ;
+- description de PR en français ;
+- pas de contrôle automatique (CI ou hook) de la convention, seulement la règle écrite ;
+- « API `merge-async` » pour les PR empilées : endpoint à identifier (l'API REST connue est
+  `PUT /pulls/{n}/merge` avec `merge_method` `squash` ou `merge`).
 
 ## Langues
 
