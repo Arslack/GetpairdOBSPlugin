@@ -49,8 +49,18 @@ Example: `feat(color-rules) : M4 : lock default color rules`
 ## Pull requests
 
 - One PR per feature or fix.
-- Title in the commit format (it becomes the message of the merge commit).
-- Short description, in a single paragraph, without "Changes" or "To check" sections.
+- Title in the commit format (it becomes the message of the merge commit), in English.
+- Description in English, short, in a single paragraph, without "Changes" or "To check" sections.
 - Title and description are shown to the user before the PR is opened.
 - Squash merge preferred. Exception: stacked PRs are merged bottom-up with merge commits,
   through GitHub's `merge-async` API.
+
+## Automatic check
+
+The `conventions` CI job checks, on every pull request, the branch name, the PR title and every
+commit (merge commits excepted), with [`scripts/check-conventions.js`](scripts/check-conventions.js).
+Locally:
+
+```bash
+BRANCH=$(git branch --show-current) node scripts/check-conventions.js origin/main HEAD
+```

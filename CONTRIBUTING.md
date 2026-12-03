@@ -49,8 +49,18 @@ Exemple : `feat(color-rules) : M4 : lock default color rules`
 ## Pull requests
 
 - Une PR par fonctionnalité ou par correction.
-- Titre au format d'un commit (il devient le message du commit de fusion).
-- Description courte, en un seul paragraphe, sans sections « Changes » ni « To check ».
+- Titre au format d'un commit (il devient le message du commit de fusion), en anglais.
+- Description en anglais, courte, en un seul paragraphe, sans sections « Changes » ni « To check ».
 - Titre et description sont montrés à l'utilisateur avant l'ouverture de la PR.
 - Fusion en un seul commit (squash) de préférence. Exception : des PR empilées sont fusionnées
   de bas en haut avec des commits de fusion, via l'API `merge-async` de GitHub.
+
+## Contrôle automatique
+
+Le job CI `conventions` vérifie, sur chaque pull request, le nom de la branche, le titre de la PR et
+chaque commit (hors commits de fusion), avec [`scripts/check-conventions.js`](scripts/check-conventions.js).
+En local :
+
+```bash
+BRANCH=$(git branch --show-current) node scripts/check-conventions.js origin/main HEAD
+```

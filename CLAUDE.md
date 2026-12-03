@@ -19,22 +19,18 @@ Détail et exemples : [`CONTRIBUTING.md`](CONTRIBUTING.md). À suivre à la lett
 - **Corrections de revue de PR** : commit `refacto/<jalon> : <description en 4-5 mots>` (toujours
   `refacto`, même pour un bug ou un message), sur la dernière branche de la pile de PR, puis un
   commentaire sur la PR pour prévenir le relecteur.
-- **Pull request** : une par fonctionnalité ou correction ; **montrer le titre et la description à
-  l'utilisateur avant de l'ouvrir** ; description courte en un seul paragraphe, sans sections
-  « Changes » ni « To check ».
+- **Langue** : noms de branche, commits, titre et description de PR en **anglais**.
+- **Pull request** : une par fonctionnalité ou correction ; titre au format d'un commit ; **montrer
+  le titre et la description à l'utilisateur avant de l'ouvrir** ; description courte en un seul
+  paragraphe, sans sections « Changes » ni « To check ».
+- **Contrôle** : le job CI `conventions` (`scripts/check-conventions.js`) vérifie branche, titre de
+  PR et commits ; le lancer en local avant de pousser (commande dans `CONTRIBUTING.md`).
 - **Fusion** : squash de préférence. PR empilées : commits de fusion, de bas en haut.
 - **Après fusion** : supprimer les branches devenues inutiles (le proxy de session peut refuser la
   suppression distante : le signaler à l'utilisateur).
 
-Choix par défaut, en attente de validation par l'utilisateur (les lui rappeler s'ils ne sont pas
-tranchés) :
-
-- descriptions de branche et de commit en anglais ;
-- titre de PR au format d'un commit (il devient le message du squash) ;
-- description de PR en français ;
-- pas de contrôle automatique (CI ou hook) de la convention, seulement la règle écrite ;
-- « API `merge-async` » pour les PR empilées : endpoint à identifier (l'API REST connue est
-  `PUT /pulls/{n}/merge` avec `merge_method` `squash` ou `merge`).
+Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour les PR empilées, endpoint
+à identifier ; en attendant, `PUT /pulls/{n}/merge` avec `merge_method` `squash` ou `merge`.
 
 ## Langues
 
