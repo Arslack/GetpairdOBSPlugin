@@ -6,10 +6,9 @@ Overview of the “Texte distant” code: who does what, how data flows, and whe
 change something. The details of each part are in the other documents of this folder (see
 [`README.md`](README.md)). The reference plan is [`PLAN.md`](../../PLAN.md) (French).
 
-> Status: milestones M0 to M4. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md));
-> the dock (M5), the `.txt` output (M6) and the OBS plugin (M7) are not written yet; meanwhile,
-> everything is driven by the REST API or the `cli` command (see [`SOURCES.md`](SOURCES.md) and
-> [`FIELDS.md`](FIELDS.md)).
+> Status: milestones M0 to M5. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md))
+> and serves the web dock (see [`DOCK.md`](DOCK.md)); the `.txt` output (M6) and the OBS plugin
+> (M7) are not written yet.
 
 ## 1. Overview
 
@@ -31,12 +30,12 @@ change something. The details of each part are in the other documents of this fo
  └─────────────────────────────────────────────────────────┼──────────────────────────┘
                                                            ▼
                     http/: REST API (/api) + WebSocket (/ws) · `cli` command
-                        → M5: Angular dock  ·  M6: .txt files  ·  M7: OBS plugin
+                    Angular dock (/dock)  ·  → M6: .txt files  ·  M7: OBS plugin
 ```
 
 Principles:
 
-- **The server is the single source of truth.** The dock and the plugin will only display and
+- **The server is the single source of truth.** The dock and the plugin only display and
   send settings.
 - **A single polling loop per Source**, shared by every station reading it.
 - **Only the values that change** are emitted.
@@ -49,7 +48,7 @@ Principles:
 | ------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------- |
 | `packages/shared` (`@texte-distant/shared`) | Common types and zod schemas, error codes, French and English texts, timer, profile choice | zod         |
 | `packages/server` (`@texte-distant/server`) | All the logic: providers, polling, storage, stations, resolver, `cli` command              | shared, zod |
-| `packages/dock` (`@texte-distant/dock`)     | Angular web dock (skeleton for now, M5)                                                    | shared      |
+| `packages/dock` (`@texte-distant/dock`)     | Angular web dock served on `/dock/`: see [`DOCK.md`](DOCK.md)                              | shared      |
 
 Packages import each other by name (`import … from '@texte-distant/shared'`). The `source`
 export condition points these imports to the `.ts` files: TypeScript, Vitest, `tsx`
@@ -76,24 +75,24 @@ with these same schemas.
 
 ### `packages/server/src`
 
-| Folder / file                 | Role                                                                                                                                                                                                                                |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `providers/types.ts`          | Provider contract: `ProviderDefinition`, `ProviderInstance`, `ProviderError`, `ProviderDeps`                                                                                                                                        |
-| `providers/registry.ts`       | Provider registry; validates the configuration before creating an instance                                                                                                                                                          |
-| `providers/getpaird/`         | `provider.ts` (HTTP request, errors, replay mode), `normalize.ts` (JSON → `TournamentSnapshot`, pure), `cookies.ts` (cookie input, cookie jar)                                                                                      |
-| `sources/poller.ts`           | Polling loop of **one** Source: adaptive pace, backoff, `Retry-After`, status `OK`/`DEGRADED`/`DOWN`                                                                                                                                |
-| `sources/source-manager.ts`   | Creates/updates/removes Sources, runs one `Poller` per enabled Source, recomputes the timers every second, saves renewed cookies, triggers the browser re-login                                                                     |
-| `browser/`                    | Login to getpaird through a Chrome/Edge window: `find-browser.ts` (find the executable), `launcher.ts` (launch with a dedicated profile), `cdp.ts` (DevTools protocol to read the cookies), `login.ts` (visible or silent login)    |
-| `profiles/loader.ts`          | Loads and validates `profiles/*.json`                                                                                                                                                                                               |
-| `stations/station-manager.ts` | Stations and slots: follows the match of each slot, computes every value on each Source event, emits the changes and the input prompts                                                                                              |
-| `fields/catalog.ts`           | Field list of a station and parsing of an id (`slot.A.p1.life` → slot, player, field)                                                                                                                                               |
-| `fields/extract.ts`           | Reads the raw value of a field in the snapshot, renders the line templates, reads `raw:<path>` (pure)                                                                                                                               |
-| `fields/resolve.ts`           | **Resolver**: settings inheritance, then choice of the displayed value and its origin (pure)                                                                                                                                        |
-| `storage/`                    | `data-dir.ts` (data folder), `files.ts` (atomic write, write queue), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (last values)                                                                             |
-| `cli/`                        | Command-line commands: `main.ts` (Sources), `stations.ts` (stations, slots, fields), `inspect.ts` (test a URL or a JSON)                                                                                                            |
-| `language.ts`                 | Language chosen at start-up (`TEXTE_DISTANT_LANG`, else the system language)                                                                                                                                                        |
-| `http/`                       | `app.ts` (Fastify), `api.ts` (REST routes), `ws-hub.ts` (WebSocket: `hello`, sending the changes, ping), `dock-auth.ts` (dock password), `settings.ts` (address, port), `errors.ts` (JSON errors); see [`PROTOCOL.md`](PROTOCOL.md) |
-| `index.ts`                    | Server entry point: opens the storage, starts the managers, then listens (`127.0.0.1:8787` by default)                                                                                                                              |
+| Folder / file                 | Role                                                                                                                                                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `providers/types.ts`          | Provider contract: `ProviderDefinition`, `ProviderInstance`, `ProviderError`, `ProviderDeps`                                                                                                                                                                      |
+| `providers/registry.ts`       | Provider registry; validates the configuration before creating an instance                                                                                                                                                                                        |
+| `providers/getpaird/`         | `provider.ts` (HTTP request, errors, replay mode), `normalize.ts` (JSON → `TournamentSnapshot`, pure), `cookies.ts` (cookie input, cookie jar)                                                                                                                    |
+| `sources/poller.ts`           | Polling loop of **one** Source: adaptive pace, backoff, `Retry-After`, status `OK`/`DEGRADED`/`DOWN`                                                                                                                                                              |
+| `sources/source-manager.ts`   | Creates/updates/removes Sources, runs one `Poller` per enabled Source, recomputes the timers every second, saves renewed cookies, triggers the browser re-login                                                                                                   |
+| `browser/`                    | Login to getpaird through a Chrome/Edge window: `find-browser.ts` (find the executable), `launcher.ts` (launch with a dedicated profile), `cdp.ts` (DevTools protocol to read the cookies), `login.ts` (visible or silent login)                                  |
+| `profiles/loader.ts`          | Loads and validates `profiles/*.json`                                                                                                                                                                                                                             |
+| `stations/station-manager.ts` | Stations and slots: follows the match of each slot, computes every value on each Source event, emits the changes and the input prompts                                                                                                                            |
+| `fields/catalog.ts`           | Field list of a station and parsing of an id (`slot.A.p1.life` → slot, player, field)                                                                                                                                                                             |
+| `fields/extract.ts`           | Reads the raw value of a field in the snapshot, renders the line templates, reads `raw:<path>` (pure)                                                                                                                                                             |
+| `fields/resolve.ts`           | **Resolver**: settings inheritance, then choice of the displayed value and its origin (pure)                                                                                                                                                                      |
+| `storage/`                    | `data-dir.ts` (data folder), `files.ts` (atomic write, write queue), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (last values)                                                                                                           |
+| `cli/`                        | Command-line commands: `main.ts` (Sources), `stations.ts` (stations, slots, fields), `inspect.ts` (test a URL or a JSON)                                                                                                                                          |
+| `language.ts`                 | Language chosen at start-up (`TEXTE_DISTANT_LANG`, else the system language)                                                                                                                                                                                      |
+| `http/`                       | `app.ts` (Fastify), `api.ts` (REST routes), `ws-hub.ts` (WebSocket: `hello`, sending the changes, ping), `dock-auth.ts` (dock password), `dock-files.ts` (dock files), `settings.ts` (address, port), `errors.ts` (JSON errors); see [`PROTOCOL.md`](PROTOCOL.md) |
+| `index.ts`                    | Server entry point: opens the storage, starts the managers, then listens (`127.0.0.1:8787` by default)                                                                                                                                                            |
 
 ## 3. Journey of a value
 
@@ -176,7 +175,8 @@ type forces both files to have the same keys, and a test checks it.
   read with `localize()`.
 - The default line templates depend on the language (`DEFAULT_TEMPLATES.fr` / `.en`); a station
   only stores the templates that were changed (`templatesFor()` fills in the rest).
-- For now the dock uses the browser language (fr/en selector planned in M5).
+- The dock speaks the language chosen in its Settings, else the browser's; it asks the server for
+  the labels in that language (`?lang=`).
 - The documentation exists in both languages: `docs/` (French) and `docs/en/` (English).
 
 Adding a language: an `i18n/<code>.ts` file typed `Messages`, added to `LANGUAGES` and `MESSAGES`
@@ -208,7 +208,6 @@ Any getpaird JSON field not planned for stays reachable without code through `ra
 
 | Milestone | Addition to the architecture                                                                                                                                     |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M5        | Angular dock: Direct, Sources, Stations, Profiles pages; WebSocket client; fr/en language selector                                                               |
 | M6        | Writing the values of a station to `.txt` files (names compatible with the former script)                                                                        |
 | M7        | C++ OBS plugin: “Texte distant” source, one WebSocket connection per OBS. The choice of the WebSocket library (IXWebSocket, websocketpp…) will be justified here |
 | M8        | Server packaging (executable, Windows installer, `.deb`, Docker)                                                                                                 |

@@ -20,9 +20,12 @@ pnpm --filter @texte-distant/server start   # after pnpm build
 | `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
 | `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
+| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`   | Folder of the built dock, served on `/dock/`                                                                    |
 
 By default, only this PC can reach the server. When it is open to the network without a password,
 the server says so at startup: anyone on the local network could then change the texts.
+
+The web dock is served on `/dock/` (`/` leads to it): see [`DOCK.md`](DOCK.md).
 
 ## 2. REST API
 
@@ -109,7 +112,7 @@ keeps its value.
 
 | Method and path                                | Body / answer                                                                                                                      |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/stations/:id/fields`                 | Catalogue: `{ id, label, slotId, value, config }` per field                                                                        |
+| `GET /api/stations/:id/fields?lang=`           | Catalogue: `{ id, label, slotId, value, apiValue, config }` per field; `apiValue` is the site value                                |
 | `GET /api/stations/:id/fields/:field`          | Displayed raw text (`text/plain`), handy for tests                                                                                 |
 | `PATCH /api/stations/:id/fields/:field`        | Settings of one level (`mode`, `defaultValue`, `fallback`…); `null` removes them. `:field` can be a field without slot (`p1.name`) |
 | `PUT /api/stations/:id/fields/:field/value`    | `{ text }`: manual value                                                                                                           |
@@ -118,10 +121,13 @@ keeps its value.
 
 ### Profiles
 
-| Method and path         | Answer                                          |
-| ----------------------- | ----------------------------------------------- |
-| `GET /api/profiles`     | List; `name` is the name in the server language |
-| `GET /api/profiles/:id` | Profile                                         |
+| Method and path     | Answer                                          |
+| ------------------- | ----------------------------------------------- |
+| `GET /api/profiles` | List; `name` is the name in the server language |
+
+`?lang=fr` or `?lang=en` (field catalogue, profiles) gives the labels in another language than
+the server's: the dock uses it to speak the language chosen in its Settings.
+| `GET /api/profiles/:id` | Profile |
 
 ## 3. WebSocket `/ws`
 

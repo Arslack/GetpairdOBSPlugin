@@ -7,10 +7,9 @@ et où regarder pour modifier quelque chose. Les détails de chaque partie sont 
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
 [`PLAN.md`](../PLAN.md).
 
-> État : jalons M0 à M4. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)) ;
-> le dock (M5), la sortie `.txt` (M6) et le plugin OBS (M7) ne sont pas encore écrits ; en
-> attendant, tout se pilote par l'API REST ou la commande `cli` (voir [`SOURCES.md`](SOURCES.md)
-> et [`FIELDS.md`](FIELDS.md)).
+> État : jalons M0 à M5. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)) et
+> sert le dock web (voir [`DOCK.md`](DOCK.md)) ; la sortie `.txt` (M6) et le plugin OBS (M7) ne
+> sont pas encore écrits.
 
 ## 1. Vue d'ensemble
 
@@ -32,12 +31,12 @@ documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence 
  └───────────────────────────────────────────────────────────┼──────────────────────────┘
                                                              ▼
                       http/ : API REST (/api) + WebSocket (/ws) · commande `cli`
-                        → M5 : dock Angular  ·  M6 : fichiers .txt  ·  M7 : plugin OBS
+                    dock Angular (/dock)  ·  → M6 : fichiers .txt  ·  M7 : plugin OBS
 ```
 
 Principes :
 
-- **Le serveur est la seule source de vérité.** Le dock et le plugin ne feront qu'afficher et
+- **Le serveur est la seule source de vérité.** Le dock et le plugin ne font qu'afficher et
   envoyer des réglages.
 - **Une seule boucle d'interrogation par Source**, partagée par tous les postes qui la lisent.
 - **Seules les valeurs qui changent** sont émises.
@@ -50,7 +49,7 @@ Principes :
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------- |
 | `packages/shared` (`@texte-distant/shared`) | Types et schémas zod communs, codes d'erreur, textes français et anglais, calcul du timer, choix du profil | zod         |
 | `packages/server` (`@texte-distant/server`) | Toute la logique : providers, interrogation, stockage, postes, résolveur, commande `cli`                   | shared, zod |
-| `packages/dock` (`@texte-distant/dock`)     | Dock web Angular (squelette pour l'instant, M5)                                                            | shared      |
+| `packages/dock` (`@texte-distant/dock`)     | Dock web Angular servi sur `/dock/` : voir [`DOCK.md`](DOCK.md)                                            | shared      |
 
 Les paquets s'importent par leur nom (`import … from '@texte-distant/shared'`). La condition
 d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript, Vitest, `tsx`
@@ -77,24 +76,24 @@ avec ces mêmes schémas.
 
 ### `packages/server/src`
 
-| Dossier / fichier             | Rôle                                                                                                                                                                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `providers/types.ts`          | Contrat d'un provider : `ProviderDefinition`, `ProviderInstance`, `ProviderError`, `ProviderDeps`                                                                                                                                                |
-| `providers/registry.ts`       | Registre des providers ; valide la configuration avant de créer une instance                                                                                                                                                                     |
-| `providers/getpaird/`         | `provider.ts` (requête HTTP, erreurs, mode rejeu), `normalize.ts` (JSON → `TournamentSnapshot`, pur), `cookies.ts` (saisie du cookie, cookie jar)                                                                                                |
-| `sources/poller.ts`           | Boucle d'interrogation d'**une** Source : rythme adaptatif, backoff, `Retry-After`, état `OK`/`DEGRADED`/`DOWN`                                                                                                                                  |
-| `sources/source-manager.ts`   | Crée/modifie/supprime les Sources, lance un `Poller` par Source active, recalcule les timers chaque seconde, enregistre les cookies renouvelés, déclenche la reconnexion navigateur                                                              |
-| `browser/`                    | Connexion à getpaird par une fenêtre Chrome/Edge : `find-browser.ts` (trouver l'exécutable), `launcher.ts` (lancer avec un profil dédié), `cdp.ts` (protocole DevTools pour lire les cookies), `login.ts` (connexion visible ou silencieuse)     |
-| `profiles/loader.ts`          | Charge et valide `profiles/*.json`                                                                                                                                                                                                               |
-| `stations/station-manager.ts` | Postes et slots : suit le match de chaque slot, calcule toutes les valeurs à chaque événement de Source, émet les changements et les demandes de saisie                                                                                          |
-| `fields/catalog.ts`           | Liste des champs d'un poste et décodage d'un identifiant (`slot.A.p1.life` → slot, joueur, champ)                                                                                                                                                |
-| `fields/extract.ts`           | Lit la valeur brute d'un champ dans le snapshot, rend les modèles de ligne, lit `raw:<chemin>` (pur)                                                                                                                                             |
-| `fields/resolve.ts`           | **Résolveur** : héritage des réglages puis choix de la valeur affichée et de son origine (pur)                                                                                                                                                   |
-| `storage/`                    | `data-dir.ts` (dossier de données), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                    |
-| `cli/`                        | Commandes en ligne de commande : `main.ts` (Sources), `stations.ts` (postes, slots, champs), `inspect.ts` (tester une URL ou un JSON)                                                                                                            |
-| `language.ts`                 | Choix de la langue au démarrage (`TEXTE_DISTANT_LANG`, sinon langue du système)                                                                                                                                                                  |
-| `http/`                       | `app.ts` (Fastify), `api.ts` (routes REST), `ws-hub.ts` (WebSocket : `hello`, envoi des changements, ping), `dock-auth.ts` (mot de passe du dock), `settings.ts` (adresse, port), `errors.ts` (erreurs JSON) ; voir [`PROTOCOL.md`](PROTOCOL.md) |
-| `index.ts`                    | Point d'entrée du serveur : ouvre le stockage, démarre les managers puis écoute (`127.0.0.1:8787` par défaut)                                                                                                                                    |
+| Dossier / fichier             | Rôle                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `providers/types.ts`          | Contrat d'un provider : `ProviderDefinition`, `ProviderInstance`, `ProviderError`, `ProviderDeps`                                                                                                                                                                                    |
+| `providers/registry.ts`       | Registre des providers ; valide la configuration avant de créer une instance                                                                                                                                                                                                         |
+| `providers/getpaird/`         | `provider.ts` (requête HTTP, erreurs, mode rejeu), `normalize.ts` (JSON → `TournamentSnapshot`, pur), `cookies.ts` (saisie du cookie, cookie jar)                                                                                                                                    |
+| `sources/poller.ts`           | Boucle d'interrogation d'**une** Source : rythme adaptatif, backoff, `Retry-After`, état `OK`/`DEGRADED`/`DOWN`                                                                                                                                                                      |
+| `sources/source-manager.ts`   | Crée/modifie/supprime les Sources, lance un `Poller` par Source active, recalcule les timers chaque seconde, enregistre les cookies renouvelés, déclenche la reconnexion navigateur                                                                                                  |
+| `browser/`                    | Connexion à getpaird par une fenêtre Chrome/Edge : `find-browser.ts` (trouver l'exécutable), `launcher.ts` (lancer avec un profil dédié), `cdp.ts` (protocole DevTools pour lire les cookies), `login.ts` (connexion visible ou silencieuse)                                         |
+| `profiles/loader.ts`          | Charge et valide `profiles/*.json`                                                                                                                                                                                                                                                   |
+| `stations/station-manager.ts` | Postes et slots : suit le match de chaque slot, calcule toutes les valeurs à chaque événement de Source, émet les changements et les demandes de saisie                                                                                                                              |
+| `fields/catalog.ts`           | Liste des champs d'un poste et décodage d'un identifiant (`slot.A.p1.life` → slot, joueur, champ)                                                                                                                                                                                    |
+| `fields/extract.ts`           | Lit la valeur brute d'un champ dans le snapshot, rend les modèles de ligne, lit `raw:<chemin>` (pur)                                                                                                                                                                                 |
+| `fields/resolve.ts`           | **Résolveur** : héritage des réglages puis choix de la valeur affichée et de son origine (pur)                                                                                                                                                                                       |
+| `storage/`                    | `data-dir.ts` (dossier de données), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                                                        |
+| `cli/`                        | Commandes en ligne de commande : `main.ts` (Sources), `stations.ts` (postes, slots, champs), `inspect.ts` (tester une URL ou un JSON)                                                                                                                                                |
+| `language.ts`                 | Choix de la langue au démarrage (`TEXTE_DISTANT_LANG`, sinon langue du système)                                                                                                                                                                                                      |
+| `http/`                       | `app.ts` (Fastify), `api.ts` (routes REST), `ws-hub.ts` (WebSocket : `hello`, envoi des changements, ping), `dock-auth.ts` (mot de passe du dock), `dock-files.ts` (fichiers du dock), `settings.ts` (adresse, port), `errors.ts` (erreurs JSON) ; voir [`PROTOCOL.md`](PROTOCOL.md) |
+| `index.ts`                    | Point d'entrée du serveur : ouvre le stockage, démarre les managers puis écoute (`127.0.0.1:8787` par défaut)                                                                                                                                                                        |
 
 ## 3. Le parcours d'une valeur
 
@@ -178,7 +177,8 @@ le type `Messages` oblige les deux fichiers à avoir les mêmes clés, et un tes
   lu avec `localize()`.
 - Les modèles de ligne par défaut dépendent de la langue (`DEFAULT_TEMPLATES.fr` / `.en`) ; un
   poste n'enregistre que les modèles qu'on a modifiés (`templatesFor()` complète le reste).
-- Le dock choisit pour l'instant la langue du navigateur (sélecteur fr/en prévu en M5).
+- Le dock parle la langue choisie dans ses Paramètres, sinon celle du navigateur ; il demande au
+  serveur les libellés dans cette langue (`?lang=`).
 - La documentation existe dans les deux langues : `docs/` (français) et `docs/en/` (anglais).
 
 Ajouter une langue : un fichier `i18n/<code>.ts` typé `Messages`, l'ajouter à `LANGUAGES` et
@@ -212,7 +212,6 @@ Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chem
 
 | Jalon | Ajout dans l'architecture                                                                                                                                       |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M5    | Dock Angular : pages Direct, Sources, Postes, Profils ; client WebSocket ; sélecteur de langue fr/en                                                            |
 | M6    | Écriture des valeurs d'un poste dans des fichiers `.txt` (noms compatibles avec l'ancien script)                                                                |
 | M7    | Plugin OBS C++ : source « Texte distant », une connexion WebSocket par OBS. Le choix de la bibliothèque WebSocket (IXWebSocket, websocketpp…) sera justifié ici |
 | M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker)                                                                                         |

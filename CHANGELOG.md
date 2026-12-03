@@ -47,6 +47,13 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   de l'état puis des seuls changements, jetons de poste, ping toutes les 10 s) ; écoute sur `127.0.0.1:8787` par
   défaut, `TEXTE_DISTANT_HOST=0.0.0.0` pour le réseau local, mot de passe du dock facultatif
   (`TEXTE_DISTANT_DOCK_PASSWORD`) ; secrets jamais renvoyés (`••••`) ; guide `docs/PROTOCOL.md`.
+- Dock web Angular servi sur `/dock/` : pages Direct (état de la Source, « Se connecter », champs avec valeur
+  du site, réglages et valeur affichée, ↺, cible des slots, « À l'antenne », « Tout passer en manuel », demandes
+  de saisie), Sources, Postes (slots, modèles de ligne, jeton affiché une fois), Profils (lecture seule) et
+  Paramètres (langue fr/en, session, version) ; reconnexion automatique, thèmes clair et sombre, affichage
+  compact pour les docks OBS étroits ; guide `docs/DOCK.md`.
+- API : `apiValue` (valeur du site) dans le catalogue des champs, `?lang=` pour les libellés des champs et des
+  profils, `TEXTE_DISTANT_DOCK_DIR`.
 
 ### Corrigé
 
