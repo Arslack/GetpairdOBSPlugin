@@ -7,8 +7,8 @@ change something. The details of each part are in the other documents of this fo
 [`README.md`](README.md)). The reference plan is [`PLAN.md`](../../PLAN.md) (French).
 
 > Status: milestones M0 to M5. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md))
-> and serves the web dock (see [`DOCK.md`](DOCK.md)); the `.txt` output (M6) and the OBS plugin
-> (M7) are not written yet.
+> and serves the web dock (see [`DOCK.md`](DOCK.md)); the OBS plugin (M7) is not written yet. The
+> `.txt` output planned for M6 is dropped: the texts will only go through the plugin.
 
 ## 1. Overview
 
@@ -30,7 +30,7 @@ change something. The details of each part are in the other documents of this fo
  └─────────────────────────────────────────────────────────┼──────────────────────────┘
                                                            ▼
                     http/: REST API (/api) + WebSocket (/ws) · `cli` command
-                    Angular dock (/dock)  ·  → M6: .txt files  ·  M7: OBS plugin
+                    Angular dock (/dock)  ·  → M7: OBS plugin
 ```
 
 Principles:
@@ -208,6 +208,5 @@ Any getpaird JSON field not planned for stays reachable without code through `ra
 
 | Milestone | Addition to the architecture                                                                                                                                     |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M6        | Writing the values of a station to `.txt` files (names compatible with the former script)                                                                        |
 | M7        | C++ OBS plugin: “Texte distant” source, one WebSocket connection per OBS. The choice of the WebSocket library (IXWebSocket, websocketpp…) will be justified here |
 | M8        | Server packaging (executable, Windows installer, `.deb`, Docker)                                                                                                 |

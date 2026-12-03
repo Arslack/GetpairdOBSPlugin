@@ -4,8 +4,8 @@
 
 Ce guide montre comment préparer un tournoi et piloter les textes pendant le direct avec le
 dock web. Il décrit l'état actuel du projet (jalon M5) : le serveur lit le site de pairing et
-le dock affiche et corrige les valeurs. L'envoi des textes à OBS arrive avec les fichiers `.txt`
-(jalon M6) puis le plugin OBS (jalon M7) ; l'installation simplifiée arrive au jalon M9.
+le dock affiche et corrige les valeurs. L'envoi des textes à OBS arrive avec le plugin OBS (jalon
+M7) ; l'installation simplifiée arrive au jalon M9.
 
 Les noms de joueurs des captures sont fictifs.
 

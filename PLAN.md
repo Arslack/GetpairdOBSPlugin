@@ -54,7 +54,6 @@ Contraintes :
                │                                                        │            │
                │                     REST /api  ◄──── Dock web (Angular)◄┤            │
                │                     WS   /ws   ────► diff de valeurs ──┤            │
-               │                     Sortie .txt (compatibilité, option)│            │
                └────────────────────────────────────────────────────────┴────────────┘
                                          ▲ WS (sortant depuis les postes)
                     ┌────────────────────┼────────────────────┐
@@ -235,8 +234,7 @@ Un profil déclare les champs propres au jeu, où les lire, leurs défauts et pr
 ### 11.1 Postes et slots
 
 ```ts
-interface Station { id: string; name: string; sourceId: string; token: string; slots: Slot[];
-                    legacyTxt?: { enabled: boolean; outputDir: string; cleanStale: boolean } }
+interface Station { id: string; name: string; sourceId: string; token: string; slots: Slot[] }
 
 interface Slot {
   id: string;                         // "A", "B", …
@@ -311,9 +309,9 @@ ping/pong toutes les 10 s ; le client se reconnecte avec backoff
 
 Les docks utilisent aussi le WS pour recevoir les changements faits par d'autres docks.
 
-## 14. Sortie `.txt` (compatibilité)
+## 14. Sortie `.txt` (abandonnée)
 
-Option par poste, désactivée par défaut : écrire les valeurs dans des fichiers comme le script actuel (UTF-8 sans BOM, réécriture seulement si la valeur change, nettoyage optionnel des fichiers obsolètes). Garder les **noms de fichiers du script** (`tournament_name`, `round_timer`, `slot1_p1`, `player1_name`, `pairings`, `standings`, …) pour permettre une migration en douceur.
+**Abandonnée** (décision de l'utilisateur, après M5) : le but du projet est de ne plus passer par des fichiers `.txt`. Les textes vont dans OBS par le plugin (§16) ; l'ancien script reste dans `legacy/` pour qui en a encore besoin.
 
 ## 15. Dock web (`packages/dock`)
 
@@ -325,7 +323,7 @@ Pages :
    - champs globaux (tournoi, ronde, timer, listes) ;
    - pop-ups : champ obligatoire vide, nouvelle ronde (si `onNewRound = prompt`).
 2. **Sources** : provider, URL, cookie / clé (champ masqué), intervalles, mode rejeu, profil de jeu (auto/forcé), bouton « Tester la connexion », aide pour récupérer le cookie getpaird.
-3. **Postes** : créer/modifier les postes et leurs slots, générer/afficher le jeton du poste, sortie `.txt`.
+3. **Postes** : créer/modifier les postes et leurs slots, générer/afficher le jeton du poste.
 4. **Profils** : lecture seule en V1 (édition en V2).
 5. **Paramètres / À propos** : version, mise à jour disponible.
 
@@ -381,7 +379,7 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **M3** — Profils de jeu (`mtg.json`, `generic`), postes/slots, catalogue de champs, résolveur + tests.
 - **M4** — API REST + WebSocket + `docs/PROTOCOL.md`.
 - **M5** — Dock web (Direct, Sources, Postes, pop-ups, état, bouton « Se connecter » et alerte « reconnexion nécessaire »).
-- **M6** — Sortie `.txt` de compatibilité.
+- ~~**M6** — Sortie `.txt` de compatibilité.~~ Abandonné (§14) : on passe directement au plugin.
 - **M7** — Plugin OBS : réglages, source `remote_text`, WS, dock automatique, compatibilité, builds Windows/Linux.
 - **M8** — Packaging serveur (Windows, `.deb`, Docker), vérification des mises à jour, Releases.
 - **M9** — `README.md` complet + `docs/`.
@@ -399,7 +397,7 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 6. Ajouter des sources « Texte distant » et choisir les champs ; liste des champs disponibles.
 7. Utiliser le dock : choix des tables, modes des champs, valeurs par défaut, verrou « à l'antenne », pop-ups.
 8. Pannes : signification des indicateurs et des messages, que faire.
-9. Migration depuis `getpaird_to_txt.ps1` (sortie `.txt` compatible).
+9. Migration depuis `getpaird_to_txt.ps1` : remplacer les sources texte « lire depuis un fichier » par des sources « Texte distant ».
 10. Mises à jour.
 11. Pare-feu / réseau (port du serveur à ouvrir sur la machine serveur uniquement).
 12. Dépannage / FAQ.

@@ -4,8 +4,8 @@
 
 This guide shows how to set up a tournament and drive the texts during the live show with the web
 dock. It describes the current state of the project (milestone M5): the server reads the pairing
-site and the dock shows and corrects the values. Sending the texts to OBS comes with the `.txt`
-files (milestone M6), then the OBS plugin (milestone M7); the simple installation comes with
+site and the dock shows and corrects the values. Sending the texts to OBS comes with the OBS
+plugin (milestone M7); the simple installation comes with
 milestone M9.
 
 The player names in the screenshots are made up.
