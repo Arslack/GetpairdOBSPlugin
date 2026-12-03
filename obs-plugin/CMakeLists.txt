@@ -33,6 +33,10 @@ target_compile_options(
   ${CMAKE_PROJECT_NAME}
   PRIVATE $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-quoted-include-in-framework-header -Wno-comma>
 )
+# The OBS browser panel does not work on Wayland: the dock is then opened in a browser.
+if(OS_LINUX)
+  target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE ENABLE_WAYLAND)
+endif()
 # No Q_OBJECT in the plugin: the obs-browser header must not go through moc.
 set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 

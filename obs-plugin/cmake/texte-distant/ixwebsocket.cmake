@@ -24,5 +24,9 @@ FetchContent_Declare(
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(ixwebsocket)
+if(WIN32)
+  # mbedTLS of obs-deps draws its random numbers from Windows CNG.
+  target_link_libraries(ixwebsocket PRIVATE bcrypt)
+endif()
 # Third-party code: its warnings do not fail the build of the plugin.
 set_target_properties(ixwebsocket PROPERTIES POSITION_INDEPENDENT_CODE ON COMPILE_WARNING_AS_ERROR OFF)
