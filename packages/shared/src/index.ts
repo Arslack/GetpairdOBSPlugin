@@ -11,6 +11,7 @@ export * from './i18n/fr.js';
 export * from './i18n/index.js';
 export * from './models.js';
 export * from './profiles.js';
+export * from './protocol.js';
 export * from './sources.js';
 export * from './stations.js';
 export * from './timer.js';

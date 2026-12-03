@@ -213,6 +213,41 @@ Option : --data-dir <dossier>`,
       `Langue inconnue dans TEXTE_DISTANT_LANG : « ${value} » (valeurs possibles : fr, en). Langue du système utilisée.`,
     invalidText: 'Texte traduit vide : indiquez au moins une langue (fr ou en).',
   },
+  server: {
+    listening: (url: string): string => `Serveur Texte distant en écoute : ${url}`,
+    lanOpen: (host: string): string =>
+      `Écoute sur ${host} : le serveur est joignable depuis le réseau local (postes OBS sur d'autres PC).`,
+    passwordOn: 'Dock protégé par mot de passe (TEXTE_DISTANT_DOCK_PASSWORD).',
+    passwordOffLan:
+      'Attention : aucun mot de passe pour le dock alors que le serveur est ouvert au réseau local. Définissez TEXTE_DISTANT_DOCK_PASSWORD.',
+    invalidPort: (value: string): string =>
+      `Port invalide dans TEXTE_DISTANT_PORT : « ${value} » (nombre entre 1 et 65535).`,
+    portInUse: (port: number): string =>
+      `Le port ${port} est déjà utilisé : un autre serveur Texte distant tourne peut-être déjà. Choisissez-en un autre avec TEXTE_DISTANT_PORT.`,
+    stopping: 'Arrêt du serveur…',
+  },
+  api: {
+    notFound: 'Adresse inconnue.',
+    sourceNotFound: (id: string): string => `Source introuvable : ${id}`,
+    stationNotFound: (id: string): string => `Poste introuvable : ${id}`,
+    profileNotFound: (id: string): string => `Profil de jeu introuvable : ${id}`,
+    fieldNotFound: (id: string): string => `Champ introuvable : ${id}`,
+    unauthorized: 'Connexion au dock requise : ouvrez une session avec le mot de passe.',
+    badPassword: 'Mot de passe incorrect.',
+    noPassword: "Aucun mot de passe n'est défini pour le dock : la connexion n'est pas nécessaire.",
+    invalidBody: (detail: string): string => `Requête invalide : ${detail}`,
+    internal: 'Erreur interne du serveur (détails dans la console du serveur).',
+  },
+  ws: {
+    badMessage: (detail: string): string => `Message invalide : ${detail}`,
+    helloRequired: 'Le premier message doit être « hello ».',
+    protocolVersion: (client: number, server: number): string =>
+      `Version de protocole différente (client ${client}, serveur ${server}) : mettez à jour le plugin ou le serveur.`,
+    authFailed: 'Jeton du poste ou session du dock refusé.',
+    stationNotFound: (id: string): string => `Poste introuvable : ${id}`,
+    tokenChanged:
+      'Le jeton de ce poste a été régénéré : saisissez le nouveau jeton dans le plugin.',
+  },
   dock: {
     subtitle: (protocolVersion: number): string =>
       `Dock de pilotage — protocole v${protocolVersion}`,

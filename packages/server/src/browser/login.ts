@@ -2,14 +2,13 @@ import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { msg } from '@texte-distant/shared';
+import { msg, type BrowserLoginFailure } from '@texte-distant/shared';
 import type { BrowserLoginTarget } from '../providers/types.js';
 import { errorDetail } from '../util.js';
 import { findBrowser } from './find-browser.js';
 import { launchBrowser, type BrowserCookie, type BrowserLauncher } from './launcher.js';
 
-export type BrowserLoginFailure =
-  'NO_BROWSER' | 'LAUNCH_FAILED' | 'CLOSED' | 'TIMEOUT' | 'NOT_LOGGED_IN' | 'BUSY' | 'CANCELLED';
+export type { BrowserLoginFailure };
 
 export type BrowserLoginResult =
   | { ok: true; cookie: string; message: string }
