@@ -1,8 +1,9 @@
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONFIG_FILE, ConfigStore } from './config-store.js';
+import { DEFAULT_TEMPLATES } from '@texte-distant/shared';
+import { CONFIG_FILE, ConfigStore, migrateConfig } from './config-store.js';
 import { resolveDataDir } from './data-dir.js';
 import { StorageError, writeFileAtomic } from './files.js';
 import { KEY_FILE, SECRETS_FILE, SecretStore } from './secret-store.js';
@@ -111,6 +112,13 @@ describe('SecretStore', () => {
     expect((await stat(path.join(dir, SECRETS_FILE))).mode & 0o777).toBe(0o600);
   });
 
+  it('never makes a new key over secrets encrypted with a lost one', async () => {
+    await (await SecretStore.open(dir)).set('s1', { cookie: 'a' });
+    await rm(path.join(dir, KEY_FILE));
+    await expect(SecretStore.open(dir)).rejects.toThrow(/secret\.key/);
+    await expect(readFile(path.join(dir, KEY_FILE))).rejects.toThrow(); // nothing written
+  });
+
   it('refuses secrets encrypted with another key', async () => {
     await (await SecretStore.open(dir)).set('s1', { cookie: 'a' });
     await writeFile(path.join(dir, KEY_FILE), Buffer.alloc(32, 7));
@@ -195,6 +203,32 @@ describe('ConfigStore — Sources and stations', () => {
     await expect(store.saveStations([station('st2', 'nope')])).rejects.toThrow(
       'Source introuvable',
     );
+  });
+
+  it('migrates version 1: built-in templates saved by an earlier version are dropped', () => {
+    const v1 = {
+      version: 1,
+      sources: [],
+      stations: [
+        { ...station('st', 's1'), templates: { ...DEFAULT_TEMPLATES.fr, standing: '{rank}' } },
+      ],
+    };
+    expect(migrateConfig(v1)).toMatchObject({
+      version: 2,
+      stations: [{ templates: { standing: '{rank}' } }],
+    });
+    expect(migrateConfig({ version: 2, stations: [station('st', 's1')] })).toMatchObject({
+      stations: [{ templates: { pairing: '' } }],
+    });
+  });
+
+  it('keeps the previous settings when config.json cannot be written', async () => {
+    const store = await ConfigStore.open(dir);
+    await store.saveSources([source('s1')]);
+    await rm(path.join(dir, CONFIG_FILE));
+    await mkdir(path.join(dir, CONFIG_FILE)); // a folder in the way: the rename fails
+    await expect(store.saveSources([source('s1'), source('s2')])).rejects.toThrow();
+    expect(store.sources.map((s) => s.id)).toEqual(['s1']);
   });
 
   it('does not block the Sources because of a station broken by hand', async () => {

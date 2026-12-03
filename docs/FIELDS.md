@@ -88,7 +88,7 @@ poste est gardé tel quel quelle que soit la langue.
 | `DEFAULT`        | valeur par défaut                                                                         |
 | `EMPTY`          | vide                                                                                      |
 
-- **Ordre** : slot verrouillé → `FORCED` / `DEFAULT` → valeur du site → règle de secours.
+- **Ordre** : `FORCED` (valeur saisie, même sur un slot verrouillé) → slot verrouillé → `DEFAULT` → valeur du site → règle de secours.
 - **Héritage** (le plus précis gagne) : préréglage du profil → réglage du poste (`p1.name`, tous
   les slots) → réglage du slot (`slot.A.p1.name`).
 - **Panne** : le site est considéré en panne quand la Source est `DOWN` (ou sans réponse depuis le

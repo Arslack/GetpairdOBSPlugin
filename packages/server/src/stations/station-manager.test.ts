@@ -413,6 +413,22 @@ describe('StationManager — new rounds and prompts', () => {
     expect(manager.prompts(id)).toContainEqual(archetype);
   });
 
+  it('announces closed prompts, and asks again for a new match left unanswered', async () => {
+    const { manager, sources, prompts, id } = await running();
+    const archetype = { kind: 'requiredField', fieldId: 'slot.A.p1.archetype' } as const;
+    const closed: unknown[] = [];
+    manager.on('promptClosed', (_id, prompt) => closed.push(prompt));
+    prompts.length = 0;
+
+    sources.push(round3()); // another match, the prompt was never answered
+    expect(closed).toContainEqual(archetype);
+    expect(prompts).toContainEqual(archetype);
+
+    closed.length = 0;
+    manager.answerPrompt(id, 'slot.A.p1.archetype', 'Burn');
+    expect(closed).toEqual([archetype]);
+  });
+
   it('forgets the answers of a removed slot', async () => {
     const { manager, value, id } = await running();
     manager.answerPrompt(id, 'slot.A.p1.archetype', 'Burn');

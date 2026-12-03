@@ -130,7 +130,7 @@ describe('resolveField — REQUIRED prompts', () => {
 describe('resolveField — locked slot', () => {
   it.each([
     ['API', true, 'Bob'],
-    ['FORCED', true, 'Bob'],
+    ['DEFAULT', true, 'Bob'],
     ['API', false, null],
   ] as const)(
     'keeps the displayed value (mode %s, API available %s)',
@@ -139,6 +139,11 @@ describe('resolveField — locked slot', () => {
       expect(value).toEqual({ text: 'Alice', origin: 'locked', updatedAt: EARLIER });
     },
   );
+
+  it('still shows a value typed by the operator (typo fixed on air)', () => {
+    const { value } = resolve({ mode: 'FORCED', manualValue: 'Alicia' }, { locked: true });
+    expect(value).toMatchObject({ text: 'Alicia', origin: 'manual' });
+  });
 
   it('resolves normally when nothing was displayed yet', () => {
     expect(resolve({}, { locked: true, last: null }).value.origin).toBe('api');

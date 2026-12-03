@@ -38,9 +38,13 @@ export class SecretStore {
   ) {}
 
   static async open(dataDir: string): Promise<SecretStore> {
-    const key = await loadOrCreateKey(path.join(dataDir, KEY_FILE));
     const file = path.join(dataDir, SECRETS_FILE);
     const content = await readFileIfExists(file);
+    // A new key is only made for new secrets: never over secrets encrypted with a lost key.
+    const key = await loadOrCreateKey(
+      path.join(dataDir, KEY_FILE),
+      content === undefined ? null : file,
+    );
     const secrets = content === undefined ? {} : decrypt(file, key, content.toString('utf8'));
     return new SecretStore(file, key, new Map(Object.entries(secrets)));
   }
@@ -71,12 +75,13 @@ export class SecretStore {
   }
 }
 
-async function loadOrCreateKey(file: string): Promise<Buffer> {
+async function loadOrCreateKey(file: string, secretsFile: string | null): Promise<Buffer> {
   const existing = await readFileIfExists(file);
   if (existing !== undefined) {
     if (existing.length !== KEY_BYTES) throw new StorageError(msg.storage.invalidKey(file));
     return existing;
   }
+  if (secretsFile !== null) throw new StorageError(msg.storage.missingKey(file, secretsFile));
   const key = randomBytes(KEY_BYTES);
   await writeFileAtomic(file, key, PRIVATE_MODE);
   return key;

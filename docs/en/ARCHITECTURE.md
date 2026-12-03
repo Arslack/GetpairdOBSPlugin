@@ -135,10 +135,10 @@ makes a network call, opens a browser or really waits.
 `SourceManager` and `StationManager` extend a typed `EventEmitter`. The M4 server will only need
 to subscribe to these events to forward them over WebSocket:
 
-| Emitter          | Events                                                                       |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `SourceManager`  | `sources` (list changed), `snapshot`, `state`, `timer`, `login`              |
-| `StationManager` | `stations`, `values` (only the changes), `prompt` (input requested), `slots` |
+| Emitter          | Events                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `SourceManager`  | `sources` (list changed), `snapshot`, `state`, `timer`, `login`                                              |
+| `StationManager` | `stations`, `values` (only the changes), `prompt` (input requested), `promptClosed` (prompt closed), `slots` |
 
 ### Robustness
 

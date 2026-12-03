@@ -153,9 +153,8 @@ describe('line templates', () => {
     expect(templatesFor(templates, 'en').pairing).toBe(DEFAULT_TEMPLATES.en.pairing);
   });
 
-  it('a saved built-in template (earlier version) follows the language again', () => {
-    const templates = lineTemplatesSchema.parse({ ...DEFAULT_TEMPLATES.fr, standing: '' });
-    expect(templates).toEqual({ pairing: undefined, pairingBye: undefined, standing: '' });
-    expect(templatesFor(templates, 'en').pairingBye).toBe(DEFAULT_TEMPLATES.en.pairingBye);
+  it('a station keeps a template even when it equals a built-in one', () => {
+    const templates = lineTemplatesSchema.parse({ pairing: DEFAULT_TEMPLATES.fr.pairing });
+    expect(templatesFor(templates, 'en').pairing).toBe(DEFAULT_TEMPLATES.fr.pairing);
   });
 });

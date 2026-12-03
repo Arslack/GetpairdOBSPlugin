@@ -45,6 +45,8 @@ export const fr = {
       `Fichier de données illisible (${file}) : ${detail}`,
     undecipherable: (file: string): string =>
       `Impossible de déchiffrer ${file} : la clé « secret.key » ne correspond pas ou le fichier est abîmé.`,
+    missingKey: (keyFile: string, file: string): string =>
+      `Clé de chiffrement absente (${keyFile}) alors que ${file} existe : remettez le fichier « secret.key » d’origine, ou supprimez ${file} pour repartir sans secrets (cookies et jetons à ressaisir).`,
     invalidKey: (file: string): string =>
       `Clé de chiffrement invalide (${file}) : elle doit faire 32 octets.`,
     stateIgnored: (file: string, detail: string): string =>

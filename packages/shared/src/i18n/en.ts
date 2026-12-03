@@ -40,6 +40,8 @@ export const en: Messages = {
     unreadable: (file, detail) => `Unreadable data file (${file}): ${detail}`,
     undecipherable: (file) =>
       `Cannot decrypt ${file}: the “secret.key” key does not match or the file is damaged.`,
+    missingKey: (keyFile, file) =>
+      `Encryption key missing (${keyFile}) while ${file} exists: put back the original “secret.key” file, or delete ${file} to start again without secrets (cookies and tokens to enter again).`,
     invalidKey: (file) => `Invalid encryption key (${file}): it must be 32 bytes long.`,
     stateIgnored: (file, detail) => `Last values ignored: ${file} is unreadable (${detail}).`,
   },

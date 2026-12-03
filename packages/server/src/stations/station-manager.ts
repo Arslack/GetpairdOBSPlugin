@@ -58,6 +58,8 @@ export interface StationManagerEvents {
   /** Only the values that changed. */
   values: [stationId: string, values: Record<string, FieldValue>];
   prompt: [stationId: string, prompt: StationPrompt];
+  /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
+  promptClosed: [stationId: string, prompt: StationPrompt];
   slots: [stationId: string, slots: SlotStatus[]];
 }
 
@@ -396,7 +398,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const ids = new Set(catalog.map((f) => f.id));
     for (const id of [...rt.values.keys()]) if (!ids.has(id)) rt.values.delete(id);
     for (const key of [...rt.prompts.keys()]) {
-      if (key.startsWith('field:') && !ids.has(key.slice('field:'.length))) rt.prompts.delete(key);
+      if (key.startsWith('field:') && !ids.has(key.slice('field:'.length))) {
+        this.closePrompt(station.id, rt, key);
+      }
     }
 
     if (slotsChanged) this.emit('slots', station.id, slotStatuses(rt));
@@ -439,7 +443,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       if (snapshot !== null && !frozen) next.found = pairing !== null;
       if (pairing !== null && pairing.id !== next.pairingId) {
         // Another match: what was kept or typed for the previous players no longer applies.
-        if (next.pairingId !== null) forgetSlot(rt, slot.id);
+        if (next.pairingId !== null) this.forgetSlot(station.id, rt, slot.id);
         next.pairingId = pairing.id;
       }
       pairings.set(slot.id, pairing);
@@ -453,9 +457,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     for (const id of [...rt.slots.keys()]) {
       if (!station.slots.some((s) => s.id === id)) {
         // A slot created later with the same id must not inherit the answers of this one.
-        forgetSlot(rt, id);
+        this.forgetSlot(station.id, rt, id);
         rt.slots.delete(id);
-        rt.prompts.delete(`round:${id}`);
+        this.closePrompt(station.id, rt, `round:${id}`);
         changed = true;
       }
     }
@@ -470,10 +474,27 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     prompt: StationPrompt,
   ): void {
     if (!open) {
-      rt.prompts.delete(key);
+      this.closePrompt(stationId, rt, key);
     } else if (!rt.prompts.has(key)) {
       rt.prompts.set(key, prompt);
       this.emit('prompt', stationId, prompt);
+    }
+  }
+
+  private closePrompt(stationId: string, rt: Runtime, key: string): void {
+    const prompt = rt.prompts.get(key);
+    if (prompt === undefined) return;
+    rt.prompts.delete(key);
+    this.emit('promptClosed', stationId, prompt);
+  }
+
+  /** Forgets the values, answers and field prompts of a slot (another match, slot removed). */
+  private forgetSlot(stationId: string, rt: Runtime, slotId: string): void {
+    const prefix = slotPrefix(slotId);
+    for (const id of [...rt.values.keys()]) if (id.startsWith(prefix)) rt.values.delete(id);
+    for (const id of [...rt.answers.keys()]) if (id.startsWith(prefix)) rt.answers.delete(id);
+    for (const key of [...rt.prompts.keys()]) {
+      if (key.startsWith(`field:${prefix}`)) this.closePrompt(stationId, rt, key);
     }
   }
 
@@ -654,12 +675,6 @@ function withField(
   const empty = patch !== null && Object.keys(patch).length === 0;
   if (patch === null || (empty && parseFieldId(key)?.kind !== 'raw')) return rest;
   return { ...rest, [key]: patch };
-}
-
-function forgetSlot(rt: Runtime, slotId: string): void {
-  const prefix = slotPrefix(slotId);
-  for (const id of [...rt.values.keys()]) if (id.startsWith(prefix)) rt.values.delete(id);
-  for (const id of [...rt.answers.keys()]) if (id.startsWith(prefix)) rt.answers.delete(id);
 }
 
 /** Validation with the (localized) messages of the schema. */

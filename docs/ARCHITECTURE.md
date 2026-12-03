@@ -137,10 +137,10 @@ réellement.
 `SourceManager` et `StationManager` héritent d'`EventEmitter` typé. Le serveur M4 n'aura qu'à
 s'abonner à ces événements pour les transmettre par WebSocket :
 
-| Émetteur         | Événements                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `SourceManager`  | `sources` (liste modifiée), `snapshot`, `state`, `timer`, `login`                      |
-| `StationManager` | `stations`, `values` (uniquement les changements), `prompt` (saisie demandée), `slots` |
+| Émetteur         | Événements                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `SourceManager`  | `sources` (liste modifiée), `snapshot`, `state`, `timer`, `login`                                                      |
+| `StationManager` | `stations`, `values` (uniquement les changements), `prompt` (saisie demandée), `promptClosed` (demande close), `slots` |
 
 ### Robustesse
 

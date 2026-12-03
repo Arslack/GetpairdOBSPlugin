@@ -175,6 +175,7 @@ async function watchFields({ sources, stations }: StationCliContext, stationId: 
   stations.on('values', schedule);
   stations.on('slots', schedule);
   stations.on('prompt', schedule);
+  stations.on('promptClosed', schedule);
   sources.on('state', schedule);
 
   sources.start();

@@ -87,7 +87,7 @@ The default templates follow the server language (in French: `Table {table} : {p
 | `DEFAULT`     | default value                                                                              |
 | `EMPTY`       | empty                                                                                      |
 
-- **Order**: locked slot → `FORCED` / `DEFAULT` → value from the site → fallback rule.
+- **Order**: `FORCED` (typed value, even on a locked slot) → locked slot → `DEFAULT` → value from the site → fallback rule.
 - **Inheritance** (the most precise wins): profile preset → station setting (`p1.name`, every
   slot) → slot setting (`slot.A.p1.name`).
 - **Outage**: the site is considered down when the Source is `DOWN` (or has not answered since

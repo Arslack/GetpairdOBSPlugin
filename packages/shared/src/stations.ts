@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { fieldConfigPatchSchema } from './fields.js';
-import { getLanguage, LANGUAGES, msg, type Language } from './i18n/index.js';
+import { getLanguage, msg, type Language } from './i18n/index.js';
 import { FEATURED_SLOTS } from './models.js';
 
 /** Stations (one per stream / OBS) and their slots (PLAN.md §11.1). */
@@ -57,25 +57,13 @@ export const DEFAULT_TEMPLATES: Record<Language, LineTemplates> = {
 };
 
 /**
- * A template of a station; missing = the built-in one of the current language. A value equal
- * to a built-in template (saved by an earlier version) is treated as missing, so that it
- * follows the language too.
+ * Line templates of the multi-line fields (`list.pairings`, `list.standings`) of a station;
+ * a missing one is the built-in template of the current language.
  */
-const templateSchema = (key: keyof LineTemplates) =>
-  z
-    .string()
-    .optional()
-    .transform((value) =>
-      value === undefined || LANGUAGES.some((l) => DEFAULT_TEMPLATES[l][key] === value)
-        ? undefined
-        : value,
-    );
-
-/** Line templates of the multi-line fields (`list.pairings`, `list.standings`) of a station. */
 export const lineTemplatesSchema = z.object({
-  pairing: templateSchema('pairing'),
-  pairingBye: templateSchema('pairingBye'),
-  standing: templateSchema('standing'),
+  pairing: z.string().optional(),
+  pairingBye: z.string().optional(),
+  standing: z.string().optional(),
 });
 export type StationTemplates = z.output<typeof lineTemplatesSchema>;
 

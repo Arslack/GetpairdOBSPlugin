@@ -149,6 +149,27 @@ describe('normalizeGetpaird — variants', () => {
     ]);
   });
 
+  it('never confuses a featured match without id with a listed one without id', () => {
+    const snapshot = normalize({
+      pairings: [null, { table: 3, p1: 'Listed', p2: 'X' }],
+      featured_slots: { 1: { table: 7, p1: 'Featured', p2: 'Y' } },
+    });
+    const id = snapshot.featured[1];
+    expect(snapshot.pairings.find((p) => p.id === id)?.p1.name).toBe('Featured');
+    expect(snapshot.pairings).toHaveLength(2);
+  });
+
+  it('reads featured slots sent as a JSON array, the first item being slot 1', () => {
+    const snapshot = normalize({
+      pairings: [
+        { id: 'a', p1: 'A', p2: 'B' },
+        { id: 'b', p1: 'C', p2: 'D' },
+      ],
+      featured_slots: [{ id: 'b', p1: 'C', p2: 'D' }, null, { id: 'a', p1: 'A', p2: 'B' }],
+    });
+    expect(snapshot.featured).toEqual({ 1: 'b', 2: null, 3: 'a' });
+  });
+
   it('keeps every counter getpaird sends, not only life and poison', () => {
     const raw = loadFixture(FIXTURE);
     const life = raw['life'] as Record<string, { players: Record<string, unknown>[] }>;

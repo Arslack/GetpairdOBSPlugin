@@ -47,3 +47,15 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 ### Corrigé
 
 - L'arrêt d'une Source attend la fin d'un enregistrement de cookie encore en cours.
+- Un poste changé de Source repart de zéro (plus de fausse « nouvelle ronde » ni de valeurs de l'ancien tournoi).
+- « Tout passer en manuel » laisse le chronomètre tourner et ignore les listes et les valeurs vides.
+- `cli field add` n'ajoute que des champs `raw:` ; un réglage de champ inconnu est refusé.
+- Une valeur saisie s'affiche aussi sur un slot « à l'antenne » ; les demandes closes sont annoncées
+  (`promptClosed`) et une demande restée sans réponse est reposée pour le match suivant.
+- Une Source aux réglages devenus invalides est signalée `DOWN` sans empêcher les autres de démarrer ; un
+  redémarrage (connexion, profil…) garde la dernière réponse du site.
+- `secret.key` absent : message clair, sans créer de nouvelle clé par-dessus des secrets existants.
+- `config.json` reste tel quel si son écriture échoue ; les modèles de ligne par défaut des anciennes versions sont
+  migrés une fois (version 2) au lieu d'être filtrés à chaque lecture.
+- getpaird : un match vedette sans identifiant ne se confond plus avec un autre ; `featured_slots` reçu sous forme
+  de tableau est lu ; une erreur interne après une réponse du site n'est plus comptée comme une panne du site.
