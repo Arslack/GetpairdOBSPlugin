@@ -8,6 +8,7 @@ import {
   type ClientRole,
   type FieldValue,
   type HelloMessage,
+  type Language,
   type ProtocolErrorCode,
   type ServerMessage,
   type Station,
@@ -33,6 +34,10 @@ interface Client {
   session: string | null;
   /** Fields sent to a plugin (`null`: all). */
   fields: ReadonlySet<string> | null;
+  /** Language of the field labels sent to a plugin (`undefined`: the server's). */
+  language: Language | undefined;
+  /** Last field list sent to a plugin, to send it again only when it changes. */
+  catalog: string | null;
   /** Sent something since the last ping. */
   alive: boolean;
 }
@@ -77,7 +82,14 @@ export class WsHub {
       for (const client of this.clients) {
         if (client.stationId !== null && !list.some((s) => s.id === client.stationId)) {
           this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(client.stationId));
+        } else {
+          this.sendCatalog(client);
         }
+      }
+    });
+    this.listen(stations, 'catalog', (stationId) => {
+      for (const client of this.clients) {
+        if (client.stationId === stationId) this.sendCatalog(client);
       }
     });
     this.listen(stations, 'token', (stationId) => {
@@ -122,6 +134,8 @@ export class WsHub {
       stationId: null,
       session: null,
       fields: null,
+      language: undefined,
+      catalog: null,
       alive: true,
     };
     this.clients.add(client);
@@ -194,6 +208,7 @@ export class WsHub {
     // Only a plugin chooses its fields: the dock shows them all.
     client.fields =
       hello.role === 'plugin' && hello.subscribe !== 'all' ? new Set(hello.subscribe) : null;
+    client.language = hello.language;
     send(client, { type: 'welcome', serverVersion: version, protocolVersion: PROTOCOL_VERSION });
 
     if (client.role === 'dock') {
@@ -216,7 +231,18 @@ export class WsHub {
             }
           : {}),
       });
+      this.sendCatalog(client);
     }
+  }
+
+  /** Field list of a plugin's station, when it differs from the last one sent. */
+  private sendCatalog(client: Client): void {
+    if (client.role !== 'plugin' || client.stationId === null) return;
+    const fields = this.deps.stations.catalog(client.stationId, client.language);
+    const key = JSON.stringify(fields);
+    if (key === client.catalog) return;
+    client.catalog = key;
+    send(client, { type: 'catalog', stationId: client.stationId, fields });
   }
 
   private toDocks(message: ServerMessage, stationId?: string): void {

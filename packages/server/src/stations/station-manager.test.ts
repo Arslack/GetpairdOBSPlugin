@@ -475,6 +475,26 @@ describe('StationManager — new rounds and prompts', () => {
   });
 });
 
+describe('StationManager — field list', () => {
+  it('announces a new field list when the game profile changes', async () => {
+    const { manager, sources } = await setup();
+    const station = await manager.create({ name: 'Table stream', sourceId: SOURCE_ID });
+    const announced: string[] = [];
+    manager.on('catalog', (id) => announced.push(id));
+    manager.start();
+    expect(manager.profile(station.id).id).toBe('generic');
+    expect(manager.catalog(station.id).some((f) => f.id.endsWith('.life'))).toBe(false);
+
+    sources.push(fixture); // Magic: the profile with life and poison
+    expect(announced).toEqual([station.id]);
+    expect(manager.catalog(station.id, 'en').find((f) => f.id === 'slot.A.p1.life')?.label).toBe(
+      'Slot A · player 1 · life',
+    );
+    sources.push(fixture);
+    expect(announced).toEqual([station.id]);
+  });
+});
+
 describe('StationManager — last values after a restart', () => {
   it('shows the saved values when the server restarts during an outage', async () => {
     const first = await running();

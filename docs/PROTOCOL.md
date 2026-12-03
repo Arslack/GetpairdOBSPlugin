@@ -146,36 +146,39 @@ Le client envoie d'abord `hello` :
 }
 ```
 
-| Champ       | Plugin                              | Dock                                                         |
-| ----------- | ----------------------------------- | ------------------------------------------------------------ |
-| `stationId` | Obligatoire                         | Facultatif : poste dont il reçoit valeurs, demandes et slots |
-| `token`     | Jeton du poste                      | Session de `POST /api/login` (si mot de passe)               |
-| `subscribe` | `"all"` (défaut) ou liste de champs | Ignoré : le dock reçoit tout                                 |
+| Champ       | Plugin                                                              | Dock                                                         |
+| ----------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `stationId` | Obligatoire                                                         | Facultatif : poste dont il reçoit valeurs, demandes et slots |
+| `token`     | Jeton du poste                                                      | Session de `POST /api/login` (si mot de passe)               |
+| `subscribe` | `"all"` (défaut) ou liste de champs                                 | Ignoré : le dock reçoit tout                                 |
+| `language`  | `fr` ou `en` : libellés du `catalog` (langue du serveur par défaut) | Ignoré                                                       |
 
 Le serveur répond `welcome`, puis :
 
 - **dock** : `stations`, un `sourceStatus` par Source, puis `snapshot` du poste choisi (avec
   `prompts` et `slots`) ;
-- **plugin** : `snapshot` (valeurs des seuls champs abonnés).
+- **plugin** : `snapshot` (valeurs des seuls champs abonnés), puis `catalog` (liste des champs du
+  poste).
 
 Ensuite, seuls les changements sont envoyés.
 
 ### Messages du serveur
 
-| `type`         | Destinataires         | Contenu                                                                                         |
-| -------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `welcome`      | tous                  | `serverVersion`, `protocolVersion`                                                              |
-| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`, `apiValues`                                  |
-| `values`       | plugin, dock du poste | `stationId`, `values` : uniquement les champs qui ont changé                                    |
-| `apiValues`    | dock du poste         | `stationId`, `values` : valeurs du site qui ont changé (`null` : aucune)                        |
-| `prompt`       | dock du poste         | `stationId`, `prompt` : saisie demandée à l'opérateur                                           |
-| `promptClosed` | dock du poste         | `stationId`, `prompt` : demande devenue inutile                                                 |
-| `slots`        | dock du poste         | `stationId`, `slots` : match suivi par chaque slot                                              |
-| `stations`     | docks                 | `stations` : liste à jour                                                                       |
-| `sourceStatus` | docks                 | `sourceId`, `state`                                                                             |
-| `login`        | docks                 | `sourceId`, `result` : `{ ok, message }` ou `{ ok: false, reason, message }` ; jamais le cookie |
-| `ping`, `pong` | tous                  | Maintien de la connexion                                                                        |
-| `error`        | tous                  | `code`, `message`                                                                               |
+| `type`         | Destinataires         | Contenu                                                                                                                         |
+| -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `welcome`      | tous                  | `serverVersion`, `protocolVersion`                                                                                              |
+| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`, `apiValues`                                                                  |
+| `catalog`      | plugin                | `stationId`, `fields` : `{ id, label, slotId }` de chaque champ du poste ; renvoyé quand la liste change (slots, profil de jeu) |
+| `values`       | plugin, dock du poste | `stationId`, `values` : uniquement les champs qui ont changé                                                                    |
+| `apiValues`    | dock du poste         | `stationId`, `values` : valeurs du site qui ont changé (`null` : aucune)                                                        |
+| `prompt`       | dock du poste         | `stationId`, `prompt` : saisie demandée à l'opérateur                                                                           |
+| `promptClosed` | dock du poste         | `stationId`, `prompt` : demande devenue inutile                                                                                 |
+| `slots`        | dock du poste         | `stationId`, `slots` : match suivi par chaque slot                                                                              |
+| `stations`     | docks                 | `stations` : liste à jour                                                                                                       |
+| `sourceStatus` | docks                 | `sourceId`, `state`                                                                                                             |
+| `login`        | docks                 | `sourceId`, `result` : `{ ok, message }` ou `{ ok: false, reason, message }` ; jamais le cookie                                 |
+| `ping`, `pong` | tous                  | Maintien de la connexion                                                                                                        |
+| `error`        | tous                  | `code`, `message`                                                                                                               |
 
 Une valeur (`values`, `snapshot`) a la forme `{ text, origin, updatedAt }` : `text` est la chaîne
 à afficher, `origin` d'où elle vient (`api`, `manual`, `last_known`… voir [`FIELDS.md`](FIELDS.md)),

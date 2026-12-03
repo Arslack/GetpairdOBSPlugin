@@ -68,6 +68,8 @@ export interface StationManagerEvents {
   /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
   promptClosed: [stationId: string, prompt: StationPrompt];
   slots: [stationId: string, slots: SlotStatus[]];
+  /** The game profile of the station changed: its field list may have too (plugins). */
+  catalog: [stationId: string];
   /** New token: connections opened with the old one must be closed. */
   token: [stationId: string];
 }
@@ -103,6 +105,8 @@ interface Runtime {
   lists: { key: readonly unknown[]; values: Map<string, string | null> } | null;
   /** A slot state was changed outside `followSlots` (end of a "choose the table" wait). */
   slotsTouched: boolean;
+  /** Profile of the last computation, to announce a new field list (`catalog` event). */
+  catalogProfileId: string | null;
 }
 
 const TOKEN_KEY = (stationId: string) => `station:${stationId}`;
@@ -201,9 +205,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return this.profileFor(this.station(stationId));
   }
 
-  catalog(stationId: string): FieldInfo[] {
+  catalog(stationId: string, language: Language = getLanguage()): FieldInfo[] {
     const station = this.station(stationId);
-    return this.catalogFor(this.profileFor(station), station);
+    return this.catalogFor(this.profileFor(station), station, language);
   }
 
   values(stationId: string): Record<string, FieldValue> {
@@ -410,6 +414,11 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const snapshot = sources.getSnapshot(station.sourceId);
     const status = sources.getState(station.sourceId)?.status;
     const profile = this.profileFor(station);
+    if (rt.catalogProfileId !== profile.id) {
+      const first = rt.catalogProfileId === null;
+      rt.catalogProfileId = profile.id;
+      if (!first) this.emit('catalog', station.id);
+    }
     const now = this.now();
     const nowIso = now.toISOString();
     const { pairings, changed: slotsChanged } = this.followSlots(station, rt, snapshot);
@@ -620,6 +629,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
         prompts: new Map(),
         lists: null,
         slotsTouched: false,
+        catalogProfileId: null,
       };
       this.runtimes.set(stationId, rt);
     }

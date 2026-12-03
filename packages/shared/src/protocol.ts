@@ -1,5 +1,6 @@
 import * as z from 'zod';
-import type { FieldValue, StationPrompt } from './fields.js';
+import type { FieldInfo, FieldValue, StationPrompt } from './fields.js';
+import { LANGUAGES } from './i18n/index.js';
 import type { BrowserLoginOutcome, SourceState } from './sources.js';
 import type { Station } from './stations.js';
 
@@ -16,7 +17,8 @@ export const PING_INTERVAL_SEC = 10;
 
 /**
  * First message of a client.
- * - `plugin`: `stationId` and the station `token` are required; `subscribe` limits the fields sent.
+ * - `plugin`: `stationId` and the station `token` are required; `subscribe` limits the fields sent;
+ *   `language` chooses the language of the field labels (`catalog`), the server's by default.
  * - `dock`: `token` is the session given by `POST /api/login` when a dock password is set;
  *   `stationId` (optional) selects the station whose values, prompts and slots are sent.
  */
@@ -27,6 +29,7 @@ export const helloMessageSchema = z.object({
   stationId: z.string().min(1).optional(),
   token: z.string().optional(),
   subscribe: z.union([z.literal('all'), z.array(z.string().min(1))]).default('all'),
+  language: z.enum(LANGUAGES).optional(),
 });
 export type HelloMessage = z.output<typeof helloMessageSchema>;
 
@@ -72,6 +75,8 @@ export type ServerMessage =
     }
   /** Only the values that changed. */
   | { type: 'values'; stationId: string; values: Record<string, FieldValue> }
+  /** Plugins only: fields of the station, after the snapshot and again when they change. */
+  | { type: 'catalog'; stationId: string; fields: FieldInfo[] }
   // Docks only from here.
   | { type: 'sourceStatus'; sourceId: string; state: SourceState }
   | { type: 'prompt'; stationId: string; prompt: StationPrompt }
