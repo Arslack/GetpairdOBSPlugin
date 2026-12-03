@@ -1,8 +1,386 @@
+/* Theme of the dock: compact (OBS docks are narrow), light or dark following the system. */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1d2330;
+  --muted: #5d6677;
+  --border: #d5d9e0;
+  --accent: #2f6fde;
+  --accent-fg: #ffffff;
+  --ok: #1f8a4c;
+  --warn: #b86e00;
+  --error: #c62f3a;
+  --info: #2f6fde;
+  --manual: #7a4dd6;
+  --radius: 6px;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181e;
+    --surface: #1e222a;
+    --fg: #e6e8ec;
+    --muted: #9aa3b2;
+    --border: #343a46;
+    --accent: #5b8ff0;
+    --accent-fg: #0b1020;
+    --ok: #3fbf74;
+    --warn: #e5a33a;
+    --error: #ef5b66;
+    --info: #5b8ff0;
+    --manual: #a885ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+main {
+  padding: 0.75rem;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5rem;
+  line-height: 1.2;
+}
+h1 {
+  font-size: 1.3rem;
+}
+h2 {
+  font-size: 1.1rem;
+}
+h3 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* --- Top bar ------------------------------------------------------------------------------ */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  flex: 1;
+}
+.topbar nav a {
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--fg);
+}
+.topbar nav a.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* --- Building blocks ---------------------------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.row.spread {
+  justify-content: space-between;
+}
+.grow {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.6rem;
+}
+.form label {
+  display: grid;
+  gap: 0.2rem;
+}
+.form label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.hint,
+.muted {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+button.danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+button.small {
+  padding: 0.1rem 0.4rem;
+}
+button.on {
+  background: var(--error);
+  border-color: var(--error);
+  color: #fff;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.dot.tone-ok {
+  background: var(--ok);
+}
+.dot.tone-warn {
+  background: var(--warn);
+}
+.dot.tone-error {
+  background: var(--error);
+}
+
+.banner {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-left: 4px solid currentColor;
+  background: var(--surface);
+}
+.tone-ok {
+  color: var(--ok);
+}
+.tone-warn {
+  color: var(--warn);
+}
+.tone-error {
+  color: var(--error);
+}
+.tone-info {
+  color: var(--info);
+}
+.card.banner {
+  border-left: 4px solid currentColor;
+}
+
+.token {
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+  padding: 0.3rem 0.45rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+/* --- Description lists ------------------------------------------------------------------- */
+
+.facts dt {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+.facts dd {
+  margin: 0.15rem 0 0 0.75rem;
+}
+
+/* --- Field table (cards on narrow docks) -------------------------------------------------- */
+
+.fields {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fields th,
+.fields td {
+  padding: 0.25rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.fields th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.fields .api {
+  color: var(--muted);
+  white-space: pre-wrap;
+  max-width: 14rem;
+}
+.fields .api > div {
+  max-height: 6.5em;
+  overflow: auto;
+}
+.settings-toggle {
+  display: none;
+}
+.origin {
+  display: inline-block;
+  font-size: 0.75em;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.origin-api {
+  color: var(--ok);
+}
+.origin-manual {
+  color: var(--manual);
+}
+.origin-default {
+  color: var(--info);
+}
+.origin-last_known,
+.origin-locked {
+  color: var(--warn);
+}
+.origin-empty {
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .fields thead {
+    display: none;
+  }
+  .fields tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .fields td {
+    border: none;
+    padding: 0;
+  }
+  .fields td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75em;
+    color: var(--muted);
+  }
+  .fields td.name,
+  .fields td.shown {
+    grid-column: 1 / -1;
+  }
+  /* Narrow docks: the displayed values only, settings on demand. */
+  .settings-toggle {
+    display: inline-block;
+  }
+  .fields:not(.with-settings) td.setting {
+    display: none;
+  }
+}
+
+/* --- Dialogs and notices ------------------------------------------------------------------ */
+
+dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  max-width: min(30rem, 92vw);
+  padding: 1rem;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.notices {
+  position: fixed;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  pointer-events: none;
+}
+.notice {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  max-width: 36rem;
+  background: var(--surface);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  pointer-events: auto;
+  cursor: pointer;
 }
