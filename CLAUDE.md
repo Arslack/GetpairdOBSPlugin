@@ -39,6 +39,8 @@ Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour l
   - Tout texte affiché va dans `packages/shared/src/i18n/fr.ts` **et** `en.ts` (mêmes clés, imposées par le
     type `Messages`) et se lit par `msg.…` ; jamais de chaîne d'interface en dur dans la logique.
   - Textes des profils de jeu : `{ "fr": "…", "en": "…" }` quand ils diffèrent.
+  - Textes du plugin OBS : `obs-plugin/data/locale/fr-FR.ini` **et** `en-US.ini` (mêmes clés, vérifiées par
+    `scripts/plugin-locales.test.js`), lus par `obs_module_text` / `uiText`.
   - Toute page de `docs/` a sa traduction dans `docs/en/` (et `README.md` ↔ `README.en.md`) : les mettre
     à jour ensemble.
 
@@ -47,6 +49,8 @@ Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour l
 - `packages/shared` — modèles, protocole WS, schémas zod (`@texte-distant/shared`).
 - `packages/server` — serveur Fastify, providers, poller, résolveur, stockage.
 - `packages/dock` — dock web **Angular** (standalone, signals, `OnPush`, préfixe de sélecteur `td-`).
+- `obs-plugin` — plugin OBS C++17 (obs-plugintemplate, Qt 6, IXWebSocket) ; logique testable dans `src/core`
+  (tests : `cmake -S obs-plugin/tests -B build_tests`), formatage `clang-format` (`.clang-format` d'OBS).
 - `profiles/`, `fixtures/`, `packaging/`, `docs/`, `obs-plugin/`, `legacy/` — voir le README de chaque dossier.
 
 Les paquets internes exposent leurs sources via la condition d'export `source`
@@ -72,6 +76,7 @@ pnpm --filter @texte-distant/dock start   # dock en mode dev (ng serve)
 
 ## Sécurité — à respecter strictement
 
-- **Jamais** de cookie, jeton, URL d'overlay getpaird réelle ou fichier `.ini` dans le dépôt.
+- **Jamais** de cookie, jeton, URL d'overlay getpaird réelle ou fichier `.ini` dans le dépôt (seule exception :
+  les fichiers de langue du plugin, `obs-plugin/data/locale/*.ini`).
 - Fixtures (`fixtures/`) : uniquement des JSON **anonymisés**.
 - Secrets jamais loggés ni renvoyés par l'API (masqués `••••`).

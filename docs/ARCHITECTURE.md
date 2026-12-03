@@ -7,9 +7,9 @@ et où regarder pour modifier quelque chose. Les détails de chaque partie sont 
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
 [`PLAN.md`](../PLAN.md).
 
-> État : jalons M0 à M5. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)) et
-> sert le dock web (voir [`DOCK.md`](DOCK.md)) ; le plugin OBS (M7) n'est pas encore écrit. La
-> sortie `.txt` prévue en M6 est abandonnée : les textes passeront uniquement par le plugin.
+> État : jalons M0 à M5 et M7. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
+> sert le dock web (voir [`DOCK.md`](DOCK.md)) et alimente le plugin OBS (voir [`PLUGIN.md`](PLUGIN.md)).
+> La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin.
 
 ## 1. Vue d'ensemble
 
@@ -31,7 +31,7 @@ documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence 
  └───────────────────────────────────────────────────────────┼──────────────────────────┘
                                                              ▼
                       http/ : API REST (/api) + WebSocket (/ws) · commande `cli`
-                    dock Angular (/dock)  ·  → M7 : plugin OBS
+                    dock Angular (/dock)  ·  plugin OBS (obs-plugin/)
 ```
 
 Principes :
@@ -121,8 +121,8 @@ Exemple : afficher les points de vie du joueur 1 de la table 12 (`slot.A.p1.life
    (`api`, `manual`, `last_known`…).
 7. **Émission** — seules les valeurs dont le texte ou l'origine a changé sont émises
    (événement `values`). Les dernières valeurs sont écrites dans `state.json` (au plus toutes les 5 s).
-8. **Affichage** — aujourd'hui `cli fields` les imprime ; à partir de M4 elles partiront par
-   WebSocket vers le dock et le plugin OBS.
+8. **Affichage** — elles partent par WebSocket vers le dock et le plugin OBS, dont chaque source
+   « Texte distant » affiche un champ (`cli fields` les imprime aussi).
 
 ## 4. Choix de conception
 
@@ -208,9 +208,38 @@ Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chem
 - `pnpm check` (format, lint, types, tests, build) est lancé par la CI GitHub Actions sur chaque
   pull request.
 
-## 7. À venir
+## 7. Plugin OBS
 
-| Jalon | Ajout dans l'architecture                                                                                                                                       |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M7    | Plugin OBS C++ : source « Texte distant », une connexion WebSocket par OBS. Le choix de la bibliothèque WebSocket (IXWebSocket, websocketpp…) sera justifié ici |
-| M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker)                                                                                         |
+Code dans [`obs-plugin/`](../obs-plugin/), mode d'emploi dans [`PLUGIN.md`](PLUGIN.md).
+
+| Fichier (`obs-plugin/src/`) | Rôle                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| `core/`                     | logique sans OBS (adresse, messages du protocole, valeurs, versions), testée dans `tests/`   |
+| `connection.*`              | la connexion WebSocket unique de l'OBS : hello, valeurs, liste des champs, refus définitifs  |
+| `remote-text-source.*`      | source `remote_text` : enveloppe `text_gdiplus_v3` (Windows) ou `text_ft2_source_v2` (Linux) |
+| `settings-dialog.*`         | menu **Outils → Texte distant…** (Qt)                                                        |
+| `browser-dock.*`            | dock du serveur dans OBS par le panneau navigateur d'obs-browser                             |
+| `update-check.*`            | dernière Release GitHub au démarrage d'OBS                                                   |
+| `plugin-main.cpp`           | chargement du module, menu, événements d'OBS                                                 |
+
+Le fil réseau ne touche jamais aux sources OBS : il range les valeurs dans un `FieldStore`
+(verrou + compteur de version) ; chaque source compare le compteur dans `video_tick` et ne met à
+jour sa source texte que si son texte a changé. Aucune exception ne sort du fil réseau.
+
+**Bibliothèque WebSocket : [IXWebSocket](https://github.com/machinezone/IXWebSocket)** (BSD-3).
+Qt WebSockets n'est pas fourni avec OBS (ni dans obs-deps sous Windows, ni par le PPA) ;
+websocketpp demande asio et n'est plus maintenu. IXWebSocket se compile avec le plugin
+(`FetchContent`, sans dépendance hors TLS), gère la reconnexion avec délai croissant et fournit
+aussi le client HTTP de la vérification de mise à jour. TLS : mbedTLS d'obs-deps sous Windows
+(certificats du magasin Windows), OpenSSL du système sous Linux. JSON :
+[nlohmann/json](https://github.com/nlohmann/json) (MIT).
+
+Écarts au plan (§16) : le plugin reçoit toutes les valeurs du poste (`subscribe: "all"`, quelques
+dizaines de champs) plutôt que celles des seules sources existantes, et n'a pas de repli en
+interrogation HTTP : la reconnexion WebSocket garde les dernières valeurs.
+
+## 8. À venir
+
+| Jalon | Ajout dans l'architecture                                               |
+| ----- | ----------------------------------------------------------------------- |
+| M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker) |

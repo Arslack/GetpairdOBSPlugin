@@ -11,8 +11,8 @@ Le système se compose de :
 2. un **dock web** pour choisir les tables suivies et corriger les valeurs à la main ;
 3. un **plugin OBS** qui ajoute une source « Texte distant ».
 
-> 🚧 Projet en cours de développement (jalons M0 à M5 : lecture de getpaird, Sources, postes et
-> champs, serveur avec API REST et WebSocket, dock web, commande `cli`). Le plan complet est dans [`PLAN.md`](PLAN.md).
+> 🚧 Projet en cours de développement (jalons M0 à M5 et M7 : lecture de getpaird, Sources, postes et
+> champs, serveur avec API REST et WebSocket, dock web, commande `cli`, plugin OBS). Le plan complet est dans [`PLAN.md`](PLAN.md).
 > L'installation simplifiée arrivera au jalon M9 ; la documentation technique est dans
 > [`docs/`](docs/README.md).
 
@@ -20,6 +20,7 @@ Le système se compose de :
 
 **[Lire le guide d'utilisation](docs/USAGE.md)** (aussi dans le [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki)) : lancer le
 serveur, ajouter une Source, créer un poste et ses slots, puis piloter le direct depuis le dock.
+Le plugin OBS a son propre guide : [`docs/PLUGIN.md`](docs/PLUGIN.md).
 
 [![Page Direct du dock](docs/images/fr/direct-slot.png)](docs/USAGE.md)
 

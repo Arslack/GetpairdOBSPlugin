@@ -12,8 +12,8 @@ The system is made of:
 2. a **web dock** to choose the followed tables and correct values by hand;
 3. an **OBS plugin** that adds a “Texte distant” (remote text) source.
 
-> 🚧 Work in progress (milestones M0 to M5: reading getpaird, Sources, stations and fields,
-> server with REST API and WebSocket, web dock, `cli` command). The full plan is in [`PLAN.md`](PLAN.md) (French).
+> 🚧 Work in progress (milestones M0 to M5 and M7: reading getpaird, Sources, stations and fields,
+> server with REST API and WebSocket, web dock, `cli` command, OBS plugin). The full plan is in [`PLAN.md`](PLAN.md) (French).
 > The simple installation will come with milestone M9; the technical documentation is in
 > [`docs/en/`](docs/en/README.md).
 
@@ -21,6 +21,7 @@ The system is made of:
 
 **[Read the user guide](docs/en/USAGE.md)** (also in the [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki)): start the server,
 add a Source, create a station and its slots, then drive the live show from the dock.
+The OBS plugin has its own guide: [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md).
 
 [![Live page of the dock](docs/images/en/direct-slot.png)](docs/en/USAGE.md)
 
