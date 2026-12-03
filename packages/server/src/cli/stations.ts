@@ -1,6 +1,7 @@
 import {
   AUTO_PROFILE,
-  fr,
+  localize,
+  msg,
   RAW_PREFIX,
   type FeaturedSlot,
   type GameProfile,
@@ -9,7 +10,7 @@ import {
 import type { SourceManager } from '../sources/source-manager.js';
 import { StationError, type StationManager } from '../stations/station-manager.js';
 
-const t = fr.cli;
+const t = msg.cli;
 
 export interface StationCliContext {
   sources: SourceManager;
@@ -39,13 +40,15 @@ export async function runStationCommand(
 
   switch (command) {
     case 'profiles':
-      console.log(t.profiles(profiles.map((p) => `${p.id} (${p.displayName})`).join(', ')));
+      console.log(
+        t.profiles(profiles.map((p) => `${p.id} (${localize(p.displayName)})`).join(', ')),
+      );
       return 0;
 
     case 'profile': {
       if (sub === undefined || a === undefined) return null;
       if (a !== AUTO_PROFILE && !profiles.some((p) => p.id === a)) {
-        throw new StationError(fr.profiles.unknown(a));
+        throw new StationError(msg.profiles.unknown(a));
       }
       const source = sources.find(sub);
       await sources.update(source.id, { profileId: a });
@@ -55,7 +58,7 @@ export async function runStationCommand(
 
     case 'stations':
       for (const s of stations.stations) {
-        const source = sources.sources.find((x) => x.id === s.sourceId)?.name ?? s.sourceId;
+        const source = sources.get(s.sourceId)?.name ?? s.sourceId;
         console.log(t.station(s.name, s.id, source));
         for (const slot of s.slots) console.log(slotLine(slot));
       }
@@ -141,7 +144,7 @@ function slotLine(slot: Slot): string {
 /** Polls the Source and redraws the table of values at most once a second. */
 async function watchFields({ sources, stations }: StationCliContext, stationId: string) {
   const station = stations.find(stationId);
-  const sourceName = sources.sources.find((s) => s.id === station.sourceId)?.name ?? '';
+  const sourceName = sources.get(station.sourceId)?.name ?? '';
   let timer: NodeJS.Timeout | null = null;
   const draw = () => {
     timer = null;
@@ -172,6 +175,7 @@ async function watchFields({ sources, stations }: StationCliContext, stationId: 
   stations.on('values', schedule);
   stations.on('slots', schedule);
   stations.on('prompt', schedule);
+  stations.on('promptClosed', schedule);
   sources.on('state', schedule);
 
   sources.start();

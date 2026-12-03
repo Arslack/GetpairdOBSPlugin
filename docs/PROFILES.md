@@ -1,5 +1,7 @@
 # Profils de jeu
 
+🇬🇧 [English version](en/PROFILES.md)
+
 Un profil de jeu décrit ce qui est propre à un jeu : les compteurs de chaque joueur (points de vie,
 poison…), leurs valeurs par défaut et des réglages préparés pour certains champs. Les profils sont
 des fichiers JSON du dossier [`profiles/`](../profiles/), chargés au démarrage du serveur.
@@ -28,7 +30,7 @@ des fichiers JSON du dossier [`profiles/`](../profiles/), chargés au démarrage
   "playerCounters": [
     {
       "key": "life", // champ slot.<S>.p1.life / p2.life
-      "label": "points de vie", // libellé dans le catalogue des champs
+      "label": { "fr": "points de vie", "en": "life" }, // libellé dans le catalogue des champs
       "type": "number",
       "source": "life", // nom du compteur renvoyé par le site
       "default": 20,
@@ -36,12 +38,20 @@ des fichiers JSON du dossier [`profiles/`](../profiles/), chargés au démarrage
     },
   ],
   "fieldPresets": {
-    "p1.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 1" },
+    "p1.name": {
+      "mode": "API",
+      "fallback": "KEEP_LAST",
+      "defaultValue": { "fr": "Joueur 1", "en": "Player 1" },
+    },
     "p1.archetype": { "mode": "REQUIRED", "fallback": "KEEP_LAST" },
   },
 }
 ```
 
+- **Textes traduits** : `displayName`, `label` et les valeurs `defaultValue` / `manualValue` des
+  préréglages acceptent un texte unique (`"poison"`) ou un texte par langue
+  (`{ "fr": "points de vie", "en": "life" }`). La langue du serveur est utilisée, sinon le
+  français, sinon l'anglais. Voir [`SOURCES.md`](SOURCES.md#langue).
 - **`defaultByFormat`** : le format du tournoi est comparé **exactement** (sans tenir compte des
   majuscules). « Duel Commander » ne correspond donc pas à « Commander ». Un format absent de la
   liste prend `default`.

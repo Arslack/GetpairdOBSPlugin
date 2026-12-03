@@ -1,6 +1,6 @@
 /**
- * French user-facing texts. Every string shown to users is gathered here so that another
- * language can be added later without touching the logic.
+ * French user-facing texts (reference language). Every string shown to users is gathered here;
+ * `en.ts` must provide the same keys, which the `Messages` type enforces.
  * `site` is the provider's display name (e.g. "getpaird").
  */
 export const fr = {
@@ -45,6 +45,8 @@ export const fr = {
       `Fichier de données illisible (${file}) : ${detail}`,
     undecipherable: (file: string): string =>
       `Impossible de déchiffrer ${file} : la clé « secret.key » ne correspond pas ou le fichier est abîmé.`,
+    missingKey: (keyFile: string, file: string): string =>
+      `Clé de chiffrement absente (${keyFile}) alors que ${file} existe : remettez le fichier « secret.key » d’origine, ou supprimez ${file} pour repartir sans secrets (cookies et jetons à ressaisir).`,
     invalidKey: (file: string): string =>
       `Clé de chiffrement invalide (${file}) : elle doit faire 32 octets.`,
     stateIgnored: (file: string, detail: string): string =>
@@ -193,4 +195,29 @@ Option : --data-dir <dossier>`,
     missingUrl: "Renseignez l'URL de l'overlay getpaird.",
     dataUrlHint: " L'URL de l'overlay doit se terminer par « /data ».",
   },
-} as const;
+  inspect: {
+    usage: "Usage : inspect <URL « data » de l'overlay | fichier.json>",
+    tournament: (name: string, game: string, format: string, status: string): string =>
+      `Tournoi   : ${name} — ${game} / ${format} (${status})`,
+    round: (label: string, status: string, endsAt: string): string =>
+      `Ronde     : ${label} (${status}) fin ${endsAt}`,
+    paused: (seconds: number): string => `, en pause : ${seconds} s`,
+    slot: (slot: number, text: string): string => `Slot ${slot}    : ${text}`,
+    tables: (count: number): string => `Tables    : ${count}`,
+    standings: (count: number): string => `Classement: ${count} joueurs`,
+    elapsed: (ms: number): string => `(lu en ${ms} ms)`,
+    error: (code: string, message: string): string => `Erreur ${code} : ${message}`,
+  },
+  language: {
+    invalid: (value: string): string =>
+      `Langue inconnue dans TEXTE_DISTANT_LANG : « ${value} » (valeurs possibles : fr, en). Langue du système utilisée.`,
+    invalidText: 'Texte traduit vide : indiquez au moins une langue (fr ou en).',
+  },
+  dock: {
+    subtitle: (protocolVersion: number): string =>
+      `Dock de pilotage — protocole v${protocolVersion}`,
+  },
+};
+
+/** Shape every language must provide. */
+export type Messages = typeof fr;

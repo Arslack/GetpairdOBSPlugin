@@ -1,10 +1,29 @@
 {
   "id": "generic",
-  "displayName": "Générique",
-  "match": { "game": [] },
+  "displayName": {
+    "fr": "Générique",
+    "en": "Generic"
+  },
+  "match": {
+    "game": []
+  },
   "playerCounters": [],
   "fieldPresets": {
-    "p1.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 1" },
-    "p2.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 2" }
+    "p1.name": {
+      "mode": "API",
+      "fallback": "KEEP_LAST",
+      "defaultValue": {
+        "fr": "Joueur 1",
+        "en": "Player 1"
+      }
+    },
+    "p2.name": {
+      "mode": "API",
+      "fallback": "KEEP_LAST",
+      "defaultValue": {
+        "fr": "Joueur 2",
+        "en": "Player 2"
+      }
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { fr, type TournamentSnapshot } from '@texte-distant/shared';
+import { msg, type TournamentSnapshot } from '@texte-distant/shared';
 import { z } from 'zod';
 import {
   ProviderError,
@@ -35,15 +35,15 @@ export const getpairdConfigSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['replayFile'],
-          message: fr.config.missingReplayFile,
+          message: msg.config.missingReplayFile,
         });
       }
       return;
     }
     if (config.url === '') {
-      ctx.addIssue({ code: 'custom', path: ['url'], message: fr.getpaird.missingUrl });
+      ctx.addIssue({ code: 'custom', path: ['url'], message: msg.getpaird.missingUrl });
     } else if (!/^https?:\/\/[^/\s]+/i.test(config.url) || !URL.canParse(config.url)) {
-      ctx.addIssue({ code: 'custom', path: ['url'], message: fr.config.invalidUrl });
+      ctx.addIssue({ code: 'custom', path: ['url'], message: msg.config.invalidUrl });
     }
   });
 
@@ -101,7 +101,7 @@ export class GetpairdInstance implements ProviderInstance {
     try {
       json = JSON.parse(text);
     } catch (error) {
-      throw new ProviderError('PARSE', fr.provider.parse(SITE), undefined, { cause: error });
+      throw new ProviderError('PARSE', msg.provider.parse(SITE), undefined, { cause: error });
     }
     return normalizeGetpaird(json, this.deps.now());
   }
@@ -111,7 +111,7 @@ export class GetpairdInstance implements ProviderInstance {
       const snapshot = await this.fetch(new AbortController().signal);
       return {
         ok: true,
-        message: fr.provider.connectionOk(snapshot.tournament.name, snapshot.round.label),
+        message: msg.provider.connectionOk(snapshot.tournament.name, snapshot.round.label),
       };
     } catch (error) {
       if (error instanceof ProviderError) return { ok: false, message: error.message };
@@ -135,7 +135,7 @@ export class GetpairdInstance implements ProviderInstance {
     } catch (error) {
       throw new ProviderError(
         'REPLAY_FILE',
-        fr.provider.replayFile(this.config.replayFile),
+        msg.provider.replayFile(this.config.replayFile),
         undefined,
         { cause: error },
       );
@@ -147,39 +147,26 @@ export class GetpairdInstance implements ProviderInstance {
     this.jar.reset();
     return new ProviderError(
       'LOGIN_REDIRECT',
-      fr.provider.loginRedirect(SITE, this.jar.hasConfiguredCookie),
+      msg.provider.loginRedirect(SITE, this.jar.hasConfiguredCookie),
     );
   }
 
   private async fetchLive(signal: AbortSignal): Promise<string> {
-    // One controller per request, aborted by the caller or by the timeout.
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, this.timeoutMs);
-    const onAbort = () => controller.abort(signal.reason);
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-
+    const timeout = AbortSignal.timeout(this.timeoutMs);
     try {
-      return await this.request(controller.signal);
+      return await this.request(AbortSignal.any([signal, timeout]));
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       if (signal.aborted) throw signal.reason;
-      if (timedOut) {
+      if (timeout.aborted) {
         throw new ProviderError(
           'TIMEOUT',
-          fr.provider.timeout(SITE, Math.round(this.timeoutMs / 1000)),
+          msg.provider.timeout(SITE, Math.round(this.timeoutMs / 1000)),
           undefined,
           { cause: error },
         );
       }
-      throw new ProviderError('NETWORK', fr.provider.network(SITE), undefined, { cause: error });
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', onAbort);
+      throw new ProviderError('NETWORK', msg.provider.network(SITE), undefined, { cause: error });
     }
   }
 
@@ -203,7 +190,7 @@ export class GetpairdInstance implements ProviderInstance {
         const next = new URL(location, url);
         if (isLoginPage(next)) throw this.loginRedirectError();
         if (redirects >= MAX_REDIRECTS) {
-          throw new ProviderError('NETWORK', fr.provider.tooManyRedirects(SITE));
+          throw new ProviderError('NETWORK', msg.provider.tooManyRedirects(SITE));
         }
         url = next.href;
         continue;
@@ -217,17 +204,17 @@ export class GetpairdInstance implements ProviderInstance {
         this.jar.reset();
         throw new ProviderError(
           'AUTH_REJECTED',
-          fr.provider.authRejected(SITE, response.status, hasCookie),
+          msg.provider.authRejected(SITE, response.status, hasCookie),
         );
       }
       if (response.status === 429) {
         const retryAfter = parseRetryAfter(response.headers.get('retry-after'), this.deps.now());
-        throw new ProviderError('HTTP_429', fr.provider.rateLimited(SITE, retryAfter), retryAfter);
+        throw new ProviderError('HTTP_429', msg.provider.rateLimited(SITE, retryAfter), retryAfter);
       }
       if (!response.ok) {
         throw new ProviderError(
           `HTTP_${response.status}`,
-          fr.provider.httpError(SITE, response.status),
+          msg.provider.httpError(SITE, response.status),
         );
       }
 
@@ -236,7 +223,7 @@ export class GetpairdInstance implements ProviderInstance {
         const contentType = response.headers.get('content-type') ?? '';
         throw new ProviderError(
           'NOT_JSON',
-          fr.provider.notJson(SITE, contentType) + fr.getpaird.dataUrlHint,
+          msg.provider.notJson(SITE, contentType) + msg.getpaird.dataUrlHint,
         );
       }
       return text;

@@ -1,11 +1,12 @@
 import {
   DEFAULT_FIELD_CONFIG,
   gameProfileSchema,
+  setLanguage,
   stationSchema,
   type FieldConfig,
   type FieldValue,
 } from '@texte-distant/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { effectiveConfig, resolveField, type ResolveInput } from './resolve.js';
 
 const NOW = '2026-10-30T14:00:00.000Z';
@@ -129,7 +130,7 @@ describe('resolveField — REQUIRED prompts', () => {
 describe('resolveField — locked slot', () => {
   it.each([
     ['API', true, 'Bob'],
-    ['FORCED', true, 'Bob'],
+    ['DEFAULT', true, 'Bob'],
     ['API', false, null],
   ] as const)(
     'keeps the displayed value (mode %s, API available %s)',
@@ -138,6 +139,11 @@ describe('resolveField — locked slot', () => {
       expect(value).toEqual({ text: 'Alice', origin: 'locked', updatedAt: EARLIER });
     },
   );
+
+  it('still shows a value typed by the operator (typo fixed on air)', () => {
+    const { value } = resolve({ mode: 'FORCED', manualValue: 'Alicia' }, { locked: true });
+    expect(value).toMatchObject({ text: 'Alicia', origin: 'manual' });
+  });
 
   it('resolves normally when nothing was displayed yet', () => {
     expect(resolve({}, { locked: true, last: null }).value.origin).toBe('api');
@@ -222,5 +228,21 @@ describe('effectiveConfig — inheritance', () => {
       '',
     );
     expect(config).toMatchObject({ mode: 'FORCED', fallback: 'EMPTY' });
+  });
+});
+
+describe('effectiveConfig — language', () => {
+  afterEach(() => setLanguage('fr'));
+
+  it('takes the translated values of the profile presets', () => {
+    const profile = gameProfileSchema.parse({
+      id: 'mtg',
+      displayName: 'Magic',
+      fieldPresets: { 'p1.name': { defaultValue: { fr: 'Joueur 1', en: 'Player 1' } } },
+    });
+    const station = stationSchema.parse({ id: 'st', name: 'S', sourceId: 's' });
+    expect(effectiveConfig('slot.A.p1.name', profile, station, '').defaultValue).toBe('Joueur 1');
+    setLanguage('en');
+    expect(effectiveConfig('slot.A.p1.name', profile, station, '').defaultValue).toBe('Player 1');
   });
 });

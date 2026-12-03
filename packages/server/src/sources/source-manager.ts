@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import {
   computeRoundTimer,
-  fr,
+  msg,
   isLoginError,
   sourceSchema,
   type PollingSettings,
@@ -12,14 +12,21 @@ import {
 } from '@texte-distant/shared';
 import type { BrowserLoginResult, BrowserLoginService } from '../browser/login.js';
 import type { ProviderRegistry, RegisteredProvider } from '../providers/registry.js';
-import type { ProviderDeps, ProviderError, ProviderInstance } from '../providers/types.js';
+import { ProviderError, type ProviderDeps, type ProviderInstance } from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
-import { findByIdOrName, slugId } from '../util.js';
+import {
+  errorDetail,
+  findByIdOrName,
+  findByIdOrThrow,
+  parseOrThrow,
+  slugId,
+  UserError,
+} from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
 
-/** Source management failure; `message` is in French. */
-export class SourceError extends Error {
+/** Source management failure; see `UserError`. */
+export class SourceError extends UserError {
   override readonly name = 'SourceError';
 }
 
@@ -72,6 +79,8 @@ interface RunningSource {
  */
 export class SourceManager extends EventEmitter<SourceManagerEvents> {
   private readonly running = new Map<string, RunningSource>();
+  /** Enabled Sources that could not start (settings no longer valid…), shown as `DOWN`. */
+  private readonly startFailures = new Map<string, SourceState>();
   private readonly now: () => Date;
   private readonly secretsSaveIntervalMs: number;
   private ticker: NodeJS.Timeout | null = null;
@@ -89,12 +98,17 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   /** Source by id or by name (case-insensitive). */
   find(idOrName: string): Source {
     const source = findByIdOrName(this.sources, idOrName);
-    if (source === undefined) throw new SourceError(fr.sources.notFound(idOrName));
+    if (source === undefined) throw new SourceError(msg.sources.notFound(idOrName));
     return source;
   }
 
+  /** Source by exact id, `undefined` when unknown. */
+  get(sourceId: string): Source | undefined {
+    return this.sources.find((s) => s.id === sourceId);
+  }
+
   getState(sourceId: string): SourceState | undefined {
-    return this.running.get(sourceId)?.poller.current;
+    return this.running.get(sourceId)?.poller.current ?? this.startFailures.get(sourceId);
   }
 
   getSnapshot(sourceId: string): TournamentSnapshot | null {
@@ -111,6 +125,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   async stop(): Promise<void> {
     if (this.ticker !== null) clearInterval(this.ticker);
     this.ticker = null;
+    this.startFailures.clear();
     await Promise.all([...this.running.keys()].map((id) => this.stopSource(id)));
   }
 
@@ -118,7 +133,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const provider = this.provider(input.providerId);
     const { config, secrets } = this.split(provider, input.config);
     provider.create({ ...config, ...secrets }); // validates, throws INVALID_CONFIG
-    const source = sourceSchema.parse({
+    const source = parseSource({
       id: slugId(input.name, 'source'),
       name: input.name,
       providerId: input.providerId,
@@ -139,7 +154,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const provider = this.provider(patch.providerId ?? current.providerId);
     const { config, secrets } = this.split(provider, { ...current.config, ...patch.config });
     provider.create({ ...config, ...this.deps.secrets.get(sourceId), ...secrets }); // validates
-    const source = sourceSchema.parse({
+    const source = parseSource({
       ...current,
       ...patch,
       id: sourceId,
@@ -187,7 +202,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const target = this.loginTarget(source);
     const browser = this.deps.browser;
     if (target === null || browser === undefined)
-      throw new SourceError(fr.sources.loginUnsupported);
+      throw new SourceError(msg.sources.loginUnsupported);
 
     const provider = this.provider(source.providerId);
     const result = await browser.login(
@@ -221,10 +236,21 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     return this.deps.secrets.set(sourceId, { ...this.deps.secrets.get(sourceId), ...values });
   }
 
-  private startSource(source: Source): void {
+  /**
+   * Starts polling a Source, from `snapshot` when the site is the same as before a restart.
+   * A Source that cannot start never prevents the others: it is reported `DOWN` with the reason.
+   */
+  private startSource(source: Source, snapshot: TournamentSnapshot | null = null): void {
     if (this.running.has(source.id)) return;
-    const provider = this.provider(source.providerId);
-    const instance = provider.create(this.fullConfig(source), this.deps.providerDeps);
+    this.startFailures.delete(source.id);
+    let instance: ProviderInstance;
+    try {
+      const provider = this.provider(source.providerId);
+      instance = provider.create(this.fullConfig(source), this.deps.providerDeps);
+    } catch (error) {
+      this.onStartFailure(source.id, error);
+      return;
+    }
     const options: PollerOptions = {
       ...DEFAULT_POLLER_OPTIONS,
       ...this.deps.pollerOptions,
@@ -232,7 +258,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     };
     const running: RunningSource = {
       instance,
-      snapshot: null,
+      snapshot,
       timer: null,
       pendingSecrets: null,
       lastSecretsSave: 0,
@@ -251,7 +277,27 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     running.poller.start();
   }
 
+  private onStartFailure(sourceId: string, error: unknown): void {
+    const reason =
+      error instanceof ProviderError
+        ? error
+        : new ProviderError('INTERNAL', msg.provider.internal(errorDetail(error)), undefined, {
+            cause: error,
+          });
+    const state: SourceState = {
+      status: 'DOWN',
+      needsLogin: false,
+      lastSuccessAt: null,
+      lastError: { ...reason.toInfo(), at: this.now().toISOString() },
+      latencyMs: null,
+      consecutiveFailures: 0,
+    };
+    this.startFailures.set(sourceId, state);
+    this.emit('state', sourceId, state);
+  }
+
   private async stopSource(sourceId: string, { saveSecrets = true } = {}): Promise<void> {
+    this.startFailures.delete(sourceId);
     const running = this.running.get(sourceId);
     if (running === undefined) return;
     this.running.delete(sourceId);
@@ -272,15 +318,18 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     write: (pending: SecretValues | null) => Promise<void>,
   ): Promise<void> {
     const running = this.running.get(sourceId);
+    const before = this.get(sourceId);
     await this.stopSource(sourceId, { saveSecrets: false });
     try {
-      if (this.sources.some((s) => s.id === sourceId)) {
+      if (this.get(sourceId) !== undefined) {
         await write(running?.pendingSecrets ?? null);
       }
     } finally {
-      const source = this.sources.find((s) => s.id === sourceId);
+      const source = this.get(sourceId);
       if (source?.enabled && (running !== undefined || this.ticker !== null)) {
-        this.startSource(source);
+        // Same site (login, profile…): the stations keep showing the last answer meanwhile.
+        const sameSite = before !== undefined && sameSiteSettings(before, source);
+        this.startSource(source, sameSite ? (running?.snapshot ?? null) : null);
       }
     }
   }
@@ -352,14 +401,16 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   }
 
   private source(sourceId: string): Source {
-    const source = this.sources.find((s) => s.id === sourceId);
-    if (source === undefined) throw new SourceError(fr.sources.notFound(sourceId));
-    return source;
+    return findByIdOrThrow(
+      this.sources,
+      sourceId,
+      () => new SourceError(msg.sources.notFound(sourceId)),
+    );
   }
 
   private provider(providerId: string): RegisteredProvider {
     const provider = this.deps.registry.get(providerId);
-    if (provider === undefined) throw new SourceError(fr.sources.unknownProvider(providerId));
+    if (provider === undefined) throw new SourceError(msg.sources.unknownProvider(providerId));
     return provider;
   }
 
@@ -367,4 +418,14 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     await this.deps.config.saveSources(sources);
     this.emit('sources', this.sources);
   }
+}
+
+/** Same provider and settings: the site answers the same thing (secrets apart). */
+function sameSiteSettings(a: Source, b: Source): boolean {
+  return a.providerId === b.providerId && JSON.stringify(a.config) === JSON.stringify(b.config);
+}
+
+/** A Source validated with user-facing messages (never a raw validation error). */
+function parseSource(value: unknown): Source {
+  return parseOrThrow(sourceSchema, value, (detail) => new SourceError(detail));
 }

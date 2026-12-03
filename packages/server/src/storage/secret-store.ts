@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
 import { z } from 'zod';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
@@ -38,9 +38,13 @@ export class SecretStore {
   ) {}
 
   static async open(dataDir: string): Promise<SecretStore> {
-    const key = await loadOrCreateKey(path.join(dataDir, KEY_FILE));
     const file = path.join(dataDir, SECRETS_FILE);
     const content = await readFileIfExists(file);
+    // A new key is only made for new secrets: never over secrets encrypted with a lost key.
+    const key = await loadOrCreateKey(
+      path.join(dataDir, KEY_FILE),
+      content === undefined ? null : file,
+    );
     const secrets = content === undefined ? {} : decrypt(file, key, content.toString('utf8'));
     return new SecretStore(file, key, new Map(Object.entries(secrets)));
   }
@@ -62,7 +66,7 @@ export class SecretStore {
 
   /** Resolves once every write started so far has ended. */
   idle(): Promise<void> {
-    return this.queue.run(() => Promise.resolve());
+    return this.queue.idle();
   }
 
   private persist(): Promise<void> {
@@ -71,12 +75,13 @@ export class SecretStore {
   }
 }
 
-async function loadOrCreateKey(file: string): Promise<Buffer> {
+async function loadOrCreateKey(file: string, secretsFile: string | null): Promise<Buffer> {
   const existing = await readFileIfExists(file);
   if (existing !== undefined) {
-    if (existing.length !== KEY_BYTES) throw new StorageError(fr.storage.invalidKey(file));
+    if (existing.length !== KEY_BYTES) throw new StorageError(msg.storage.invalidKey(file));
     return existing;
   }
+  if (secretsFile !== null) throw new StorageError(msg.storage.missingKey(file, secretsFile));
   const key = randomBytes(KEY_BYTES);
   await writeFileAtomic(file, key, PRIVATE_MODE);
   return key;
@@ -107,6 +112,6 @@ function decrypt(file: string, key: Buffer, content: string): Record<string, Sec
     ]).toString('utf8');
     return secretsSchema.parse(JSON.parse(plain));
   } catch (error) {
-    throw new StorageError(fr.storage.undecipherable(file), { cause: error });
+    throw new StorageError(msg.storage.undecipherable(file), { cause: error });
   }
 }

@@ -181,6 +181,23 @@ describe('Poller', () => {
     await poller.stop();
   });
 
+  it('does not count a failing snapshot listener as a site failure', async () => {
+    const instance = new FakeInstance([() => Promise.resolve(snapshot())]);
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const poller = new Poller(instance, OPTIONS, {
+      onSnapshot: () => {
+        throw new Error('listener bug');
+      },
+      onState: () => undefined,
+    });
+    poller.start();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(poller.current).toMatchObject({ status: 'OK', consecutiveFailures: 0, lastError: null });
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('listener bug'));
+    errorLog.mockRestore();
+    await poller.stop();
+  });
+
   it('stops cleanly, even in the middle of a wait', async () => {
     const instance = new FakeInstance([snapshot({ status: 'finished' })]);
     const { poller, states } = setup(instance);

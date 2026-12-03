@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fieldValueSchema, fr } from '@texte-distant/shared';
+import { fieldValueSchema, msg } from '@texte-distant/shared';
 import { z } from 'zod';
 import { errorDetail } from '../util.js';
 import { readFileIfExists, SerialQueue, writeFileAtomic } from './files.js';
@@ -37,7 +37,7 @@ export class StateStore {
   private constructor(
     private readonly file: string,
     private data: StateFile,
-    /** French message when the file had to be ignored. */
+    /** Message (current language) when the file had to be ignored. */
     readonly warning: string | null,
     private readonly delayMs: number,
   ) {}
@@ -51,7 +51,7 @@ export class StateStore {
       const data = stateFileSchema.parse(JSON.parse(content.toString('utf8')));
       return new StateStore(file, data, null, delayMs);
     } catch (error) {
-      const warning = fr.storage.stateIgnored(file, errorDetail(error));
+      const warning = msg.storage.stateIgnored(file, errorDetail(error));
       return new StateStore(file, empty, warning, delayMs);
     }
   }
@@ -75,7 +75,7 @@ export class StateStore {
   async flush(): Promise<void> {
     if (this.timer === null) {
       // Nothing pending, but a write started by the timer may still be running.
-      await this.queue.run(() => Promise.resolve());
+      await this.queue.idle();
       return;
     }
     clearTimeout(this.timer);

@@ -9,38 +9,40 @@
  *   … (`cli` without argument lists every command)
  *
  * Options: --data-dir <dossier> (default: see storage/data-dir.ts).
+ * Language: TEXTE_DISTANT_LANG=fr|en, else the system language (see language.ts).
  * A cookie pasted by hand is read from the GETPAIRD_COOKIE environment variable.
  */
 import { resolve } from 'node:path';
-import { fr, type Source } from '@texte-distant/shared';
+import { getLanguage, LOCALE_TAGS, msg, type Source } from '@texte-distant/shared';
 import { BrowserLoginService } from '../browser/login.js';
 import { createDefaultRegistry } from '../providers/registry.js';
-import { ProviderError } from '../providers/types.js';
 import { SourceError, SourceManager } from '../sources/source-manager.js';
 import { ConfigStore } from '../storage/config-store.js';
 import { resolveDataDir } from '../storage/data-dir.js';
-import { StorageError } from '../storage/files.js';
 import { SecretStore } from '../storage/secret-store.js';
 import { StateStore } from '../storage/state-store.js';
-import { ProfileError, loadProfiles } from '../profiles/loader.js';
-import { StationError, StationManager } from '../stations/station-manager.js';
+import { loadProfiles } from '../profiles/loader.js';
+import { StationManager } from '../stations/station-manager.js';
 import { featuredPairings, getpairdConfigFromTarget } from './common.js';
 import { runStationCommand, STATION_COMMANDS } from './stations.js';
+import { initLanguage } from '../language.js';
+import { UserError } from '../util.js';
 
-const t = fr.cli;
+const t = msg.cli;
 
 async function main(argv: string[]): Promise<number> {
+  initLanguage();
   const dataDirIndex = argv.indexOf('--data-dir');
-  const dataDir =
-    dataDirIndex >= 0 && argv[dataDirIndex + 1] !== undefined
-      ? resolve(argv[dataDirIndex + 1] ?? '')
-      : resolveDataDir();
+  const dataDirArg = dataDirIndex >= 0 ? argv[dataDirIndex + 1] : undefined;
+  const dataDir = dataDirArg === undefined ? resolveDataDir() : resolve(dataDirArg);
   const args = dataDirIndex >= 0 ? argv.toSpliced(dataDirIndex, 2) : argv;
   const [command, key, target] = args;
 
   const registry = createDefaultRegistry();
-  const config = await ConfigStore.open(dataDir);
-  const secrets = await SecretStore.open(dataDir);
+  const [config, secrets] = await Promise.all([
+    ConfigStore.open(dataDir),
+    SecretStore.open(dataDir),
+  ]);
   const manager = new SourceManager({
     registry,
     config,
@@ -111,8 +113,8 @@ async function main(argv: string[]): Promise<number> {
 
 async function poll(manager: SourceManager, only: Source | null): Promise<void> {
   const shown = (id: string) => only === null || only.id === id;
-  const name = (id: string) => manager.sources.find((s) => s.id === id)?.name ?? id;
-  const time = () => new Date().toLocaleTimeString('fr-FR');
+  const name = (id: string) => manager.get(id)?.name ?? id;
+  const time = () => new Date().toLocaleTimeString(LOCALE_TAGS[getLanguage()]);
 
   manager.on('state', (id, state) => {
     if (!shown(id)) return;
@@ -136,7 +138,7 @@ async function poll(manager: SourceManager, only: Source | null): Promise<void> 
     );
   });
 
-  if (only !== null && !only.enabled) throw new SourceError(fr.sources.disabled(only.name));
+  if (only !== null && !only.enabled) throw new SourceError(msg.sources.disabled(only.name));
   manager.start();
   console.log(t.polling);
   await new Promise<void>((done) => process.once('SIGINT', done));
@@ -146,13 +148,7 @@ async function poll(manager: SourceManager, only: Source | null): Promise<void> 
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  if (
-    error instanceof ProviderError ||
-    error instanceof SourceError ||
-    error instanceof StorageError ||
-    error instanceof StationError ||
-    error instanceof ProfileError
-  ) {
+  if (error instanceof UserError) {
     console.error(error.message);
     process.exitCode = 1;
   } else {

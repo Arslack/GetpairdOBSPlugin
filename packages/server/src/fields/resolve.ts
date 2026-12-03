@@ -1,6 +1,8 @@
 import {
   counterDefault,
   DEFAULT_FIELD_CONFIG,
+  findCounter,
+  localizePreset,
   type FieldConfig,
   type FieldConfigPatch,
   type FieldValue,
@@ -11,7 +13,7 @@ import { parseFieldId } from './catalog.js';
 
 /**
  * Settings of a field, the most precise level winning (PLAN.md §12): built-in defaults →
- * profile counter default → profile preset → station (`p1.name`) → slot (`slot.A.p1.name`).
+ * profile counter default → profile preset (in the current language) → station (`p1.name`) → slot (`slot.A.p1.name`).
  */
 export function effectiveConfig(
   fieldId: string,
@@ -21,12 +23,11 @@ export function effectiveConfig(
 ): FieldConfig {
   const parsed = parseFieldId(fieldId);
   const generic = parsed?.kind === 'match' || parsed?.kind === 'player' ? parsed.rest : fieldId;
-  const counter =
-    parsed?.kind === 'player' ? profile.playerCounters.find((c) => c.key === parsed.field) : null;
+  const counter = parsed?.kind === 'player' ? findCounter(profile, parsed.field) : undefined;
 
   const layers: (FieldConfigPatch | undefined)[] = [
     counter ? { defaultValue: counterDefault(counter, format) } : undefined,
-    profile.fieldPresets[generic],
+    localizePreset(profile.fieldPresets[generic]),
     station.fields[generic],
     generic === fieldId ? undefined : station.fields[fieldId],
   ];
@@ -74,7 +75,7 @@ const present = (text: string | null | undefined): text is string =>
   text !== null && text !== undefined && text.trim() !== '';
 
 /**
- * Value to display (PLAN.md §12): locked slot → `FORCED` / `DEFAULT` → valid API value →
+ * Value to display (PLAN.md §12): `FORCED` → locked slot → `DEFAULT` → valid API value →
  * fallback, asking for input when a `REQUIRED` field is empty. Pure function.
  */
 export function resolveField(input: ResolveInput): ResolveResult {
@@ -85,11 +86,12 @@ export function resolveField(input: ResolveInput): ResolveResult {
     return { value: { text, origin, updatedAt: same ? last.updatedAt : input.now }, needsInput };
   };
 
+  // A value typed by the operator is shown even on a slot "à l'antenne" (typo fixed on air).
+  if (config.mode === 'FORCED') return result(config.manualValue, 'manual');
   // Frozen as displayed, with the date of the value.
   if (input.locked && last !== null) {
     return { value: { ...last, origin: 'locked' }, needsInput: false };
   }
-  if (config.mode === 'FORCED') return result(config.manualValue, 'manual');
   if (config.mode === 'DEFAULT') return result(config.defaultValue, 'default');
 
   if (input.apiAvailable && present(input.apiValue)) return result(input.apiValue, 'api');

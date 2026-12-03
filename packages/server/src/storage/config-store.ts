@@ -1,13 +1,24 @@
 import path from 'node:path';
-import { fr, sourceSchema, stationSchema, type Source, type Station } from '@texte-distant/shared';
+import {
+  DEFAULT_TEMPLATES,
+  LANGUAGES,
+  msg,
+  sourceSchema,
+  stationSchema,
+  type Source,
+  type Station,
+} from '@texte-distant/shared';
 import { z } from 'zod';
-import { errorDetail } from '../util.js';
+import { errorDetail, isJsonObject } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
 export const CONFIG_FILE = 'config.json';
 
+/** Version 2: a station template equal to a built-in one is no longer saved (it follows the language). */
+const CONFIG_VERSION = 2;
+
 const configFileSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(CONFIG_VERSION),
   sources: z.array(sourceSchema).default([]),
   stations: z.array(stationSchema).default([]),
 });
@@ -26,13 +37,14 @@ export class ConfigStore {
     const file = path.join(dataDir, CONFIG_FILE);
     const content = await readFileIfExists(file);
     if (content === undefined) {
-      return new ConfigStore(file, { version: 1, sources: [], stations: [] });
+      return new ConfigStore(file, { version: CONFIG_VERSION, sources: [], stations: [] });
     }
 
     try {
-      return new ConfigStore(file, configFileSchema.parse(JSON.parse(content.toString('utf8'))));
+      const raw: unknown = JSON.parse(content.toString('utf8'));
+      return new ConfigStore(file, configFileSchema.parse(migrateConfig(raw)));
     } catch (error) {
-      throw new StorageError(fr.storage.unreadable(file, errorDetail(error)), { cause: error });
+      throw new StorageError(msg.storage.unreadable(file, errorDetail(error)), { cause: error });
     }
   }
 
@@ -52,7 +64,7 @@ export class ConfigStore {
     const users = this.data.stations.filter((st) => removed(st.sourceId));
     if (users.length > 0) {
       const names = users.map((st) => st.name).join(', ');
-      return Promise.reject(new StorageError(fr.stations.sourceInUse(names)));
+      return Promise.reject(new StorageError(msg.stations.sourceInUse(names)));
     }
     return this.save({ ...this.data, sources: [...sources] });
   }
@@ -61,14 +73,46 @@ export class ConfigStore {
   saveStations(stations: readonly Station[]): Promise<void> {
     const orphan = stations.find((st) => !this.data.sources.some((s) => s.id === st.sourceId));
     if (orphan !== undefined) {
-      return Promise.reject(new StorageError(fr.sources.notFound(orphan.sourceId)));
+      return Promise.reject(new StorageError(msg.sources.notFound(orphan.sourceId)));
     }
     return this.save({ ...this.data, stations: [...stations] });
   }
 
-  private save(data: ConfigFile): Promise<void> {
+  /** Applied at once (later saves build on it), undone if the file could not be written. */
+  private async save(data: ConfigFile): Promise<void> {
+    const previous = this.data;
     this.data = data;
     const content = `${JSON.stringify(data, null, 2)}\n`;
-    return this.queue.run(() => writeFileAtomic(this.file, content));
+    try {
+      await this.queue.run(() => writeFileAtomic(this.file, content));
+    } catch (error) {
+      if (this.data === data) this.data = previous;
+      throw error;
+    }
   }
+}
+
+/**
+ * Brings an older `config.json` to the current version (in memory; written by the next save).
+ * 1 → 2: station templates equal to a built-in template are dropped, so they follow the language.
+ */
+export function migrateConfig(raw: unknown): unknown {
+  if (!isJsonObject(raw) || raw['version'] !== 1) return raw;
+  const stations = Array.isArray(raw['stations']) ? raw['stations'] : [];
+  return {
+    ...raw,
+    version: 2,
+    stations: stations.map((station: unknown) => {
+      if (!isJsonObject(station) || !isJsonObject(station['templates'])) return station;
+      const templates = Object.fromEntries(
+        Object.entries(station['templates']).filter(
+          ([key, value]) =>
+            !LANGUAGES.some((l) =>
+              Object.entries(DEFAULT_TEMPLATES[l]).some(([k, v]) => k === key && v === value),
+            ),
+        ),
+      );
+      return { ...station, templates };
+    }),
+  };
 }

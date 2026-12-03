@@ -1,5 +1,7 @@
 # Architecture
 
+🇬🇧 [English version](en/ARCHITECTURE.md)
+
 Vue d'ensemble du code de « Texte distant » : qui fait quoi, comment les données circulent,
 et où regarder pour modifier quelque chose. Les détails de chaque partie sont dans les autres
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
@@ -43,11 +45,11 @@ Principes :
 
 ## 2. Les paquets
 
-| Paquet                                      | Rôle                                                                                            | Dépend de   |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
-| `packages/shared` (`@texte-distant/shared`) | Types et schémas zod communs, codes d'erreur, textes français, calcul du timer, choix du profil | zod         |
-| `packages/server` (`@texte-distant/server`) | Toute la logique : providers, interrogation, stockage, postes, résolveur, commande `cli`        | shared, zod |
-| `packages/dock` (`@texte-distant/dock`)     | Dock web Angular (squelette pour l'instant, M5)                                                 | shared      |
+| Paquet                                      | Rôle                                                                                                       | Dépend de   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------- |
+| `packages/shared` (`@texte-distant/shared`) | Types et schémas zod communs, codes d'erreur, textes français et anglais, calcul du timer, choix du profil | zod         |
+| `packages/server` (`@texte-distant/server`) | Toute la logique : providers, interrogation, stockage, postes, résolveur, commande `cli`                   | shared, zod |
+| `packages/dock` (`@texte-distant/dock`)     | Dock web Angular (squelette pour l'instant, M5)                                                            | shared      |
 
 Les paquets s'importent par leur nom (`import … from '@texte-distant/shared'`). La condition
 d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript, Vitest, `tsx`
@@ -55,17 +57,18 @@ d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript,
 
 ### `packages/shared/src`
 
-| Fichier       | Contenu                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `models.ts`   | `TournamentSnapshot`, `Pairing`, `MatchPlayer`, `Standing` : le modèle commun à tous les sites                |
-| `sources.ts`  | `Source` (site + configuration + intervalles), `SourceState`, `SourceStatus`                                  |
-| `stations.ts` | `Station` (poste), `Slot`, `SlotTarget` (featured 1/2/3 ou table), modèles de ligne par défaut                |
-| `fields.ts`   | `FieldConfig` (mode, valeurs manuelle et par défaut, secours), `FieldValue` (texte + origine), noms de champs |
-| `profiles.ts` | `GameProfile`, `selectProfile()` (profil d'après le jeu), `counterDefault()` (défaut selon le format)         |
-| `timer.ts`    | `computeRoundTimer()`, `formatDuration()` (`mm:ss`), `isRoundRunning()`                                       |
-| `errors.ts`   | Codes d'erreur des providers (`AUTH_REJECTED`, `TIMEOUT`, `HTTP_429`…)                                        |
-| `i18n/fr.ts`  | **Tous** les textes français (erreurs, `cli`, libellés) regroupés au même endroit                             |
-| `index.ts`    | `PROTOCOL_VERSION` et ré-export de tout ce qui précède                                                        |
+| Fichier                    | Contenu                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `models.ts`                | `TournamentSnapshot`, `Pairing`, `MatchPlayer`, `Standing` : le modèle commun à tous les sites                     |
+| `sources.ts`               | `Source` (site + configuration + intervalles), `SourceState`, `SourceStatus`                                       |
+| `stations.ts`              | `Station` (poste), `Slot`, `SlotTarget` (featured 1/2/3 ou table), modèles de ligne par défaut                     |
+| `fields.ts`                | `FieldConfig` (mode, valeurs manuelle et par défaut, secours), `FieldValue` (texte + origine), noms de champs      |
+| `profiles.ts`              | `GameProfile`, `selectProfile()` (profil d'après le jeu), `counterDefault()` (défaut selon le format)              |
+| `timer.ts`                 | `computeRoundTimer()`, `formatDuration()` (`mm:ss`), `isRoundRunning()`                                            |
+| `errors.ts`                | Codes d'erreur des providers (`AUTH_REJECTED`, `TIMEOUT`, `HTTP_429`…)                                             |
+| `i18n/fr.ts`, `i18n/en.ts` | **Tous** les textes en français et en anglais (erreurs, `cli`, libellés), mêmes clés                               |
+| `i18n/index.ts`            | Langue courante (`setLanguage`, `msg`), détection (`detectLanguage`), textes traduisibles des profils (`localize`) |
+| `index.ts`                 | `PROTOCOL_VERSION` et ré-export de tout ce qui précède                                                             |
 
 Chaque type est défini par un schéma zod (`fooSchema`) et son type TypeScript en est déduit
 (`z.infer`) : les fichiers JSON chargés et, plus tard, les messages reçus du dock sont validés
@@ -88,6 +91,7 @@ avec ces mêmes schémas.
 | `fields/resolve.ts`           | **Résolveur** : héritage des réglages puis choix de la valeur affichée et de son origine (pur)                                                                                                                                               |
 | `storage/`                    | `data-dir.ts` (dossier de données), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                |
 | `cli/`                        | Commandes en ligne de commande : `main.ts` (Sources), `stations.ts` (postes, slots, champs), `inspect.ts` (tester une URL ou un JSON)                                                                                                        |
+| `language.ts`                 | Choix de la langue au démarrage (`TEXTE_DISTANT_LANG`, sinon langue du système)                                                                                                                                                              |
 | `index.ts`                    | Point d'entrée du futur serveur HTTP/WebSocket (M4) ; vide pour l'instant                                                                                                                                                                    |
 
 ## 3. Le parcours d'une valeur
@@ -97,7 +101,7 @@ Exemple : afficher les points de vie du joueur 1 de la table 12 (`slot.A.p1.life
 1. **Interrogation** — le `Poller` de la Source appelle `GetpairdInstance.fetch()` toutes les 0,5 s
    pendant une ronde (5 s sinon). Le provider envoie la requête avec le cookie du cookie jar,
    détecte les erreurs (401/403, redirection vers `/login`, réponse non JSON, délai…) et lève une
-   `ProviderError` avec un code et un message français.
+   `ProviderError` avec un code et un message dans la langue choisie.
 2. **Normalisation** — `normalizeGetpaird()` transforme la réponse en `TournamentSnapshot` :
    les points de vie de `life["pairing:<id>"]` deviennent `p1.counters.life`. Une valeur absente
    ou mal typée devient vide au lieu de faire échouer toute la réponse ; le JSON d'origine reste
@@ -133,10 +137,10 @@ réellement.
 `SourceManager` et `StationManager` héritent d'`EventEmitter` typé. Le serveur M4 n'aura qu'à
 s'abonner à ces événements pour les transmettre par WebSocket :
 
-| Émetteur         | Événements                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `SourceManager`  | `sources` (liste modifiée), `snapshot`, `state`, `timer`, `login`                      |
-| `StationManager` | `stations`, `values` (uniquement les changements), `prompt` (saisie demandée), `slots` |
+| Émetteur         | Événements                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `SourceManager`  | `sources` (liste modifiée), `snapshot`, `state`, `timer`, `login`                                                      |
+| `StationManager` | `stations`, `values` (uniquement les changements), `prompt` (saisie demandée), `promptClosed` (demande close), `slots` |
 
 ### Robustesse
 
@@ -159,19 +163,34 @@ s'abonner à ces événements pour les transmettre par WebSocket :
 - Aucun secret n'est loggé ; le cookie se passe à la `cli` par variable d'environnement, jamais en
   argument.
 
-### Textes
+### Langues
 
-Le code et les commentaires sont en anglais ; tous les textes vus par l'utilisateur sont dans
-`packages/shared/src/i18n/fr.ts`, pour pouvoir ajouter une autre langue plus tard.
+Le code et les commentaires sont en anglais. Tous les textes vus par l'utilisateur existent en
+**français** (`packages/shared/src/i18n/fr.ts`, langue de référence) et en **anglais** (`en.ts`) :
+le type `Messages` oblige les deux fichiers à avoir les mêmes clés, et un test le vérifie.
+
+- Le code lit les textes par `msg` (`msg.cli.removed`, `msg.provider.timeout(site, 15)`), qui suit
+  la langue courante choisie au démarrage (`setLanguage`). Les messages d'erreur des schémas zod
+  sont aussi calculés à l'usage (`{ error: () => msg.… }`).
+- Les profils de jeu peuvent donner un texte par langue (`{ "fr": "points de vie", "en": "life" }`),
+  lu avec `localize()`.
+- Les modèles de ligne par défaut dépendent de la langue (`DEFAULT_TEMPLATES.fr` / `.en`) ; un
+  poste n'enregistre que les modèles qu'on a modifiés (`templatesFor()` complète le reste).
+- Le dock choisit pour l'instant la langue du navigateur (sélecteur fr/en prévu en M5).
+- La documentation existe dans les deux langues : `docs/` (français) et `docs/en/` (anglais).
+
+Ajouter une langue : un fichier `i18n/<code>.ts` typé `Messages`, l'ajouter à `LANGUAGES` et
+`MESSAGES` (`i18n/index.ts`) et à `DEFAULT_TEMPLATES`, puis une clé `<code>` aux textes traduits
+des profils.
 
 ## 5. Extensibilité
 
-| Ajouter…             | Où                                                                                                    | Guide                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------ |
-| un site de pairing   | `packages/server/src/providers/<site>/` + `registry.ts`                                               | [`PROVIDERS.md`](PROVIDERS.md) |
-| un jeu (TCG)         | un fichier `profiles/<jeu>.json`                                                                      | [`PROFILES.md`](PROFILES.md)   |
-| un champ             | `packages/shared/src/fields.ts` (nom), `fields/catalog.ts` (catalogue), `fields/extract.ts` (lecture) | [`FIELDS.md`](FIELDS.md)       |
-| un texte d'interface | `packages/shared/src/i18n/fr.ts`                                                                      | —                              |
+| Ajouter…             | Où                                                                                                                                      | Guide                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| un site de pairing   | `packages/server/src/providers/<site>/` + `registry.ts`                                                                                 | [`PROVIDERS.md`](PROVIDERS.md) |
+| un jeu (TCG)         | un fichier `profiles/<jeu>.json`                                                                                                        | [`PROFILES.md`](PROFILES.md)   |
+| un champ             | `packages/shared/src/fields.ts` (nom), `fields/catalog.ts` (catalogue), `fields/extract.ts` (lecture), libellés dans `fr.ts` et `en.ts` | [`FIELDS.md`](FIELDS.md)       |
+| un texte d'interface | `packages/shared/src/i18n/fr.ts` **et** `en.ts`                                                                                         | —                              |
 
 Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chemin>`.
 
@@ -192,7 +211,7 @@ Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chem
 | Jalon | Ajout dans l'architecture                                                                                                                                       |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M4    | `server/src/index.ts` : Fastify, API REST et WebSocket branchés sur les événements des managers ; `PROTOCOL.md`                                                 |
-| M5    | Dock Angular : pages Direct, Sources, Postes, Profils ; client WebSocket                                                                                        |
+| M5    | Dock Angular : pages Direct, Sources, Postes, Profils ; client WebSocket ; sélecteur de langue fr/en                                                            |
 | M6    | Écriture des valeurs d'un poste dans des fichiers `.txt` (noms compatibles avec l'ancien script)                                                                |
 | M7    | Plugin OBS C++ : source « Texte distant », une connexion WebSocket par OBS. Le choix de la bibliothèque WebSocket (IXWebSocket, websocketpp…) sera justifié ici |
 | M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker)                                                                                         |

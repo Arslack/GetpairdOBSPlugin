@@ -76,3 +76,9 @@ export const tournamentSnapshotSchema = z.object({
   raw: z.unknown(),
 });
 export type TournamentSnapshot = z.infer<typeof tournamentSnapshotSchema>;
+
+/** Pairing shown in a getpaird featured slot (1, 2 or 3), `null` when the slot is empty. */
+export function featuredPairing(snapshot: TournamentSnapshot, n: FeaturedSlot): Pairing | null {
+  const id = snapshot.featured[n];
+  return id === null ? null : (snapshot.pairings.find((p) => p.id === id) ?? null);
+}

@@ -1,5 +1,7 @@
 # Documentation technique
 
+🇬🇧 [English version](en/README.md)
+
 | Document                             | Contenu                                                                               |
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Vue d'ensemble du code : paquets, modules, parcours d'une valeur, choix de conception |

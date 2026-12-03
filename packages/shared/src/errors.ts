@@ -1,5 +1,5 @@
 /**
- * Error codes a provider can report; shown in the dock with a French message (PLAN.md §6.2).
+ * Error codes a provider can report; shown in the dock with a localized message (PLAN.md §6.2).
  * `HTTP_<status>` covers any other unexpected HTTP status (`HTTP_429` carries `retryAfterSec`).
  */
 export const PROVIDER_ERROR_CODES = [

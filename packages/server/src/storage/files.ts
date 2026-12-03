@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fr } from '@texte-distant/shared';
+import { msg } from '@texte-distant/shared';
+import { errorDetail, UserError } from '../util.js';
 
-/** Storage failure; `message` is in French. */
-export class StorageError extends Error {
+/** Storage failure; see `UserError`. */
+export class StorageError extends UserError {
   override readonly name = 'StorageError';
 }
 
@@ -44,7 +45,7 @@ export async function readFileIfExists(file: string): Promise<Buffer | undefined
     return await readFile(file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw new StorageError(fr.storage.unreadable(file, (error as Error).message), {
+    throw new StorageError(msg.storage.unreadable(file, errorDetail(error)), {
       cause: error,
     });
   }
@@ -58,5 +59,10 @@ export class SerialQueue {
     const result = this.tail.then(task, task);
     this.tail = result.catch(() => undefined);
     return result;
+  }
+
+  /** Resolves once every task queued so far has ended. */
+  idle(): Promise<void> {
+    return this.run(() => Promise.resolve());
   }
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ProviderErrorInfo } from './errors.js';
+import { AUTO_PROFILE } from './profiles.js';
 
 /** Polling settings of a Source (PLAN.md §9). */
 export const pollingSettingsSchema = z.object({
@@ -22,7 +23,7 @@ export const sourceSchema = z.object({
   config: z.record(z.string(), z.unknown()).default({}),
   polling: pollingSettingsSchema.prefault({}),
   /** Game profile: `auto` (from `tournament.game`) or a forced profile id. */
-  profileId: z.string().min(1).default('auto'),
+  profileId: z.string().min(1).default(AUTO_PROFILE),
 });
 export type Source = z.output<typeof sourceSchema>;
 

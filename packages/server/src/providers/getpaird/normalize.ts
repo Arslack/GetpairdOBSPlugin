@@ -1,6 +1,6 @@
 import {
   FEATURED_SLOTS,
-  fr,
+  msg,
   type CounterValue,
   type MatchPlayer,
   type Pairing,
@@ -8,6 +8,7 @@ import {
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import { z } from 'zod';
+import { isJsonObject as isObject, scalarText, type JsonObject } from '../../util.js';
 import { ProviderError } from '../types.js';
 
 /**
@@ -18,8 +19,6 @@ import { ProviderError } from '../types.js';
 
 /** Name of the site in user-facing messages. */
 export const SITE = 'getpaird';
-
-type JsonObject = Record<string, unknown>;
 
 const jsonObject = z.record(z.string(), z.unknown());
 const list = z.array(z.unknown());
@@ -36,33 +35,33 @@ const responseSchema = z.looseObject({
 
 export function normalizeGetpaird(raw: unknown, fetchedAt: Date): TournamentSnapshot {
   const parsed = responseSchema.safeParse(raw);
-  if (!parsed.success) throw new ProviderError('PARSE', fr.provider.parse(SITE));
+  if (!parsed.success) throw new ProviderError('PARSE', msg.provider.parse(SITE));
   const data = parsed.data;
   const tournament = data.tournament ?? {};
   const round = data.round ?? {};
-  const featuredSlots = isObject(data.featured_slots) ? data.featured_slots : {};
+  const featuredSlots = featuredSlotsOf(data.featured_slots);
 
   // Life is listed globally under "pairing:<id>"; featured slots also embed it, which is
   // used when the global list lacks the match (see `normalizePairing` for slots without id).
   const lifeMap: JsonObject = {};
   for (const item of Object.values(featuredSlots)) {
-    const id = isObject(item) ? toText(item['id']) : '';
-    if (id !== '' && isObject(item) && isObject(item['life'])) {
-      lifeMap[`pairing:${id}`] = item['life'];
-    }
+    if (!isObject(item)) continue;
+    const id = toText(item['id']);
+    if (id !== '' && isObject(item['life'])) lifeMap[`pairing:${id}`] = item['life'];
   }
   if (isObject(data.life)) Object.assign(lifeMap, data.life);
 
   const pairings: Pairing[] = [];
   (data.pairings ?? []).forEach((item, index) => {
-    if (isObject(item)) pairings.push(normalizePairing(item, lifeMap, index));
+    if (isObject(item)) pairings.push(normalizePairing(item, lifeMap, `#${index}`));
   });
 
   const featured: TournamentSnapshot['featured'] = { 1: null, 2: null, 3: null };
   for (const slot of FEATURED_SLOTS) {
     const item = featuredSlots[String(slot)];
     if (!isObject(item)) continue;
-    const pairing = normalizePairing(item, lifeMap, pairings.length);
+    // A fallback id of its own: `#<n>` already names the pairings of the list without id.
+    const pairing = normalizePairing(item, lifeMap, `#featured-${slot}`);
     featured[slot] = pairing.id;
     // A featured match missing from `pairings` is still made available.
     if (!pairings.some((p) => p.id === pairing.id)) pairings.push(pairing);
@@ -103,8 +102,19 @@ export function normalizeGetpaird(raw: unknown, fetchedAt: Date): TournamentSnap
   };
 }
 
-function normalizePairing(item: JsonObject, lifeMap: JsonObject, index: number): Pairing {
-  const id = toText(item['id']) || `#${index}`;
+/**
+ * Featured slots by number ("1", "2", "3"). Sent as an object; a JSON array (PHP list) is
+ * read in order, its first item being slot 1.
+ */
+function featuredSlotsOf(value: JsonObject | unknown[] | null | undefined): JsonObject {
+  if (Array.isArray(value)) {
+    return Object.fromEntries(value.map((item, index) => [String(index + 1), item]));
+  }
+  return value ?? {};
+}
+
+function normalizePairing(item: JsonObject, lifeMap: JsonObject, fallbackId: string): Pairing {
+  const id = toText(item['id']) || fallbackId;
   const entry = lifeMap[`pairing:${id}`] ?? item['life'];
   const life = isObject(entry) ? entry : null;
   const bye = item['bye'] === true || item['bye'] === 1 || item['bye'] === 'true';
@@ -157,14 +167,8 @@ function countersFor(playerId: string, life: JsonObject | null): Record<string, 
   return counters;
 }
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function toText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return '';
+  return scalarText(value) ?? '';
 }
 
 function toNumber(value: unknown): number | null {

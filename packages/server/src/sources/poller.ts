@@ -1,5 +1,5 @@
 import {
-  fr,
+  msg,
   isLoginError,
   isRoundRunning,
   type PollingSettings,
@@ -8,6 +8,7 @@ import {
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import { ProviderError, type ProviderInstance } from '../providers/types.js';
+import { errorDetail } from '../util.js';
 
 export interface PollerOptions extends PollingSettings {
   /** Ceiling of the delay between attempts after repeated failures. */
@@ -90,18 +91,7 @@ export class Poller {
       const started = this.now().getTime();
       let delay: number;
       try {
-        const snapshot = await this.instance.fetch(signal);
-        this.setState({
-          ...this.state,
-          needsLogin: false,
-          lastSuccessAt: this.now().toISOString(),
-          latencyMs: this.now().getTime() - started,
-          consecutiveFailures: 0,
-        });
-        this.hooks.onSnapshot(snapshot);
-        delay = isRoundRunning(snapshot.round)
-          ? this.options.activeIntervalMs
-          : this.options.idleIntervalMs;
+        delay = this.onSuccess(await this.instance.fetch(signal), started);
       } catch (error) {
         if (signal.aborted) break;
         delay = this.onFailure(toProviderError(error));
@@ -109,6 +99,25 @@ export class Poller {
       // The interval runs from the start of the request.
       await this.sleep(delay - (this.now().getTime() - started), signal);
     }
+  }
+
+  private onSuccess(snapshot: TournamentSnapshot, started: number): number {
+    this.setState({
+      ...this.state,
+      needsLogin: false,
+      lastSuccessAt: this.now().toISOString(),
+      latencyMs: this.now().getTime() - started,
+      consecutiveFailures: 0,
+    });
+    try {
+      this.hooks.onSnapshot(snapshot);
+    } catch (error) {
+      // A failing listener is a bug of ours, not of the site: the Source stays OK.
+      console.error(msg.provider.internal(errorDetail(error)));
+    }
+    return isRoundRunning(snapshot.round)
+      ? this.options.activeIntervalMs
+      : this.options.idleIntervalMs;
   }
 
   private onFailure(error: ProviderError): number {
@@ -174,6 +183,7 @@ function sameState(a: SourceState, b: SourceState): boolean {
 
 function toProviderError(error: unknown): ProviderError {
   if (error instanceof ProviderError) return error;
-  const detail = error instanceof Error ? error.message : String(error);
-  return new ProviderError('INTERNAL', fr.provider.internal(detail), undefined, { cause: error });
+  return new ProviderError('INTERNAL', msg.provider.internal(errorDetail(error)), undefined, {
+    cause: error,
+  });
 }

@@ -1,5 +1,7 @@
 # Postes, slots et champs
 
+🇬🇧 [English version](en/FIELDS.md)
+
 ## Postes et slots
 
 Un **poste** correspond à une diffusion (un OBS). Il lit une Source et contient des **slots** :
@@ -17,7 +19,8 @@ table**. Il n'y a pas de suivi par joueur.
 
 ## Liste des champs
 
-Les champs sont nommés relativement au poste.
+Les champs sont nommés relativement au poste. Les identifiants (`slot.A.p1.name`…) sont les mêmes
+dans toutes les langues ; seuls leurs libellés sont traduits.
 
 | Champ                                                                                 | Valeur                                                                            |
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -32,6 +35,30 @@ Les champs sont nommés relativement au poste.
 
 Un champ `raw:` doit être ajouté au poste (`cli field add <poste> raw:<chemin>`) pour être calculé.
 
+### Libellés des champs
+
+Libellés affichés dans le catalogue (liste déroulante du plugin OBS, dock), en français et en anglais :
+
+| Champ                                        | Français                                      | English                                        |
+| -------------------------------------------- | --------------------------------------------- | ---------------------------------------------- |
+| `tournament.name`                            | Tournoi · nom                                 | Tournament · name                              |
+| `tournament.game`                            | Tournoi · jeu                                 | Tournament · game                              |
+| `tournament.format`                          | Tournoi · format                              | Tournament · format                            |
+| `tournament.status`                          | Tournoi · état                                | Tournament · status                            |
+| `tournament.twitch_channel`                  | Tournoi · chaîne Twitch                       | Tournament · Twitch channel                    |
+| `round.number`                               | Ronde · numéro                                | Round · number                                 |
+| `round.label`                                | Ronde · libellé                               | Round · label                                  |
+| `round.status`                               | Ronde · état                                  | Round · status                                 |
+| `round.timer`                                | Ronde · timer                                 | Round · timer                                  |
+| `list.pairings`                              | Liste des appariements                        | Pairings list                                  |
+| `list.standings`                             | Classement                                    | Standings                                      |
+| `slot.A.table` / `.score` / `.draws`         | Slot A · table / score / nuls                 | Slot A · table / score / draws                 |
+| `slot.A.status` / `.bye`                     | Slot A · état du match / bye                  | Slot A · match status / bye                    |
+| `slot.A.p1.name` / `.username`               | Slot A · joueur 1 · nom / nom d'utilisateur   | Slot A · player 1 · name / username            |
+| `slot.A.p1.score` / `.record` / `.archetype` | Slot A · joueur 1 · score / bilan / archétype | Slot A · player 1 · score / record / archetype |
+| `slot.A.p1.life` / `.poison` (profil MTG)    | Slot A · joueur 1 · points de vie / poison    | Slot A · player 1 · life / poison              |
+| `raw:<chemin>`                               | JSON · `<chemin>`                             | JSON · `<path>`                                |
+
 ### Modèles de ligne
 
 | Liste                | Modèle par défaut                                     | Repères disponibles                                                                                                                    |
@@ -41,6 +68,10 @@ Un champ `raw:` doit être ajouté au poste (`cli field add <poste> raw:<chemin>
 | classement           | `{rank}. {name}  {record}  ({match_points} pts)`      | `{rank}`, `{name}`, `{username}`, `{record}`, `{match_points}`                                                                         |
 
 Un repère inconnu est laissé tel quel.
+
+Les modèles par défaut suivent la langue du serveur (en anglais : `Table {table}: {p1}  {p1_score} - {p2_score}  {p2}`,
+`Table {table}: {p1} (BYE)`, `{rank}. {name}  {record}  ({match_points} pts)`). Un modèle modifié sur un
+poste est gardé tel quel quelle que soit la langue.
 
 ## Réglages d'un champ
 
@@ -57,7 +88,7 @@ Un repère inconnu est laissé tel quel.
 | `DEFAULT`        | valeur par défaut                                                                         |
 | `EMPTY`          | vide                                                                                      |
 
-- **Ordre** : slot verrouillé → `FORCED` / `DEFAULT` → valeur du site → règle de secours.
+- **Ordre** : `FORCED` (valeur saisie, même sur un slot verrouillé) → slot verrouillé → `DEFAULT` → valeur du site → règle de secours.
 - **Héritage** (le plus précis gagne) : préréglage du profil → réglage du poste (`p1.name`, tous
   les slots) → réglage du slot (`slot.A.p1.name`).
 - **Panne** : le site est considéré en panne quand la Source est `DOWN` (ou sans réponse depuis le

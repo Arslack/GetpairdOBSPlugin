@@ -1,5 +1,11 @@
 import { resolve } from 'node:path';
-import { FEATURED_SLOTS, type Pairing, type TournamentSnapshot } from '@texte-distant/shared';
+import {
+  FEATURED_SLOTS,
+  featuredPairing,
+  type FeaturedSlot,
+  type Pairing,
+  type TournamentSnapshot,
+} from '@texte-distant/shared';
 
 /**
  * getpaird configuration from a command-line target: an overlay URL (cookie read from the
@@ -15,9 +21,9 @@ export function getpairdConfigFromTarget(target: string): Record<string, unknown
 /** Featured matches, by slot. */
 export function featuredPairings(
   snapshot: TournamentSnapshot,
-): { slot: (typeof FEATURED_SLOTS)[number]; pairing: Pairing }[] {
+): { slot: FeaturedSlot; pairing: Pairing }[] {
   return FEATURED_SLOTS.flatMap((slot) => {
-    const pairing = snapshot.pairings.find((p) => p.id === snapshot.featured[slot]);
-    return pairing === undefined ? [] : [{ slot, pairing }];
+    const pairing = featuredPairing(snapshot, slot);
+    return pairing === null ? [] : [{ slot, pairing }];
   });
 }

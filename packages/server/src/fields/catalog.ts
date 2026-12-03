@@ -1,5 +1,6 @@
 import {
-  fr,
+  localize,
+  msg,
   GLOBAL_FIELDS,
   MATCH_FIELDS,
   PLAYER_FIELDS,
@@ -46,31 +47,31 @@ export function parseFieldId(id: string): ParsedFieldId | null {
 export function buildCatalog(profile: GameProfile, station: Station): FieldInfo[] {
   const catalog: FieldInfo[] = GLOBAL_FIELDS.map((id) => ({
     id,
-    label: fr.fields.global[id] ?? id,
+    label: msg.fields.global[id] ?? id,
     slotId: null,
   }));
   for (const slot of station.slots) {
-    const prefix = fr.fields.slot(slot.id, slot.label);
+    const prefix = msg.fields.slot(slot.id, slot.label);
     for (const field of MATCH_FIELDS) {
       catalog.push({
         id: `slot.${slot.id}.${field}`,
-        label: `${prefix} · ${fr.fields.match[field] ?? field}`,
+        label: `${prefix} · ${msg.fields.match[field] ?? field}`,
         slotId: slot.id,
       });
     }
     for (const side of PLAYERS) {
-      const player = `${prefix} · ${fr.fields.player(side)}`;
+      const player = `${prefix} · ${msg.fields.player(side)}`;
       for (const field of PLAYER_FIELDS) {
         catalog.push({
           id: `slot.${slot.id}.${side}.${field}`,
-          label: `${player} · ${fr.fields.playerField[field] ?? field}`,
+          label: `${player} · ${msg.fields.playerField[field] ?? field}`,
           slotId: slot.id,
         });
       }
       for (const counter of profile.playerCounters) {
         catalog.push({
           id: `slot.${slot.id}.${side}.${counter.key}`,
-          label: `${player} · ${counter.label}`,
+          label: `${player} · ${localize(counter.label)}`,
           slotId: slot.id,
         });
       }
@@ -79,7 +80,7 @@ export function buildCatalog(profile: GameProfile, station: Station): FieldInfo[
   for (const id of Object.keys(station.fields)) {
     const parsed = parseFieldId(id);
     if (parsed?.kind === 'raw')
-      catalog.push({ id, label: fr.fields.raw(parsed.path), slotId: null });
+      catalog.push({ id, label: msg.fields.raw(parsed.path), slotId: null });
   }
   return catalog;
 }

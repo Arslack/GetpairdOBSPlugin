@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { RoundTimer, TournamentSnapshot } from '@texte-distant/shared';
@@ -163,6 +163,46 @@ describe('SourceManager — Sources', () => {
     await vi.waitFor(() =>
       expect(manager.getState(manager.sources[0]?.id ?? '')?.status).toBe('OK'),
     );
+    await manager.stop();
+  });
+});
+
+describe('SourceManager — restarts and broken settings', () => {
+  it('starts the other Sources when one has settings that are no longer valid', async () => {
+    const { manager: first } = await setup();
+    const broken = await first.create(INPUT);
+    const ok = await first.create({ ...INPUT, name: 'Dimanche' });
+    const file = path.join(dir, CONFIG_FILE);
+    await writeFile(file, (await readFile(file, 'utf8')).replace('"https://site.test/data"', '""'));
+    const { manager } = await setup(); // the first Source now has an empty URL
+    manager.start();
+    expect(manager.getState(broken.id)).toMatchObject({
+      status: 'DOWN',
+      lastError: { code: 'INVALID_CONFIG' },
+    });
+    await vi.waitFor(() => expect(manager.getState(ok.id)?.status).toBe('OK'));
+    await manager.stop();
+    expect(manager.getState(broken.id)).toBeUndefined();
+  });
+
+  it('keeps the last snapshot across a restart, unless the site settings changed', async () => {
+    const { manager } = await setup();
+    const source = await manager.create(INPUT);
+    // A single answer in all, then requests that never end: only a kept snapshot can be there.
+    let answered = false;
+    steps = () => [
+      () => {
+        if (answered) return new Promise<TournamentSnapshot>(() => undefined);
+        answered = true;
+        return Promise.resolve(snapshot());
+      },
+    ];
+    manager.start();
+    await vi.waitFor(() => expect(manager.getSnapshot(source.id)).not.toBeNull());
+    await manager.update(source.id, { name: 'Dimanche' });
+    expect(manager.getSnapshot(source.id)).not.toBeNull();
+    await manager.update(source.id, { config: { url: 'https://site.test/other' } });
+    expect(manager.getSnapshot(source.id)).toBeNull();
     await manager.stop();
   });
 });

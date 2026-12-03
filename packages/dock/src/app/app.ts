@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { PROTOCOL_VERSION } from '@texte-distant/shared';
+import { detectLanguage, messagesFor, PROTOCOL_VERSION } from '@texte-distant/shared';
 
 @Component({
   selector: 'td-root',
@@ -9,7 +10,7 @@ import { PROTOCOL_VERSION } from '@texte-distant/shared';
   template: `
     <main>
       <h1>Texte distant</h1>
-      <p>Dock de pilotage — protocole v{{ protocolVersion }}</p>
+      <p>{{ text.subtitle(protocolVersion) }}</p>
       <router-outlet />
     </main>
   `,
@@ -20,5 +21,15 @@ import { PROTOCOL_VERSION } from '@texte-distant/shared';
   `,
 })
 export class App {
+  private readonly document = inject(DOCUMENT);
+  /** Browser language for now; a fr/en selector arrives with the dock pages (M5). */
+  protected readonly language = detectLanguage(
+    this.document.defaultView?.navigator.languages ?? [],
+  );
+  protected readonly text = messagesFor(this.language).dock;
   protected readonly protocolVersion = PROTOCOL_VERSION;
+
+  constructor() {
+    this.document.documentElement.lang = this.language;
+  }
 }

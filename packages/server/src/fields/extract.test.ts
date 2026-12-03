@@ -1,11 +1,13 @@
 import {
+  setLanguage,
   stationSchema,
+  templatesFor,
   type GameProfile,
   type Pairing,
   type Slot,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadProfiles } from '../profiles/loader.js';
 import { normalizeGetpaird } from '../providers/getpaird/normalize.js';
 import { loadFixture } from '../providers/getpaird/test-helpers.js';
@@ -57,7 +59,7 @@ function value(
   fieldId: string,
   target: Slot['target'] = { kind: 'featured', n: 2 },
   snap: TournamentSnapshot = snapshot,
-  templates = station().templates,
+  templates = templatesFor(station().templates),
 ): string | null {
   const pairing = findSlotPairing(slot(target), snap);
   return extractValue(fieldId, {
@@ -238,5 +240,26 @@ describe('catalog', () => {
     ['nope', null],
   ])('parses %j', (id, expected) => {
     expect(parseFieldId(id)).toEqual(expected);
+  });
+});
+
+describe('English', () => {
+  afterEach(() => setLanguage('fr'));
+
+  it('labels the catalogue in the current language, profile counters included', () => {
+    setLanguage('en');
+    const labels = new Map(buildCatalog(mtg, station()).map((f) => [f.id, f.label]));
+    expect(labels.get('round.timer')).toBe('Round · timer');
+    expect(labels.get('slot.A.p2.username')).toBe('Slot A · player 2 · username');
+    expect(labels.get('slot.A.p1.life')).toBe('Slot A · player 1 · life');
+    setLanguage('fr');
+    const french = new Map(buildCatalog(mtg, station()).map((f) => [f.id, f.label]));
+    expect(french.get('slot.A.p1.life')).toBe('Slot A · joueur 1 · points de vie');
+  });
+
+  it('renders the lists with the English default templates', () => {
+    setLanguage('en');
+    const first = value('list.pairings', undefined, snapshot, templatesFor(station().templates));
+    expect(first?.split('\n')[0]).toMatch(/^Table \S+: /);
   });
 });

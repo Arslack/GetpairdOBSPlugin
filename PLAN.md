@@ -41,7 +41,7 @@ Contraintes :
 | Livraison serveur | bundle esbuild → exécutable (Node SEA ou runtime Node embarqué) ; installateur Windows (Inno Setup) ; `.deb` + service systemd ; image Docker pour le mode en ligne |
 | Livraison plugin | installateur Windows et `.deb` produits par la CI du template |
 | CI/CD | GitHub Actions : lint, tests, build, Releases GitHub sur tag `vX.Y.Z` |
-| Langue | code, identifiants et commentaires en **anglais** ; interface et docs utilisateur en **français** (prévoir i18n simple) |
+| Langue | code, identifiants et commentaires en **anglais** ; interface et docs en **français et anglais** (langue choisie par réglage ou langue du système, français par défaut) |
 
 ## 4. Architecture
 

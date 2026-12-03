@@ -1,0 +1,202 @@
+import type { Messages } from './fr.js';
+
+/**
+ * English user-facing texts: same keys as `fr.ts` (enforced by the `Messages` type).
+ * `site` is the provider's display name (e.g. "getpaird").
+ */
+export const en: Messages = {
+  provider: {
+    authRejected: (site, status, hasCookie) =>
+      hasCookie
+        ? `${site} refused access (${status}): the cookie has expired or is invalid. Copy a recent cookie from your browser.`
+        : `${site} refused access (${status}): this page requires a login. Enter the session cookie or check the URL.`,
+    loginRedirect: (site, hasCookie) =>
+      hasCookie
+        ? `${site} redirects to its login page: the cookie has expired or is invalid. Copy a recent cookie from your browser.`
+        : `Access denied: ${site} redirects to its login page. Check the URL or enter the session cookie.`,
+    notJson: (site, contentType) =>
+      `${site} did not return JSON (received type: ${contentType || 'unknown'}). Check the URL.`,
+    timeout: (site, seconds) => `${site} is not responding: ${seconds} s timeout exceeded.`,
+    network: (site) => `Cannot reach ${site}: check the Internet connection.`,
+    tooManyRedirects: (site) => `${site} returns too many redirects: check the URL.`,
+    parse: (site) => `Unreadable response from ${site}: invalid JSON or unexpected format.`,
+    rateLimited: (site, retryAfterSec) =>
+      `${site} reports too many requests (429): pausing for ${retryAfterSec} s. Increase the interval if this happens again.`,
+    httpError: (site, status) => `${site} answered with HTTP error ${status}.`,
+    replayFile: (path) => `Replay file not found or unreadable: ${path}`,
+    internal: (detail) => `Internal error: ${detail}`,
+    connectionOk: (tournament, round) =>
+      `Connection successful: “${tournament || 'unnamed tournament'}”${round ? `, ${round}` : ''}.`,
+  },
+  config: {
+    invalidUrl: 'Invalid URL: it must start with http:// or https://.',
+    missingReplayFile: 'Enter the JSON file to replay.',
+    cookieLooksLikeSetCookie:
+      'The cookie looks like a “Set-Cookie” header (expires, path, domain…). Copy the request’s “Cookie” header instead (browser Network tab).',
+    cookieWithoutPair:
+      'The cookie contains no “name=value” pair. Copy the whole value of the “Cookie” header.',
+  },
+  storage: {
+    unreadable: (file, detail) => `Unreadable data file (${file}): ${detail}`,
+    undecipherable: (file) =>
+      `Cannot decrypt ${file}: the “secret.key” key does not match or the file is damaged.`,
+    missingKey: (keyFile, file) =>
+      `Encryption key missing (${keyFile}) while ${file} exists: put back the original “secret.key” file, or delete ${file} to start again without secrets (cookies and tokens to enter again).`,
+    invalidKey: (file) => `Invalid encryption key (${file}): it must be 32 bytes long.`,
+    stateIgnored: (file, detail) => `Last values ignored: ${file} is unreadable (${detail}).`,
+  },
+  profiles: {
+    invalidId: 'Invalid profile id: lowercase letters, digits and hyphens only.',
+    invalidCounterKey:
+      'Invalid counter name: lowercase letters, digits and “_”, starting with a letter.',
+    reservedCounterKey: 'This counter name is already a player field (name, score…).',
+    invalidFile: (file, detail) => `Invalid game profile (${file}): ${detail}`,
+    duplicate: (id) => `Two game profiles have the same id: ${id}`,
+    unknown: (id) => `Unknown game profile: ${id}`,
+    genericName: 'Generic',
+    folderUnreadable: (dir, detail) => `Unreadable game profiles folder (${dir}): ${detail}`,
+  },
+  stations: {
+    notFound: (id) => `Station not found: ${id}`,
+    slotNotFound: (id) => `Slot not found: ${id}`,
+    unknownField: (id) => `Unknown field for this station: ${id}`,
+    overrideNeedsField: (key) =>
+      `A typed value applies to one field (e.g. slot.A.${key}), not to “${key}”.`,
+    invalidFeatured: 'The featured slot must be 1, 2 or 3.',
+    missingTable: 'Enter the table number.',
+    invalidSlotId: 'Invalid slot id: letters and digits, 8 at most (e.g. “A”).',
+    duplicateSlot: 'Two slots of the station have the same id.',
+    noToken: 'This station has no token: create one (command “station token <station> --new”).',
+    sourceInUse: (stations) =>
+      `This Source is used by the station(s): ${stations}. Remove them or change their Source first.`,
+  },
+  fields: {
+    global: {
+      'tournament.name': 'Tournament · name',
+      'tournament.game': 'Tournament · game',
+      'tournament.format': 'Tournament · format',
+      'tournament.status': 'Tournament · status',
+      'tournament.twitch_channel': 'Tournament · Twitch channel',
+      'round.number': 'Round · number',
+      'round.label': 'Round · label',
+      'round.status': 'Round · status',
+      'round.timer': 'Round · timer',
+      'list.pairings': 'Pairings list',
+      'list.standings': 'Standings',
+    },
+    slot: (id, label) => `Slot ${id}${label ? ` (${label})` : ''}`,
+    match: {
+      table: 'table',
+      score: 'score',
+      draws: 'draws',
+      status: 'match status',
+      bye: 'bye',
+    },
+    player: (side) => (side === 'p1' ? 'player 1' : 'player 2'),
+    playerField: {
+      name: 'name',
+      username: 'username',
+      score: 'score',
+      record: 'record',
+      archetype: 'archetype',
+    },
+    raw: (path) => `JSON · ${path}`,
+    bye: 'BYE',
+  },
+  sources: {
+    notFound: (id) => `Source not found: ${id}`,
+    unknownProvider: (id) => `Unknown source type: ${id}`,
+    disabled: (name) => `The Source “${name}” is disabled.`,
+    loginUnsupported: 'This source does not support browser login (replay source?).',
+  },
+  browser: {
+    notFound:
+      'No compatible browser found (Chrome, Chromium or Edge). Set its path in the TEXTE_DISTANT_BROWSER variable.',
+    launchFailed: (detail) => `Cannot open the browser: ${detail}`,
+    closed: 'The window was closed before the login finished.',
+    timeout: 'The login was not completed in time.',
+    notLoggedIn: 'The saved session has expired: log in again.',
+    busy: 'A login is already in progress for this source.',
+    cancelled: 'The login was cancelled.',
+    success: 'Connection successful: cookie saved.',
+  },
+  cli: {
+    usage: `Commands:
+  sources                          list the Sources
+  add <name> <“data” URL | file.json>
+  remove <source>
+  login <source>                   open the login window
+  logout <source>                  forget the login and the cookie
+  poll [source]                    poll continuously and show the status (Ctrl+C to stop)
+  profiles                         available game profiles
+  profile <source> <auto|profile>  force the game profile of a Source
+  stations                         list the stations
+  station add <name> <source>      create a station (slot A on featured 1)
+  station remove <station>
+  station token <station> [--new]  show (or renew) the station token
+  slot set <station> <slot> featured <1|2|3> | table <no.> [--prompt|--keep]
+  slot remove <station> <slot>
+  slot lock|unlock <station> <slot>  “on air”: freeze the slot values
+  field set <station> <field> <value>     manual value (FORCED mode)
+  field reset <station> <field>           ↺ cancel the manual value
+  field answer <station> <field> <value>  answer an empty required field
+  field add <station> raw:<json.path>     add a field read from the raw JSON
+  manual <station>                 “Switch everything to manual”
+  fields <station>                 show the values continuously (Ctrl+C to stop)
+Option: --data-dir <folder>`,
+    dataDir: (dir) => `Data folder: ${dir}`,
+    noSources: '(no Source)',
+    disabledTag: '[disabled] ',
+    created: (name, id) => `Source created: ${name} (${id})`,
+    removed: 'Source removed.',
+    loginPrompt: (site) => `Log in to ${site} in the window that opens (5 minutes maximum)…`,
+    loggedOut: 'Login and cookie forgotten.',
+    state: (status) => `status ${status}`,
+    needsLogin: ' [login required]',
+    paused: ' (paused)',
+    bye: 'bye',
+    polling: 'Polling, Ctrl+C to stop.',
+    profiles: (list) => `Game profiles: ${list}`,
+    profileSet: (source, profile) => `Game profile of “${source}”: ${profile}`,
+    noStations: '(no station)',
+    station: (name, id, source) => `- ${name} (${id}) → Source “${source}”, token ••••`,
+    slotLine: (id, target, flags) => `    slot ${id}: ${target}${flags}`,
+    featured: (n) => `featured ${n}`,
+    table: (table) => `table ${table}`,
+    lockedFlag: ' [on air]',
+    promptFlag: ' [choose every round]',
+    stationCreated: (name, id) => `Station created: ${name} (${id}). Slot A on featured 1.`,
+    stationRemoved: 'Station removed.',
+    token: (token) => `Station token: ${token}`,
+    done: 'Done.',
+    awaiting: (slot) => `New round: choose the table of slot ${slot}.`,
+    required: (field) => `Empty required field: ${field}`,
+    notFound: ' [target missing from the round]',
+    lines: (count) => `(${count} lines)`,
+    header: (station, source, status) => `${station} — Source “${source}”: ${status}`,
+  },
+  getpaird: {
+    missingUrl: 'Enter the URL of the getpaird overlay.',
+    dataUrlHint: ' The overlay URL must end with “/data”.',
+  },
+  inspect: {
+    usage: 'Usage: inspect <overlay “data” URL | file.json>',
+    tournament: (name, game, format, status) =>
+      `Tournament: ${name} — ${game} / ${format} (${status})`,
+    round: (label, status, endsAt) => `Round     : ${label} (${status}) ends ${endsAt}`,
+    paused: (seconds) => `, paused: ${seconds} s`,
+    slot: (slot, text) => `Slot ${slot}    : ${text}`,
+    tables: (count) => `Tables    : ${count}`,
+    standings: (count) => `Standings : ${count} players`,
+    elapsed: (ms) => `(read in ${ms} ms)`,
+    error: (code, message) => `Error ${code}: ${message}`,
+  },
+  language: {
+    invalid: (value) =>
+      `Unknown language in TEXTE_DISTANT_LANG: “${value}” (possible values: fr, en). Using the system language.`,
+    invalidText: 'Empty translated text: give at least one language (fr or en).',
+  },
+  dock: {
+    subtitle: (protocolVersion) => `Control dock — protocol v${protocolVersion}`,
+  },
+};
