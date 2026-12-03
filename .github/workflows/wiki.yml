@@ -1,0 +1,58 @@
+name: Wiki
+
+# Publishes the user guide (docs/USAGE.md, docs/en/USAGE.md) to the wiki of the repository.
+# The wiki must be enabled and have a first page (created once on GitHub) to be cloned.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/USAGE.md
+      - docs/en/USAGE.md
+      - scripts/wiki.js
+      - scripts/build-wiki.js
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Clone the wiki
+        id: clone
+        run: |
+          if git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Wiki not found: enable it in the repository settings and create its first page."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the guide
+        if: steps.clone.outputs.ready == 'true'
+        run: |
+          node scripts/build-wiki.js wiki
+          cd wiki
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs(wiki) : sync user guide from ${GITHUB_SHA::7}"
+          git push

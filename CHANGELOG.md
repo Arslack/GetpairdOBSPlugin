@@ -54,7 +54,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   compact pour les docks OBS étroits ; guide `docs/DOCK.md`.
 - API : valeur du site (`apiValue`) dans le catalogue des champs et envoyée aux docks par WebSocket (`apiValues`),
   `?lang=` pour les libellés des champs, `TEXTE_DISTANT_DOCK_DIR`.
-- Guide d'utilisation du dock avec captures d'écran, en français et en anglais (`docs/USAGE.md`).
+- Guide d'utilisation du dock avec captures d'écran, en français et en anglais (`docs/USAGE.md`), mis en avant
+  dans le README et publié dans le Wiki par le workflow `wiki.yml`.
 
 ### Modifié
 

@@ -13,5 +13,8 @@
 | [`PROTOCOL.md`](PROTOCOL.md)         | Starting the server, REST API and WebSocket protocol (dock, OBS plugin) |
 | [`DOCK.md`](DOCK.md)                 | Web dock: opening it in OBS, pages, password, development               |
 
+The [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki) copies `USAGE.md` at each update of `main`
+(workflow `.github/workflows/wiki.yml`): edit `docs/`, never the Wiki itself.
+
 See also: [`PLAN.md`](../../PLAN.md) (project plan, in French), [`CLAUDE.md`](../../CLAUDE.md)
 (conventions, in French), [`legacy/`](../../legacy/) (former PowerShell script).
