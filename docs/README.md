@@ -4,6 +4,7 @@
 
 | Document                             | Contenu                                                                               |
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
+| [`USAGE.md`](USAGE.md)               | Guide d'utilisation avec captures : Sources, postes, slots, pilotage du direct        |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Vue d'ensemble du code : paquets, modules, parcours d'une valeur, choix de conception |
 | [`PROVIDERS.md`](PROVIDERS.md)       | Lecture d'un site de pairing (getpaird) et ajout d'un nouveau site                    |
 | [`SOURCES.md`](SOURCES.md)           | Dossier de données, Sources, interrogation, connexion navigateur, commandes `cli`     |

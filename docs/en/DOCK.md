@@ -7,6 +7,8 @@ state of the site and the values displayed by each station, and lets you choose 
 tables or correct a value by hand. It is served by the server and opens in a browser or in an OBS
 dock.
 
+For a step-by-step walkthrough with screenshots, see the [user guide](USAGE.md).
+
 ## 1. Opening the dock
 
 1. Build the project once: `pnpm build` (the dock is built in `packages/dock/dist/browser`).
