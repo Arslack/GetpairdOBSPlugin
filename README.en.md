@@ -14,8 +14,15 @@ The system is made of:
 
 > 🚧 Work in progress (milestones M0 to M5: reading getpaird, Sources, stations and fields,
 > server with REST API and WebSocket, web dock, `cli` command). The full plan is in [`PLAN.md`](PLAN.md) (French).
-> User guide of the dock with screenshots: [`docs/en/USAGE.md`](docs/en/USAGE.md). The simple
-> installation will come with milestone M9; the technical documentation is in [`docs/en/`](docs/en/README.md).
+> The simple installation will come with milestone M9; the technical documentation is in
+> [`docs/en/`](docs/en/README.md).
+
+## 📖 User guide
+
+**[Read the user guide](docs/en/USAGE.md)** (also in the [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki)): start the server,
+add a Source, create a station and its slots, then drive the live show from the dock.
+
+[![Live page of the dock](docs/images/en/direct-slot.png)](docs/en/USAGE.md)
 
 Languages: **French** and **English** (texts, field labels and documentation). See
 [`docs/en/SOURCES.md`](docs/en/SOURCES.md#language).

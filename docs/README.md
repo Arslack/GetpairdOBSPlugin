@@ -13,5 +13,8 @@
 | [`PROTOCOL.md`](PROTOCOL.md)         | Démarrage du serveur, API REST et protocole WebSocket (dock, plugin OBS)              |
 | [`DOCK.md`](DOCK.md)                 | Dock web : ouverture dans OBS, pages, mot de passe, développement                     |
 
+Le [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki) reprend `USAGE.md` à chaque mise à jour de
+`main` (workflow `.github/workflows/wiki.yml`) : modifier `docs/`, jamais le Wiki directement.
+
 Voir aussi : [`PLAN.md`](../PLAN.md) (plan du projet), [`CLAUDE.md`](../CLAUDE.md) (conventions),
 [`legacy/`](../legacy/) (ancien script PowerShell).
