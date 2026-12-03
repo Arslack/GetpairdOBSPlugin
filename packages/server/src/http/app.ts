@@ -2,9 +2,14 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerApi, type ApiDeps } from './api.js';
 import { registerErrorHandling } from './errors.js';
+import { registerOriginCheck } from './origin.js';
 import { WsHub } from './ws-hub.js';
 
-export type AppDeps = ApiDeps & { pingIntervalMs?: number };
+export type AppDeps = ApiDeps & {
+  /** Extra server names accepted in `Host` (`TEXTE_DISTANT_ALLOWED_HOSTS`). */
+  allowedHosts?: readonly string[];
+  pingIntervalMs?: number;
+};
 
 /**
  * HTTP server: REST API under `/api`, WebSocket on `/ws` (PLAN.md §13). The managers are
@@ -17,6 +22,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(websocket);
   registerErrorHandling(app);
+  registerOriginCheck(app, deps.allowedHosts ?? []);
   registerApi(app, deps);
   app.get('/ws', { websocket: true }, (socket) => hub.attach(socket));
 

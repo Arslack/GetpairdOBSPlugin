@@ -29,6 +29,8 @@ interface Client {
   /** `null` until the `hello` is accepted. */
   role: ClientRole | null;
   stationId: string | null;
+  /** Dock session given in the `hello`, closed on logout. */
+  session: string | null;
   /** Fields sent to a plugin (`null`: all). */
   fields: ReadonlySet<string> | null;
   /** Sent something since the last ping. */
@@ -82,6 +84,13 @@ export class WsHub {
         }
       }
     });
+    this.listen(this.deps.auth, 'logout', (session) => {
+      for (const client of this.clients) {
+        if (client.role === 'dock' && client.session === session) {
+          this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
+        }
+      }
+    });
     this.listen(sources, 'state', (sourceId, state) =>
       this.toDocks({ type: 'sourceStatus', sourceId, state }),
     );
@@ -104,7 +113,14 @@ export class WsHub {
   }
 
   attach(socket: HubSocket): void {
-    const client: Client = { socket, role: null, stationId: null, fields: null, alive: true };
+    const client: Client = {
+      socket,
+      role: null,
+      stationId: null,
+      session: null,
+      fields: null,
+      alive: true,
+    };
     this.clients.add(client);
     socket.on('close', () => this.clients.delete(client));
     socket.on('message', (data) => this.onMessage(client, data));
@@ -153,25 +169,28 @@ export class WsHub {
       this.fail(client, 'PROTOCOL_VERSION', text);
       return;
     }
+    // Authentication first: an unknown station must not be told apart from a wrong token.
     const stationId = hello.stationId ?? null;
-    if (stationId !== null && stations.get(stationId) === undefined) {
-      this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(stationId));
-      return;
-    }
+    const known = stationId !== null && stations.get(stationId) !== undefined;
     const allowed =
       hello.role === 'plugin'
-        ? stationId !== null &&
-          hello.token !== undefined &&
-          stations.verifyToken(stationId, hello.token)
+        ? known && hello.token !== undefined && stations.verifyToken(stationId, hello.token)
         : auth.allows(hello.token);
     if (!allowed) {
       this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
       return;
     }
+    if (stationId !== null && !known) {
+      this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(stationId));
+      return;
+    }
 
     client.role = hello.role;
     client.stationId = stationId;
-    client.fields = hello.subscribe === 'all' ? null : new Set(hello.subscribe);
+    client.session = hello.role === 'dock' ? (hello.token ?? null) : null;
+    // Only a plugin chooses its fields: the dock shows them all.
+    client.fields =
+      hello.role === 'plugin' && hello.subscribe !== 'all' ? new Set(hello.subscribe) : null;
     send(client, { type: 'welcome', serverVersion: version, protocolVersion: PROTOCOL_VERSION });
 
     if (client.role === 'dock') {

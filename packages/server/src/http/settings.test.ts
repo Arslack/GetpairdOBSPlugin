@@ -15,6 +15,7 @@ describe('readServerSettings', () => {
       host: DEFAULT_HOST,
       port: DEFAULT_PORT,
       dockPassword: null,
+      allowedHosts: [],
     });
   });
 
@@ -24,8 +25,9 @@ describe('readServerSettings', () => {
         TEXTE_DISTANT_HOST: ' 0.0.0.0 ',
         TEXTE_DISTANT_PORT: '9000',
         TEXTE_DISTANT_DOCK_PASSWORD: 'pass',
+        TEXTE_DISTANT_ALLOWED_HOSTS: ' PC-OBS, ',
       }),
-    ).toEqual({ host: '0.0.0.0', port: 9000, dockPassword: 'pass' });
+    ).toEqual({ host: '0.0.0.0', port: 9000, dockPassword: 'pass', allowedHosts: ['pc-obs'] });
   });
 
   it.each(['abc', '0', '70000', '80.5'])('rejects the port %s', (port) => {

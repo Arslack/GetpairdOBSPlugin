@@ -8,6 +8,8 @@ export interface ServerSettings {
   port: number;
   /** Password of the dock; `null`: the dock is open. */
   dockPassword: string | null;
+  /** Server names accepted in `Host` besides IP addresses, `localhost` and this PC's name. */
+  allowedHosts: string[];
 }
 
 export const DEFAULT_HOST = '127.0.0.1';
@@ -26,7 +28,11 @@ export function readServerSettings(env: NodeJS.ProcessEnv = process.env): Server
     throw new SettingsError(msg.server.invalidPort(portText ?? ''));
   }
   const dockPassword = env['TEXTE_DISTANT_DOCK_PASSWORD'] || null;
-  return { host, port, dockPassword };
+  const allowedHosts = (env['TEXTE_DISTANT_ALLOWED_HOSTS'] ?? '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== '');
+  return { host, port, dockPassword, allowedHosts };
 }
 
 /** The server answers other PCs (not only this one). */

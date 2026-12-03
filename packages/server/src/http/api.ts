@@ -86,9 +86,10 @@ const loginSchema = z.object({ password: z.string() });
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   const { sources, stations, profiles, auth } = deps;
 
+  // Decided on the matched route, never on the raw URL (`/%61pi/…` reaches `/api/…` routes).
   app.addHook('onRequest', async (request) => {
-    const path = request.url.split('?')[0] ?? '';
-    if (!path.startsWith('/api/') || PUBLIC_ROUTES.has(path)) return;
+    const route = request.routeOptions.url;
+    if (route === undefined || !route.startsWith('/api/') || PUBLIC_ROUTES.has(route)) return;
     if (!auth.allows(bearer(request))) {
       throw new ApiError(401, 'UNAUTHORIZED', msg.api.unauthorized);
     }

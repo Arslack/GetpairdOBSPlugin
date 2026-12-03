@@ -12,13 +12,14 @@ pnpm --filter @texte-distant/server dev     # depuis les sources
 pnpm --filter @texte-distant/server start   # après pnpm build
 ```
 
-| Variable                      | Défaut                          | Rôle                                                                      |
-| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
-| `TEXTE_DISTANT_HOST`          | `127.0.0.1`                     | Adresse d'écoute ; `0.0.0.0` ouvre le serveur aux autres PC du réseau     |
-| `TEXTE_DISTANT_PORT`          | `8787`                          | Port HTTP et WebSocket                                                    |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | _(aucun)_                       | Mot de passe du dock ; sans lui, le dock est ouvert à qui peut le joindre |
-| `TEXTE_DISTANT_DATA_DIR`      | voir [`SOURCES.md`](SOURCES.md) | Dossier de données                                                        |
-| `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                        |
+| Variable                      | Défaut                          | Rôle                                                                                                                             |
+| ----------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `TEXTE_DISTANT_HOST`          | `127.0.0.1`                     | Adresse d'écoute ; `0.0.0.0` ouvre le serveur aux autres PC du réseau                                                            |
+| `TEXTE_DISTANT_PORT`          | `8787`                          | Port HTTP et WebSocket                                                                                                           |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | _(aucun)_                       | Mot de passe du dock ; sans lui, le dock est ouvert à qui peut le joindre                                                        |
+| `TEXTE_DISTANT_DATA_DIR`      | voir [`SOURCES.md`](SOURCES.md) | Dossier de données                                                                                                               |
+| `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                                                                               |
+| `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
 
 Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le
 signale au démarrage : n'importe qui sur le réseau local pourrait alors changer les textes.
@@ -28,16 +29,17 @@ signale au démarrage : n'importe qui sur le réseau local pourrait alors change
 Préfixe `/api`, corps en JSON. Une erreur répond toujours :
 
 ```json
-{ "error": { "code": "STATION_NOT_FOUND", "message": "Poste introuvable : table-9" } }
+{ "error": { "code": "NOT_FOUND", "message": "Poste introuvable : table-9" } }
 ```
 
-| Statut | Code                                     | Cas                                                       |
-| ------ | ---------------------------------------- | --------------------------------------------------------- |
-| 400    | `INVALID_REQUEST`                        | Corps invalide (le message dit quel champ)                |
-| 400    | `REFUSED`, ou le code de l'erreur métier | Action refusée (slot inconnu, Source utilisée…)           |
-| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`           | Session du dock absente ou invalide, mauvais mot de passe |
-| 404    | `NOT_FOUND`                              | Adresse, Source, poste, champ ou profil inconnu           |
-| 500    | `INTERNAL`                               | Erreur inattendue (détail dans la console du serveur)     |
+| Statut | Code                                     | Cas                                                                           |
+| ------ | ---------------------------------------- | ----------------------------------------------------------------------------- |
+| 400    | `INVALID_REQUEST`                        | Corps invalide (le message dit quel champ)                                    |
+| 400    | `REFUSED`, ou le code de l'erreur métier | Action refusée (slot inconnu, Source utilisée…)                               |
+| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`           | Session du dock absente ou invalide, mauvais mot de passe                     |
+| 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`     | Requête venue d'une page d'un autre site, ou nom de serveur inconnu (voir §4) |
+| 404    | `NOT_FOUND`                              | Adresse, Source, poste, champ ou profil inconnu                               |
+| 500    | `INTERNAL`                               | Erreur inattendue (détail dans la console du serveur)                         |
 
 ### Authentification du dock
 
@@ -184,14 +186,14 @@ serveur répond `pong`. Après une coupure, le client se reconnecte et renvoie `
 
 ### Erreurs
 
-| `code`              | Fermeture                          | Cas                                                          |
-| ------------------- | ---------------------------------- | ------------------------------------------------------------ |
-| `BAD_MESSAGE`       | 4400 avant `welcome`, sinon aucune | JSON invalide, `type` inconnu, champ invalide                |
-| `HELLO_REQUIRED`    | 4400                               | Autre message que `hello` (ou `ping`) avant `welcome`        |
-| `AUTH_FAILED`       | 4401                               | Mauvais jeton de poste ou session du dock                    |
-| `STATION_NOT_FOUND` | 4404                               | Poste inconnu, ou supprimé pendant la connexion              |
-| `TOKEN_CHANGED`     | 4409                               | Jeton régénéré : le plugin doit utiliser le nouveau          |
-| `PROTOCOL_VERSION`  | 4426                               | Versions différentes : mettre à jour le plugin ou le serveur |
+| `code`              | Fermeture                          | Cas                                                                                                                   |
+| ------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `BAD_MESSAGE`       | 4400 avant `welcome`, sinon aucune | JSON invalide, `type` inconnu, champ invalide                                                                         |
+| `HELLO_REQUIRED`    | 4400                               | Autre message que `hello` (ou `ping`) avant `welcome`                                                                 |
+| `AUTH_FAILED`       | 4401                               | Mauvais jeton de poste ou session du dock ; plugin : aussi poste inconnu ; dock : session fermée (`POST /api/logout`) |
+| `STATION_NOT_FOUND` | 4404                               | Dock : poste inconnu ; tous : poste supprimé pendant la connexion                                                     |
+| `TOKEN_CHANGED`     | 4409                               | Jeton régénéré : le plugin doit utiliser le nouveau                                                                   |
+| `PROTOCOL_VERSION`  | 4426                               | Versions différentes : mettre à jour le plugin ou le serveur                                                          |
 
 Un client ne doit pas se reconnecter en boucle après 4401, 4409 ou 4426 : il faut une action de
 l'utilisateur (nouveau jeton, mise à jour).
@@ -204,3 +206,10 @@ l'utilisateur (nouveau jeton, mise à jour).
   requêtes (elles portent la session ou le jeton).
 - En réseau local, définir `TEXTE_DISTANT_DOCK_PASSWORD`. Le jeton d'un poste ne donne accès qu'aux
   valeurs de ce poste, en lecture.
+- Une page web d'un autre site ouverte sur le PC du serveur ne peut pas le piloter : toute requête
+  dont l'en-tête `Origin` n'est pas le serveur lui-même est refusée (403 `FORBIDDEN_ORIGIN`), de même
+  qu'un en-tête `Host` qui n'est ni une adresse IP, ni `localhost`, ni le nom de ce PC, ni un nom de
+  `TEXTE_DISTANT_ALLOWED_HOSTS` (403 `FORBIDDEN_HOST`, contre le « DNS rebinding »). OBS et `curl`
+  n'envoient pas d'`Origin`.
+- L'authentification se décide sur la route reconnue, jamais sur l'URL brute (un chemin encodé
+  comme `/%61pi/…` ne contourne pas le mot de passe).

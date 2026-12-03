@@ -246,6 +246,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   ): Promise<Station> {
     const current = this.station(stationId);
     if (patch.sourceId !== undefined && patch.sourceId !== current.sourceId) {
+      // Checked before forgetting anything (the save would refuse it, too late).
+      if (!this.deps.config.sources.some((s) => s.id === patch.sourceId)) {
+        throw new StationError(msg.sources.notFound(patch.sourceId), { code: NOT_FOUND });
+      }
       // Another tournament: rounds, matches, values and answers of the old one no longer apply.
       this.runtimes.delete(stationId);
       this.deps.state.set(stationId, undefined);
@@ -661,7 +665,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const { profile, known } = this.profileChoice(station);
     const profiles = known ? [profile] : this.deps.profiles;
     if (!profiles.some((profile) => isStationField(profile, station, fieldId))) {
-      throw new StationError(msg.stations.unknownField(fieldId));
+      throw new StationError(msg.stations.unknownField(fieldId), { code: NOT_FOUND });
     }
     return station;
   }

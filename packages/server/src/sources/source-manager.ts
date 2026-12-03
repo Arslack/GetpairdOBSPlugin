@@ -197,17 +197,19 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   maskedSecrets(sourceId: string): Record<string, string> {
     const source = this.source(sourceId);
     const stored = this.deps.secrets.get(sourceId);
-    return Object.fromEntries(
-      this.provider(source.providerId).secretFields.map((field) => [
-        field,
-        stored[field] ? SECRET_MASK : '',
-      ]),
-    );
+    const fields = this.deps.registry.get(source.providerId)?.secretFields ?? Object.keys(stored);
+    return Object.fromEntries(fields.map((field) => [field, stored[field] ? SECRET_MASK : '']));
   }
 
   /** The Source can open a browser login window ("Se connecter"). */
   supportsLogin(sourceId: string): boolean {
-    return this.deps.browser !== undefined && this.loginTarget(this.source(sourceId)) !== null;
+    const source = this.source(sourceId);
+    if (this.deps.browser === undefined) return false;
+    try {
+      return this.loginTarget(source) !== null;
+    } catch {
+      return false; // settings no longer valid: shown `DOWN`, to be fixed first
+    }
   }
 
   /** One request to the site with the stored settings and secrets ("Tester"). */
@@ -257,12 +259,18 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
       },
       { interactive },
     );
+    let outcome: BrowserLoginOutcome = result;
     if (result.ok) {
-      await this.restart(sourceId, () =>
-        this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
-      );
+      try {
+        await this.restart(sourceId, () =>
+          this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
+        );
+        outcome = { ok: true, message: result.message };
+      } catch (error) {
+        // Still announced: the dock waits for the outcome of the window it opened.
+        outcome = { ok: false, reason: 'SAVE_FAILED', message: errorDetail(error) };
+      }
     }
-    const outcome: BrowserLoginOutcome = result.ok ? { ok: true, message: result.message } : result;
     this.emit('login', sourceId, outcome);
     return outcome;
   }

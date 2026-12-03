@@ -12,13 +12,14 @@ pnpm --filter @texte-distant/server dev     # from the sources
 pnpm --filter @texte-distant/server start   # after pnpm build
 ```
 
-| Variable                      | Default                        | Role                                                                          |
-| ----------------------------- | ------------------------------ | ----------------------------------------------------------------------------- |
-| `TEXTE_DISTANT_HOST`          | `127.0.0.1`                    | Listening address; `0.0.0.0` opens the server to the other PCs on the network |
-| `TEXTE_DISTANT_PORT`          | `8787`                         | HTTP and WebSocket port                                                       |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | _(none)_                       | Dock password; without it, the dock is open to anyone who can reach it        |
-| `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                   |
-| `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                        |
+| Variable                      | Default                        | Role                                                                                                            |
+| ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `TEXTE_DISTANT_HOST`          | `127.0.0.1`                    | Listening address; `0.0.0.0` opens the server to the other PCs on the network                                   |
+| `TEXTE_DISTANT_PORT`          | `8787`                         | HTTP and WebSocket port                                                                                         |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | _(none)_                       | Dock password; without it, the dock is open to anyone who can reach it                                          |
+| `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
+| `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
+| `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
 
 By default, only this PC can reach the server. When it is open to the network without a password,
 the server says so at startup: anyone on the local network could then change the texts.
@@ -28,16 +29,17 @@ the server says so at startup: anyone on the local network could then change the
 Prefix `/api`, JSON bodies. An error always answers:
 
 ```json
-{ "error": { "code": "STATION_NOT_FOUND", "message": "Station not found: table-9" } }
+{ "error": { "code": "NOT_FOUND", "message": "Station not found: table-9" } }
 ```
 
-| Status | Code                                       | Case                                               |
-| ------ | ------------------------------------------ | -------------------------------------------------- |
-| 400    | `INVALID_REQUEST`                          | Invalid body (the message says which field)        |
-| 400    | `REFUSED`, or the code of the domain error | Refused action (unknown slot, Source in use…)      |
-| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`             | Missing or invalid dock session, wrong password    |
-| 404    | `NOT_FOUND`                                | Unknown address, Source, station, field or profile |
-| 500    | `INTERNAL`                                 | Unexpected error (details in the server console)   |
+| Status | Code                                       | Case                                                                 |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------- |
+| 400    | `INVALID_REQUEST`                          | Invalid body (the message says which field)                          |
+| 400    | `REFUSED`, or the code of the domain error | Refused action (unknown slot, Source in use…)                        |
+| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`             | Missing or invalid dock session, wrong password                      |
+| 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`       | Request from a page of another site, or unknown server name (see §4) |
+| 404    | `NOT_FOUND`                                | Unknown address, Source, station, field or profile                   |
+| 500    | `INTERNAL`                                 | Unexpected error (details in the server console)                     |
 
 ### Dock authentication
 
@@ -184,14 +186,14 @@ server answers `pong`. After a disconnection, the client reconnects and sends `h
 
 ### Errors
 
-| `code`              | Close code                       | Case                                                      |
-| ------------------- | -------------------------------- | --------------------------------------------------------- |
-| `BAD_MESSAGE`       | 4400 before `welcome`, else none | Invalid JSON, unknown `type`, invalid field               |
-| `HELLO_REQUIRED`    | 4400                             | Another message than `hello` (or `ping`) before `welcome` |
-| `AUTH_FAILED`       | 4401                             | Wrong station token or dock session                       |
-| `STATION_NOT_FOUND` | 4404                             | Unknown station, or removed while connected               |
-| `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one        |
-| `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server       |
+| `code`              | Close code                       | Case                                                                                                         |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `BAD_MESSAGE`       | 4400 before `welcome`, else none | Invalid JSON, unknown `type`, invalid field                                                                  |
+| `HELLO_REQUIRED`    | 4400                             | Another message than `hello` (or `ping`) before `welcome`                                                    |
+| `AUTH_FAILED`       | 4401                             | Wrong station token or dock session; plugin: also unknown station; dock: session closed (`POST /api/logout`) |
+| `STATION_NOT_FOUND` | 4404                             | Dock: unknown station; all: station removed while connected                                                  |
+| `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one                                                           |
+| `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server                                                          |
 
 A client must not reconnect in a loop after 4401, 4409 or 4426: a user action is needed (new
 token, update).
@@ -204,3 +206,10 @@ token, update).
   carry the session or the token).
 - On a local network, set `TEXTE_DISTANT_DOCK_PASSWORD`. A station token only gives read access to
   the values of that station.
+- A web page of another site open on the server PC cannot drive it: any request whose `Origin`
+  header is not the server itself is refused (403 `FORBIDDEN_ORIGIN`), and so is a `Host` header
+  that is neither an IP address, nor `localhost`, nor this PC's name, nor a name from
+  `TEXTE_DISTANT_ALLOWED_HOSTS` (403 `FORBIDDEN_HOST`, against DNS rebinding). OBS and `curl` send
+  no `Origin`.
+- Authentication is decided on the matched route, never on the raw URL (an encoded path such as
+  `/%61pi/…` does not bypass the password).

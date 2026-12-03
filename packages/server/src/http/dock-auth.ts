@@ -1,14 +1,18 @@
+import { EventEmitter } from 'node:events';
 import { randomToken, sameSecret } from '../util.js';
 
 /**
  * Optional password of the dock (PLAN.md §18). Without password everything is open; with one,
  * `POST /api/login` gives a session token that the REST API (`Authorization: Bearer`) and the
- * dock WebSocket (`hello.token`) require. Sessions live in memory until the server stops.
+ * dock WebSocket (`hello.token`) require. Sessions live in memory until the server stops; a
+ * `logout` event lets the WebSocket close the docks of an ended session.
  */
-export class DockAuth {
+export class DockAuth extends EventEmitter<{ logout: [session: string] }> {
   private readonly sessions = new Set<string>();
 
-  constructor(private readonly password: string | null) {}
+  constructor(private readonly password: string | null) {
+    super();
+  }
 
   get required(): boolean {
     return this.password !== null;
@@ -23,7 +27,7 @@ export class DockAuth {
   }
 
   logout(session: string): void {
-    this.sessions.delete(session);
+    if (this.sessions.delete(session)) this.emit('logout', session);
   }
 
   /** `true` when no password is set or `session` is a valid session. */

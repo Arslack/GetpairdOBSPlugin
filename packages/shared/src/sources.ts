@@ -49,7 +49,15 @@ export interface SourceState {
 
 /** Why a browser login did not give a cookie. */
 export type BrowserLoginFailure =
-  'NO_BROWSER' | 'LAUNCH_FAILED' | 'CLOSED' | 'TIMEOUT' | 'NOT_LOGGED_IN' | 'BUSY' | 'CANCELLED';
+  | 'NO_BROWSER'
+  | 'LAUNCH_FAILED'
+  | 'CLOSED'
+  | 'TIMEOUT'
+  | 'NOT_LOGGED_IN'
+  | 'BUSY'
+  | 'CANCELLED'
+  /** The login worked but the cookie could not be saved. */
+  | 'SAVE_FAILED';
 
 /** Result of a browser login as told to the docks: never the cookie itself. */
 export type BrowserLoginOutcome =

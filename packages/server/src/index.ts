@@ -35,7 +35,14 @@ async function main(): Promise<number> {
   });
   const stations = new StationManager({ config, secrets, state, sources, profiles });
   const auth = new DockAuth(settings.dockPassword);
-  const app = await buildApp({ sources, stations, profiles, auth, version: SERVER_VERSION });
+  const app = await buildApp({
+    sources,
+    stations,
+    profiles,
+    auth,
+    version: SERVER_VERSION,
+    allowedHosts: settings.allowedHosts,
+  });
   const stopManagers = () => Promise.all([stations.stop(), sources.stop()]);
 
   sources.start();
