@@ -8,8 +8,8 @@ documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence 
 [`PLAN.md`](../PLAN.md).
 
 > État : jalons M0 à M5. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)) et
-> sert le dock web (voir [`DOCK.md`](DOCK.md)) ; la sortie `.txt` (M6) et le plugin OBS (M7) ne
-> sont pas encore écrits.
+> sert le dock web (voir [`DOCK.md`](DOCK.md)) ; le plugin OBS (M7) n'est pas encore écrit. La
+> sortie `.txt` prévue en M6 est abandonnée : les textes passeront uniquement par le plugin.
 
 ## 1. Vue d'ensemble
 
@@ -31,7 +31,7 @@ documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence 
  └───────────────────────────────────────────────────────────┼──────────────────────────┘
                                                              ▼
                       http/ : API REST (/api) + WebSocket (/ws) · commande `cli`
-                    dock Angular (/dock)  ·  → M6 : fichiers .txt  ·  M7 : plugin OBS
+                    dock Angular (/dock)  ·  → M7 : plugin OBS
 ```
 
 Principes :
@@ -212,6 +212,5 @@ Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chem
 
 | Jalon | Ajout dans l'architecture                                                                                                                                       |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M6    | Écriture des valeurs d'un poste dans des fichiers `.txt` (noms compatibles avec l'ancien script)                                                                |
 | M7    | Plugin OBS C++ : source « Texte distant », une connexion WebSocket par OBS. Le choix de la bibliothèque WebSocket (IXWebSocket, websocketpp…) sera justifié ici |
 | M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker)                                                                                         |

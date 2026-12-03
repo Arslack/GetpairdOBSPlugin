@@ -59,6 +59,7 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- Jalon M6 (sortie `.txt` de compatibilité) abandonné : les textes iront dans OBS uniquement par le plugin.
 - `PATCH …/fields/:field` ne change que les réglages donnés (une clé à `null` est retirée) au lieu de remplacer
   tout le niveau.
 
