@@ -529,10 +529,16 @@ describe('dock files', () => {
     expect((await app.inject('/dock/chunk-2.js')).body).toBe('console.log(2)');
   });
 
-  it('tells how to build a missing dock', async () => {
-    await setup(null, path.join(dir, 'missing'));
+  it('tells how to build a missing dock, and serves it once built', async () => {
+    const dockDir = path.join(dir, 'later');
+    await setup(null, dockDir);
     const reply = await app.inject('/dock/');
     expect(reply.statusCode).toBe(503);
     expect(reply.body).toContain('pnpm build');
+
+    await mkdir(dockDir);
+    await writeFile(path.join(dockDir, 'index.html'), '<td-root></td-root>');
+    expect((await app.inject('/dock/')).body).toContain('td-root');
+    expect((await app.inject('/dock/direct')).body).toContain('td-root');
   });
 });

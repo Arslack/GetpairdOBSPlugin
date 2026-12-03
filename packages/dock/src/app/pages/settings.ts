@@ -19,10 +19,14 @@ import { Session } from '../core/session';
     <section class="card form">
       <label>
         {{ t().settings.language }}
-        <select [value]="i18n.choice() ?? ''" (change)="choose($any($event.target).value)">
-          <option value="">{{ t().settings.languageAuto }}</option>
+        <select (change)="choose($any($event.target).value)">
+          <option value="" [selected]="i18n.choice() === null">
+            {{ t().settings.languageAuto }}
+          </option>
           @for (language of languages; track language) {
-            <option [value]="language">{{ t().languages[language] }}</option>
+            <option [value]="language" [selected]="language === i18n.choice()">
+              {{ t().languages[language] }}
+            </option>
           }
         </select>
       </label>

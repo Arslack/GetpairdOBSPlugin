@@ -39,9 +39,9 @@ const STATION_KEY = 'td.station';
       <div class="row spread">
         <label class="row">
           {{ t().direct.station }}
-          <select [value]="stationId() ?? ''" (change)="choose($any($event.target).value)">
+          <select (change)="choose($any($event.target).value)">
             @for (s of live.stations(); track s.id) {
-              <option [value]="s.id">{{ s.name }}</option>
+              <option [value]="s.id" [selected]="s.id === stationId()">{{ s.name }}</option>
             }
           </select>
         </label>
@@ -85,13 +85,11 @@ const STATION_KEY = 'td.station';
             </div>
             <label class="row">
               {{ t().direct.target }}
-              <select
-                class="grow"
-                [value]="view.key"
-                (change)="setTarget(slot, $any($event.target).value)"
-              >
+              <select class="grow" (change)="setTarget(slot, $any($event.target).value)">
                 @for (choice of view.choices; track choice.key) {
-                  <option [value]="choice.key">{{ choice.label }}</option>
+                  <option [value]="choice.key" [selected]="choice.key === view.key">
+                    {{ choice.label }}
+                  </option>
                 }
               </select>
             </label>
@@ -141,6 +139,13 @@ export class Direct {
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
   private readonly sourceId = computed(() => this.station()?.sourceId);
+  /** The catalogue depends on the game profile: forced by the Source, or found by the site. */
+  private readonly profileHint = computed(() => {
+    const sourceId = this.sourceId();
+    if (sourceId === undefined) return '';
+    const status = this.live.sourceStates()[sourceId]?.status ?? '';
+    return `${this.source()?.profileId ?? ''}:${status}`;
+  });
   protected readonly source = computed(() =>
     this.sources.list().find((s) => s.id === this.sourceId()),
   );
@@ -195,6 +200,7 @@ export class Direct {
     effect(() => {
       this.station();
       this.i18n.language();
+      this.profileHint();
       untracked(() => void this.loadFields());
     });
     effect(() => {
@@ -247,7 +253,9 @@ export class Direct {
       (tables) => {
         if (this.sourceId() === sourceId) this.tables.set(tables);
       },
-      () => this.tables.set([]), // no snapshot yet: no table to offer
+      () => {
+        if (this.sourceId() === sourceId) this.tables.set([]); // no snapshot yet: no table
+      },
     );
   }
 

@@ -29,9 +29,11 @@ import { Notices } from '../../core/notices';
           @case ('newRound') {
             <h2>{{ t().prompts.newRoundTitle }}</h2>
             <p>{{ t().prompts.newRoundText(slotLabel()) }}</p>
-            <select name="answer" [value]="currentKey()">
+            <select name="answer">
               @for (choice of choices(); track choice.key) {
-                <option [value]="choice.key">{{ choice.label }}</option>
+                <option [value]="choice.key" [selected]="choice.key === currentKey()">
+                  {{ choice.label }}
+                </option>
               }
             </select>
           }

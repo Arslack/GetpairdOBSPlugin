@@ -60,7 +60,9 @@ async function main(): Promise<number> {
   }
 
   const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
-  const url = `http://${shownHost === '0.0.0.0' ? DEFAULT_HOST : shownHost}:${settings.port}`;
+  // Listening on every address: the dock is reached through this PC's own address.
+  const everywhere = settings.host === '0.0.0.0' || settings.host === '::';
+  const url = `http://${everywhere ? DEFAULT_HOST : shownHost}:${settings.port}`;
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
   console.log(msg.server.dockAt(`${url}/dock/`));
   const open = isOpenToNetwork(settings.host);

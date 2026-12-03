@@ -47,34 +47,32 @@ import { Notices } from '../../core/notices';
               <div>{{ apiValue(field) ?? t().common.none }}</div>
             </td>
             <td class="setting" [attr.data-label]="t().direct.columns.mode">
-              <select
-                [value]="field.config.mode"
-                (change)="patch(field, { mode: $any($event.target).value })"
-              >
+              <select (change)="patch(field, { mode: $any($event.target).value })">
                 @for (mode of modes; track mode) {
-                  <option [value]="mode">{{ t().direct.modes[mode] }}</option>
+                  <option [value]="mode" [selected]="mode === field.config.mode">
+                    {{ t().direct.modes[mode] }}
+                  </option>
                 }
               </select>
             </td>
             <td class="setting" [attr.data-label]="t().direct.columns.manual">
               <input
                 [value]="field.config.manualValue"
-                (change)="patch(field, { manualValue: $any($event.target).value })"
+                (change)="patch(field, { manualValue: orInherited($any($event.target).value) })"
               />
             </td>
             <td class="setting" [attr.data-label]="t().direct.columns.default">
               <input
                 [value]="field.config.defaultValue"
-                (change)="patch(field, { defaultValue: $any($event.target).value })"
+                (change)="patch(field, { defaultValue: orInherited($any($event.target).value) })"
               />
             </td>
             <td class="setting" [attr.data-label]="t().direct.columns.fallback">
-              <select
-                [value]="field.config.fallback"
-                (change)="patch(field, { fallback: $any($event.target).value })"
-              >
+              <select (change)="patch(field, { fallback: $any($event.target).value })">
                 @for (fallback of fallbacks; track fallback) {
-                  <option [value]="fallback">{{ t().direct.fallbacks[fallback] }}</option>
+                  <option [value]="fallback" [selected]="fallback === field.config.fallback">
+                    {{ t().direct.fallbacks[fallback] }}
+                  </option>
                 }
               </select>
             </td>
@@ -128,6 +126,11 @@ export class FieldTable {
   protected apiValue(field: FieldDetail): string | null {
     const values = this.live.apiValues();
     return field.id in values ? (values[field.id] ?? null) : field.apiValue;
+  }
+
+  /** An emptied text gives the setting back to the level above (slot-less field, profile). */
+  protected orInherited(text: string): string | null {
+    return text === '' ? null : text;
   }
 
   /** Changes one setting of this very field (the server keeps the others). */

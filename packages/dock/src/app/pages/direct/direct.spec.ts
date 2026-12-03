@@ -92,6 +92,7 @@ describe('Direct', () => {
     const page = await render();
     const select = page.querySelectorAll('td-field-table')[1]?.querySelector('select');
     if (!select) throw new Error('no mode select');
+    expect(select.value).toBe('FORCED'); // the stored mode, not the first option
     select.value = 'API';
     select.dispatchEvent(new Event('change'));
     // Only the change: the server keeps the other settings of the field.
