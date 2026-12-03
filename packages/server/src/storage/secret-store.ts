@@ -60,6 +60,11 @@ export class SecretStore {
     return this.persist();
   }
 
+  /** Resolves once every write started so far has ended. */
+  idle(): Promise<void> {
+    return this.queue.run(() => Promise.resolve());
+  }
+
   private persist(): Promise<void> {
     const content = encrypt(this.key, Object.fromEntries(this.secrets));
     return this.queue.run(() => writeFileAtomic(this.file, content, PRIVATE_MODE));

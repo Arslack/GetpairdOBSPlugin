@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
   computeRoundTimer,
@@ -16,6 +15,7 @@ import type { ProviderRegistry, RegisteredProvider } from '../providers/registry
 import type { ProviderDeps, ProviderError, ProviderInstance } from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
+import { findByIdOrName, slugId } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
 
 /** Source management failure; `message` is in French. */
@@ -30,6 +30,8 @@ export interface SourceInput {
   config: Record<string, unknown>;
   enabled?: boolean;
   polling?: Partial<PollingSettings>;
+  /** `auto` or a forced game profile id. */
+  profileId?: string;
 }
 
 export interface SourceManagerEvents {
@@ -86,10 +88,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
 
   /** Source by id or by name (case-insensitive). */
   find(idOrName: string): Source {
-    const wanted = idOrName.toLowerCase();
-    const source = this.sources.find(
-      (s) => s.id.toLowerCase() === wanted || s.name.toLowerCase() === wanted,
-    );
+    const source = findByIdOrName(this.sources, idOrName);
     if (source === undefined) throw new SourceError(fr.sources.notFound(idOrName));
     return source;
   }
@@ -120,12 +119,13 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const { config, secrets } = this.split(provider, input.config);
     provider.create({ ...config, ...secrets }); // validates, throws INVALID_CONFIG
     const source = sourceSchema.parse({
-      id: this.newId(input.name),
+      id: slugId(input.name, 'source'),
       name: input.name,
       providerId: input.providerId,
       enabled: input.enabled ?? true,
       config,
       polling: input.polling ?? {},
+      profileId: input.profileId,
     });
     await this.deps.secrets.set(source.id, secrets);
     await this.saveSources([...this.sources, source]);
@@ -157,7 +157,8 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
 
   async remove(sourceId: string): Promise<void> {
     this.source(sourceId);
-    // Out of the list first: a login ending meanwhile then leaves the Source alone.
+    // Out of the list first (refused while a station uses it): a login ending meanwhile then
+    // leaves the Source alone.
     await this.saveSources(this.sources.filter((s) => s.id !== sourceId));
     await this.deps.browser?.cancel(sourceId);
     await this.stopSource(sourceId, { saveSecrets: false });
@@ -257,6 +258,8 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     await running.poller.stop();
     await running.instance.dispose();
     if (saveSecrets) await this.saveRefreshedSecrets(sourceId, running);
+    // A periodic save may still be writing: the Source is only stopped once it ended.
+    await this.deps.secrets.idle();
   }
 
   /**
@@ -358,18 +361,6 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const provider = this.deps.registry.get(providerId);
     if (provider === undefined) throw new SourceError(fr.sources.unknownProvider(providerId));
     return provider;
-  }
-
-  private newId(name: string): string {
-    const slug =
-      name
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 32) || 'source';
-    return `${slug}-${randomBytes(3).toString('hex')}`;
   }
 
   private async saveSources(sources: readonly Source[]): Promise<void> {

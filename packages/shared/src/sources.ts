@@ -21,6 +21,8 @@ export const sourceSchema = z.object({
   enabled: z.boolean().default(true),
   config: z.record(z.string(), z.unknown()).default({}),
   polling: pollingSettingsSchema.prefault({}),
+  /** Game profile: `auto` (from `tournament.game`) or a forced profile id. */
+  profileId: z.string().min(1).default('auto'),
 });
 export type Source = z.output<typeof sourceSchema>;
 

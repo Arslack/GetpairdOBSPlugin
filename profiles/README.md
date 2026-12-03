@@ -1,6 +1,7 @@
 # Profils de jeu
 
-Un fichier JSON par jeu (`mtg.json` en V1, plus un profil `generic` de repli) : compteurs par joueur
-(points de vie, poison…), valeurs par défaut et préréglages des champs. Voir PLAN.md §10.
+Un fichier JSON par jeu : compteurs par joueur (points de vie, poison…), valeurs par défaut et
+préréglages des champs. `generic.json` sert de repli quand aucun profil ne correspond au jeu du
+tournoi.
 
-Arrive au jalon **M3**.
+Format et règles : voir [`docs/PROFILES.md`](../docs/PROFILES.md).

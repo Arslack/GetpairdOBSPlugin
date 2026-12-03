@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { fr, sourceSchema, type Source } from '@texte-distant/shared';
+import { fr, sourceSchema, stationSchema, type Source, type Station } from '@texte-distant/shared';
 import { z } from 'zod';
+import { errorDetail } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
 export const CONFIG_FILE = 'config.json';
@@ -8,10 +9,11 @@ export const CONFIG_FILE = 'config.json';
 const configFileSchema = z.object({
   version: z.literal(1),
   sources: z.array(sourceSchema).default([]),
+  stations: z.array(stationSchema).default([]),
 });
 type ConfigFile = z.output<typeof configFileSchema>;
 
-/** Non-secret settings (`config.json`): the Sources for now, postes and slots from M3. */
+/** Non-secret settings (`config.json`): the Sources and the stations with their slots. */
 export class ConfigStore {
   private readonly queue = new SerialQueue();
 
@@ -23,14 +25,14 @@ export class ConfigStore {
   static async open(dataDir: string): Promise<ConfigStore> {
     const file = path.join(dataDir, CONFIG_FILE);
     const content = await readFileIfExists(file);
-    if (content === undefined) return new ConfigStore(file, { version: 1, sources: [] });
+    if (content === undefined) {
+      return new ConfigStore(file, { version: 1, sources: [], stations: [] });
+    }
 
     try {
       return new ConfigStore(file, configFileSchema.parse(JSON.parse(content.toString('utf8'))));
     } catch (error) {
-      const detail =
-        error instanceof z.ZodError ? z.prettifyError(error) : (error as Error).message;
-      throw new StorageError(fr.storage.unreadable(file, detail), { cause: error });
+      throw new StorageError(fr.storage.unreadable(file, errorDetail(error)), { cause: error });
     }
   }
 
@@ -38,10 +40,35 @@ export class ConfigStore {
     return this.data.sources;
   }
 
-  /** Replaces the list of Sources and writes the file. */
+  get stations(): readonly Station[] {
+    return this.data.stations;
+  }
+
+  /** Replaces the list of Sources and writes the file; a Source used by a station stays. */
   saveSources(sources: readonly Source[]): Promise<void> {
-    this.data = { ...this.data, sources: [...sources] };
-    const content = `${JSON.stringify(this.data, null, 2)}\n`;
+    // Only the Sources removed now are checked (a hand-edited file may hold other orphans).
+    const removed = (id: string) =>
+      this.data.sources.some((s) => s.id === id) && !sources.some((s) => s.id === id);
+    const users = this.data.stations.filter((st) => removed(st.sourceId));
+    if (users.length > 0) {
+      const names = users.map((st) => st.name).join(', ');
+      return Promise.reject(new StorageError(fr.stations.sourceInUse(names)));
+    }
+    return this.save({ ...this.data, sources: [...sources] });
+  }
+
+  /** Replaces the list of stations and writes the file; each must use a known Source. */
+  saveStations(stations: readonly Station[]): Promise<void> {
+    const orphan = stations.find((st) => !this.data.sources.some((s) => s.id === st.sourceId));
+    if (orphan !== undefined) {
+      return Promise.reject(new StorageError(fr.sources.notFound(orphan.sourceId)));
+    }
+    return this.save({ ...this.data, stations: [...stations] });
+  }
+
+  private save(data: ConfigFile): Promise<void> {
+    this.data = data;
+    const content = `${JSON.stringify(data, null, 2)}\n`;
     return this.queue.run(() => writeFileAtomic(this.file, content));
   }
 }

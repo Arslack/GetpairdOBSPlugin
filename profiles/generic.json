@@ -1,0 +1,10 @@
+{
+  "id": "generic",
+  "displayName": "Générique",
+  "match": { "game": [] },
+  "playerCounters": [],
+  "fieldPresets": {
+    "p1.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 1" },
+    "p2.name": { "mode": "API", "fallback": "KEEP_LAST", "defaultValue": "Joueur 2" }
+  }
+}

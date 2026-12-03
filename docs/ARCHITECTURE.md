@@ -1,0 +1,198 @@
+# Architecture
+
+Vue d'ensemble du code de « Texte distant » : qui fait quoi, comment les données circulent,
+et où regarder pour modifier quelque chose. Les détails de chaque partie sont dans les autres
+documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
+[`PLAN.md`](../PLAN.md).
+
+> État : jalons M0 à M3. Le serveur HTTP/WebSocket (M4), le dock (M5), la sortie `.txt` (M6)
+> et le plugin OBS (M7) ne sont pas encore écrits ; en attendant, tout se pilote avec la commande
+> `cli` (voir [`SOURCES.md`](SOURCES.md) et [`FIELDS.md`](FIELDS.md)).
+
+## 1. Vue d'ensemble
+
+```
+ getpaird (overlay JSON)
+        │  HTTP, cookie de session
+        ▼
+ ┌─ packages/server ──────────────────────────────────────────────────────────────────┐
+ │                                                                                    │
+ │  Provider getpaird ──► Poller ──► SourceManager ──────► StationManager             │
+ │  (lecture + normalisation)  (1 boucle    │  snapshot,     │  pour chaque poste :     │
+ │                             par Source)  │  état, timer   │  slots → match suivi     │
+ │                                          │  (événements)  │  catalogue de champs     │
+ │                         BrowserLogin ◄───┘                │  extraction → résolveur  │
+ │                         (Chrome/Edge)                     ▼                          │
+ │                                              valeurs qui changent (événement)        │
+ │                                                           │                          │
+ │  Stockage : config.json · secrets.json (chiffré) · state.json · profiles/*.json      │
+ └───────────────────────────────────────────────────────────┼──────────────────────────┘
+                                                             ▼
+                        aujourd'hui : commande `cli fields`  ·  M4 : REST + WebSocket
+                        → M5 : dock Angular  ·  M6 : fichiers .txt  ·  M7 : plugin OBS
+```
+
+Principes :
+
+- **Le serveur est la seule source de vérité.** Le dock et le plugin ne feront qu'afficher et
+  envoyer des réglages.
+- **Une seule boucle d'interrogation par Source**, partagée par tous les postes qui la lisent.
+- **Seules les valeurs qui changent** sont émises.
+- **Logique métier en fonctions pures** (normalisation, timer, extraction, résolveur), testées
+  sans réseau ni horloge ; les classes « manager » ne font que l'orchestration.
+
+## 2. Les paquets
+
+| Paquet                                      | Rôle                                                                                            | Dépend de   |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `packages/shared` (`@texte-distant/shared`) | Types et schémas zod communs, codes d'erreur, textes français, calcul du timer, choix du profil | zod         |
+| `packages/server` (`@texte-distant/server`) | Toute la logique : providers, interrogation, stockage, postes, résolveur, commande `cli`        | shared, zod |
+| `packages/dock` (`@texte-distant/dock`)     | Dock web Angular (squelette pour l'instant, M5)                                                 | shared      |
+
+Les paquets s'importent par leur nom (`import … from '@texte-distant/shared'`). La condition
+d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript, Vitest, `tsx`
+(commande `cli`) et le build Angular n'ont pas besoin d'un build préalable de `shared`.
+
+### `packages/shared/src`
+
+| Fichier       | Contenu                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `models.ts`   | `TournamentSnapshot`, `Pairing`, `MatchPlayer`, `Standing` : le modèle commun à tous les sites                |
+| `sources.ts`  | `Source` (site + configuration + intervalles), `SourceState`, `SourceStatus`                                  |
+| `stations.ts` | `Station` (poste), `Slot`, `SlotTarget` (featured 1/2/3 ou table), modèles de ligne par défaut                |
+| `fields.ts`   | `FieldConfig` (mode, valeurs manuelle et par défaut, secours), `FieldValue` (texte + origine), noms de champs |
+| `profiles.ts` | `GameProfile`, `selectProfile()` (profil d'après le jeu), `counterDefault()` (défaut selon le format)         |
+| `timer.ts`    | `computeRoundTimer()`, `formatDuration()` (`mm:ss`), `isRoundRunning()`                                       |
+| `errors.ts`   | Codes d'erreur des providers (`AUTH_REJECTED`, `TIMEOUT`, `HTTP_429`…)                                        |
+| `i18n/fr.ts`  | **Tous** les textes français (erreurs, `cli`, libellés) regroupés au même endroit                             |
+| `index.ts`    | `PROTOCOL_VERSION` et ré-export de tout ce qui précède                                                        |
+
+Chaque type est défini par un schéma zod (`fooSchema`) et son type TypeScript en est déduit
+(`z.infer`) : les fichiers JSON chargés et, plus tard, les messages reçus du dock sont validés
+avec ces mêmes schémas.
+
+### `packages/server/src`
+
+| Dossier / fichier             | Rôle                                                                                                                                                                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `providers/types.ts`          | Contrat d'un provider : `ProviderDefinition`, `ProviderInstance`, `ProviderError`, `ProviderDeps`                                                                                                                                            |
+| `providers/registry.ts`       | Registre des providers ; valide la configuration avant de créer une instance                                                                                                                                                                 |
+| `providers/getpaird/`         | `provider.ts` (requête HTTP, erreurs, mode rejeu), `normalize.ts` (JSON → `TournamentSnapshot`, pur), `cookies.ts` (saisie du cookie, cookie jar)                                                                                            |
+| `sources/poller.ts`           | Boucle d'interrogation d'**une** Source : rythme adaptatif, backoff, `Retry-After`, état `OK`/`DEGRADED`/`DOWN`                                                                                                                              |
+| `sources/source-manager.ts`   | Crée/modifie/supprime les Sources, lance un `Poller` par Source active, recalcule les timers chaque seconde, enregistre les cookies renouvelés, déclenche la reconnexion navigateur                                                          |
+| `browser/`                    | Connexion à getpaird par une fenêtre Chrome/Edge : `find-browser.ts` (trouver l'exécutable), `launcher.ts` (lancer avec un profil dédié), `cdp.ts` (protocole DevTools pour lire les cookies), `login.ts` (connexion visible ou silencieuse) |
+| `profiles/loader.ts`          | Charge et valide `profiles/*.json`                                                                                                                                                                                                           |
+| `stations/station-manager.ts` | Postes et slots : suit le match de chaque slot, calcule toutes les valeurs à chaque événement de Source, émet les changements et les demandes de saisie                                                                                      |
+| `fields/catalog.ts`           | Liste des champs d'un poste et décodage d'un identifiant (`slot.A.p1.life` → slot, joueur, champ)                                                                                                                                            |
+| `fields/extract.ts`           | Lit la valeur brute d'un champ dans le snapshot, rend les modèles de ligne, lit `raw:<chemin>` (pur)                                                                                                                                         |
+| `fields/resolve.ts`           | **Résolveur** : héritage des réglages puis choix de la valeur affichée et de son origine (pur)                                                                                                                                               |
+| `storage/`                    | `data-dir.ts` (dossier de données), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                |
+| `cli/`                        | Commandes en ligne de commande : `main.ts` (Sources), `stations.ts` (postes, slots, champs), `inspect.ts` (tester une URL ou un JSON)                                                                                                        |
+| `index.ts`                    | Point d'entrée du futur serveur HTTP/WebSocket (M4) ; vide pour l'instant                                                                                                                                                                    |
+
+## 3. Le parcours d'une valeur
+
+Exemple : afficher les points de vie du joueur 1 de la table 12 (`slot.A.p1.life`).
+
+1. **Interrogation** — le `Poller` de la Source appelle `GetpairdInstance.fetch()` toutes les 0,5 s
+   pendant une ronde (5 s sinon). Le provider envoie la requête avec le cookie du cookie jar,
+   détecte les erreurs (401/403, redirection vers `/login`, réponse non JSON, délai…) et lève une
+   `ProviderError` avec un code et un message français.
+2. **Normalisation** — `normalizeGetpaird()` transforme la réponse en `TournamentSnapshot` :
+   les points de vie de `life["pairing:<id>"]` deviennent `p1.counters.life`. Une valeur absente
+   ou mal typée devient vide au lieu de faire échouer toute la réponse ; le JSON d'origine reste
+   dans `snapshot.raw`.
+3. **Diffusion interne** — le `SourceManager` garde le dernier snapshot et émet `snapshot`.
+   Chaque seconde il recalcule le timer (`computeRoundTimer`) et émet `timer`, même sans nouvelle
+   réponse. Les changements d'état de la Source émettent `state`.
+4. **Suivi du match** — le `StationManager` reçoit l'événement, retrouve pour chaque poste de cette
+   Source le match suivi par chaque slot (`findSlotPairing` : featured 1/2/3 ou numéro de table)
+   et gère les nouvelles rondes (garder la table ou demander un choix).
+5. **Extraction** — `extractValue('slot.A.p1.life', ctx)` lit `17` dans le snapshot
+   (ou `null` si la donnée manque).
+6. **Résolution** — `effectiveConfig()` combine le préréglage du profil (`p1.life`), le réglage du
+   poste et celui du slot ; `resolveField()` choisit le texte affiché selon le mode, l'état de la
+   Source, le verrou « à l'antenne » et la dernière valeur, et lui donne une origine
+   (`api`, `manual`, `last_known`…).
+7. **Émission** — seules les valeurs dont le texte ou l'origine a changé sont émises
+   (événement `values`). Les dernières valeurs sont écrites dans `state.json` (au plus toutes les 5 s).
+8. **Affichage** — aujourd'hui `cli fields` les imprime ; à partir de M4 elles partiront par
+   WebSocket vers le dock et le plugin OBS.
+
+## 4. Choix de conception
+
+### Injection des dépendances
+
+Tout ce qui touche au monde extérieur est passé en paramètre (`deps`) : `fetch`, lecture de
+fichier, horloge (`now`), lanceur de navigateur, stores. Les tests remplacent ces dépendances par
+des versions factices : aucun test ne fait d'appel réseau, n'ouvre de navigateur ni n'attend
+réellement.
+
+### Événements
+
+`SourceManager` et `StationManager` héritent d'`EventEmitter` typé. Le serveur M4 n'aura qu'à
+s'abonner à ces événements pour les transmettre par WebSocket :
+
+| Émetteur         | Événements                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `SourceManager`  | `sources` (liste modifiée), `snapshot`, `state`, `timer`, `login`                      |
+| `StationManager` | `stations`, `values` (uniquement les changements), `prompt` (saisie demandée), `slots` |
+
+### Robustesse
+
+- Le poller n'envoie jamais deux requêtes en même temps pour une Source ; il ralentit après des
+  erreurs (1 s, 2 s, 4 s, puis 5 s) et respecte `Retry-After`.
+- Un site en panne n'efface rien : le timer continue, les champs suivent leur règle de secours
+  (par défaut garder la dernière valeur).
+- Fichiers écrits de façon **atomique** (fichier temporaire puis renommage) et les écritures d'un
+  même fichier passent par une file (`SerialQueue`) pour ne jamais se chevaucher.
+- `state.json` illisible → simple avertissement, les valeurs sont reconstruites depuis le site.
+
+### Sécurité
+
+- Les champs secrets d'un provider (`secretFields`, ex. le cookie getpaird) sont séparés
+  automatiquement de la configuration : `config.json` n'en contient aucun, ils vont dans
+  `secrets.json` chiffré (AES-256-GCM, clé `secret.key` générée au premier lancement, droits 600
+  sous Linux). Les jetons des postes y sont aussi.
+- La connexion navigateur utilise un **profil dédié par Source** (`browser-profiles/<source>/`),
+  jamais le profil personnel de l'utilisateur.
+- Aucun secret n'est loggé ; le cookie se passe à la `cli` par variable d'environnement, jamais en
+  argument.
+
+### Textes
+
+Le code et les commentaires sont en anglais ; tous les textes vus par l'utilisateur sont dans
+`packages/shared/src/i18n/fr.ts`, pour pouvoir ajouter une autre langue plus tard.
+
+## 5. Extensibilité
+
+| Ajouter…             | Où                                                                                                    | Guide                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------ |
+| un site de pairing   | `packages/server/src/providers/<site>/` + `registry.ts`                                               | [`PROVIDERS.md`](PROVIDERS.md) |
+| un jeu (TCG)         | un fichier `profiles/<jeu>.json`                                                                      | [`PROFILES.md`](PROFILES.md)   |
+| un champ             | `packages/shared/src/fields.ts` (nom), `fields/catalog.ts` (catalogue), `fields/extract.ts` (lecture) | [`FIELDS.md`](FIELDS.md)       |
+| un texte d'interface | `packages/shared/src/i18n/fr.ts`                                                                      | —                              |
+
+Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chemin>`.
+
+## 6. Tests et qualité
+
+- **Vitest** : fichiers `*.test.ts` à côté du code (`shared`, `server`), `*.spec.ts` pour le dock.
+  Les fonctions pures (normalisation, timer, extraction, résolveur, profils) sont testées de
+  façon exhaustive ; les managers avec des dépendances factices et une horloge simulée.
+- **Fixtures** : réponses getpaird anonymisées dans `fixtures/getpaird/`, aussi utilisables en
+  mode rejeu (`cli add "Répétition" fixtures/getpaird/round-active-life.json`).
+- **Non couvert automatiquement** : la connexion par le vrai navigateur → checklist manuelle dans
+  [`SOURCES.md`](SOURCES.md).
+- `pnpm check` (format, lint, types, tests, build) est lancé par la CI GitHub Actions sur chaque
+  pull request.
+
+## 7. À venir
+
+| Jalon | Ajout dans l'architecture                                                                                                                                       |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M4    | `server/src/index.ts` : Fastify, API REST et WebSocket branchés sur les événements des managers ; `PROTOCOL.md`                                                 |
+| M5    | Dock Angular : pages Direct, Sources, Postes, Profils ; client WebSocket                                                                                        |
+| M6    | Écriture des valeurs d'un poste dans des fichiers `.txt` (noms compatibles avec l'ancien script)                                                                |
+| M7    | Plugin OBS C++ : source « Texte distant », une connexion WebSocket par OBS. Le choix de la bibliothèque WebSocket (IXWebSocket, websocketpp…) sera justifié ici |
+| M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker)                                                                                         |

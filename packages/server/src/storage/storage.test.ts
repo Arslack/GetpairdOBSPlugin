@@ -6,6 +6,7 @@ import { CONFIG_FILE, ConfigStore } from './config-store.js';
 import { resolveDataDir } from './data-dir.js';
 import { StorageError, writeFileAtomic } from './files.js';
 import { KEY_FILE, SECRETS_FILE, SecretStore } from './secret-store.js';
+import { STATE_FILE, StateStore, type StationState } from './state-store.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -59,10 +60,17 @@ describe('ConfigStore', () => {
         enabled: true,
         config: { url: 'x' },
         polling: { activeIntervalMs: 500, idleIntervalMs: 5000 },
+        profileId: 'auto',
       },
     ]);
     const reopened = await ConfigStore.open(dir);
     expect(reopened.sources.map((s) => s.name)).toEqual(['Samedi']);
+    expect(reopened.stations).toEqual([]);
+  });
+
+  it('reads a config.json written before the stations existed', async () => {
+    await writeFile(path.join(dir, CONFIG_FILE), '{"version": 1, "sources": []}');
+    expect((await ConfigStore.open(dir)).stations).toEqual([]);
   });
 
   it('reports a damaged file instead of losing it', async () => {
@@ -112,5 +120,90 @@ describe('SecretStore', () => {
   it('refuses a key of the wrong size', async () => {
     await writeFile(path.join(dir, KEY_FILE), 'short');
     await expect(SecretStore.open(dir)).rejects.toThrow(/32 octets/);
+  });
+});
+
+describe('StateStore', () => {
+  const state: StationState = {
+    profileId: 'mtg',
+    roundNumber: 2,
+    slots: { A: { pairingId: 'p1', awaitingChoice: false } },
+    values: {
+      'slot.A.p1.name': { text: 'Alice', origin: 'api', updatedAt: '2026-10-30T14:00:00Z' },
+    },
+    answers: {},
+  };
+
+  it('groups the writes and keeps the values for the next start', async () => {
+    const store = await StateStore.open(dir, { delayMs: 60_000 });
+    expect(store.warning).toBeNull();
+    store.set('st1', state);
+    store.set('st2', state);
+    store.set('st2', undefined);
+    await expect(readFile(path.join(dir, STATE_FILE))).rejects.toThrow(); // not written yet
+    await store.flush();
+    const reopened = await StateStore.open(dir);
+    expect(reopened.get('st1')).toEqual(state);
+    expect(reopened.get('st2')).toBeUndefined();
+  });
+
+  it('ignores a damaged file with a warning instead of failing', async () => {
+    await writeFile(path.join(dir, STATE_FILE), '{ broken');
+    const store = await StateStore.open(dir);
+    expect(store.warning).toMatch(/state\.json/);
+    expect(store.get('st1')).toBeUndefined();
+  });
+});
+
+describe('StateStore.flush', () => {
+  it('waits for a write started by the delay', async () => {
+    const store = await StateStore.open(dir, { delayMs: 1 });
+    store.set('st1', { profileId: null, roundNumber: 1, slots: {}, values: {}, answers: {} });
+    await new Promise((resolve) => setTimeout(resolve, 5)); // the delayed write has started
+    await store.flush();
+    expect(JSON.parse(await readFile(path.join(dir, STATE_FILE), 'utf8'))).toMatchObject({
+      stations: { st1: { roundNumber: 1 } },
+    });
+  });
+});
+
+describe('ConfigStore — Sources and stations', () => {
+  const source = (id: string) => ({
+    id,
+    name: id,
+    providerId: 'getpaird',
+    enabled: true,
+    config: {},
+    polling: { activeIntervalMs: 500, idleIntervalMs: 5000 },
+    profileId: 'auto',
+  });
+  const station = (id: string, sourceId: string) => ({
+    id,
+    name: id,
+    sourceId,
+    slots: [],
+    fields: {},
+    templates: { pairing: '', pairingBye: '', standing: '' },
+  });
+
+  it('keeps a Source used by a station, and refuses a station of an unknown Source', async () => {
+    const store = await ConfigStore.open(dir);
+    await store.saveSources([source('s1'), source('s2')]);
+    await store.saveStations([station('st1', 's1')]);
+    await expect(store.saveSources([source('s2')])).rejects.toThrow(/st1/);
+    await store.saveSources([source('s1')]); // s2 is free
+    await expect(store.saveStations([station('st2', 'nope')])).rejects.toThrow(
+      'Source introuvable',
+    );
+  });
+
+  it('does not block the Sources because of a station broken by hand', async () => {
+    await writeFile(
+      path.join(dir, CONFIG_FILE),
+      JSON.stringify({ version: 1, sources: [source('s1')], stations: [station('st', 'gone')] }),
+    );
+    const store = await ConfigStore.open(dir);
+    await store.saveSources([source('s1'), source('s2')]);
+    expect(store.sources).toHaveLength(2);
   });
 });

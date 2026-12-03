@@ -215,7 +215,7 @@ Un profil déclare les champs propres au jeu, où les lire, leurs défauts et pr
   "match": { "game": ["mtg", "magic", "magic: the gathering"] },   // comparaison insensible à la casse ; à ajuster sur les JSON réels
   "playerCounters": [
     { "key": "life",   "label": "Points de vie", "type": "number", "source": "life",   "default": 20,
-      "defaultByFormat": { "commander": 40 } },
+      "defaultByFormat": { "commander": 40, "duel commander": 20 } },   // format comparé exactement
     { "key": "poison", "label": "Poison",        "type": "number", "source": "poison", "default": 0 }
   ],
   "fieldPresets": {
@@ -283,6 +283,7 @@ interface FieldConfig { mode: FieldMode; manualValue?: string; defaultValue?: st
 - Modifier une valeur dans le dock la passe en `FORCED` ; un bouton ↺ revient au mode précédent.
 - Bouton global **« Tout passer en manuel »** par poste (panne prolongée).
 - Le résolveur est une **fonction pure** (entrées : snapshot, état de la Source, profil, configs, dernière valeur) → testée exhaustivement.
+- Décisions M3 (validées) : en `DEGRADED` le dernier snapshot reste utilisé, seuls `DOWN` et l'absence de snapshot déclenchent la règle de secours ; `round.timer` continue de défiler pendant une panne ; `KEEP_LAST` ne garde qu'une valeur venue du site ; la réponse à une demande de saisie (`REQUIRED`) et les dernières valeurs d'un slot sont oubliées quand il passe à un autre match ; dernières valeurs dans `state.json` (au plus toutes les 5 s).
 
 ## 13. API du serveur
 
