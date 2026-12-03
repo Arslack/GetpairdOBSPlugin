@@ -1,0 +1,35 @@
+import { msg } from '@texte-distant/shared';
+import { UserError } from '../util.js';
+
+/** Server settings, from environment variables (PLAN.md §17). */
+export interface ServerSettings {
+  /** `127.0.0.1` by default (this PC only); `0.0.0.0` opens it to the local network. */
+  host: string;
+  port: number;
+  /** Password of the dock; `null`: the dock is open. */
+  dockPassword: string | null;
+}
+
+export const DEFAULT_HOST = '127.0.0.1';
+export const DEFAULT_PORT = 8787;
+
+/** Wrong server setting; see `UserError`. */
+export class SettingsError extends UserError {
+  override readonly name = 'SettingsError';
+}
+
+export function readServerSettings(env: NodeJS.ProcessEnv = process.env): ServerSettings {
+  const host = env['TEXTE_DISTANT_HOST']?.trim() || DEFAULT_HOST;
+  const portText = env['TEXTE_DISTANT_PORT']?.trim();
+  const port = portText ? Number(portText) : DEFAULT_PORT;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new SettingsError(msg.server.invalidPort(portText ?? ''));
+  }
+  const dockPassword = env['TEXTE_DISTANT_DOCK_PASSWORD'] || null;
+  return { host, port, dockPassword };
+}
+
+/** The server answers other PCs (not only this one). */
+export function isOpenToNetwork(host: string): boolean {
+  return !['127.0.0.1', 'localhost', '::1'].includes(host);
+}

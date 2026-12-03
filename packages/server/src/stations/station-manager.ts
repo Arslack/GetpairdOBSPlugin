@@ -7,6 +7,7 @@ import {
   selectProfile,
   slotSchema,
   stationSchema,
+  type FieldConfig,
   type FieldConfigPatch,
   type FieldInfo,
   type FieldValue,
@@ -61,7 +62,12 @@ export interface StationManagerEvents {
   /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
   promptClosed: [stationId: string, prompt: StationPrompt];
   slots: [stationId: string, slots: SlotStatus[]];
+  /** New token: connections opened with the old one must be closed. */
+  token: [stationId: string];
 }
+
+/** A field of the catalogue with its displayed value and its effective settings. */
+export type FieldDetail = FieldInfo & { value: FieldValue | null; config: FieldConfig };
 
 export interface StationManagerDeps {
   config: ConfigStore;
@@ -162,6 +168,24 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   // --- Reading ---------------------------------------------------------------------------
 
+  /** Station by exact id, `undefined` when unknown. */
+  get(stationId: string): Station | undefined {
+    return this.stations.find((s) => s.id === stationId);
+  }
+
+  /** Catalogue with the displayed values and the settings in force (dock, `GET …/fields`). */
+  fields(stationId: string): FieldDetail[] {
+    const station = this.station(stationId);
+    const profile = this.profileFor(station);
+    const rt = this.existingRuntime(stationId);
+    const format = this.formatOf(station, rt);
+    return this.catalogFor(profile, station).map((field) => ({
+      ...field,
+      value: rt.values.get(field.id) ?? null,
+      config: effectiveConfig(field.id, profile, station, format),
+    }));
+  }
+
   profile(stationId: string): GameProfile {
     return this.profileFor(this.station(stationId));
   }
@@ -233,8 +257,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   }
 
   /** New random token: plugins using the old one are refused from then on. */
-  regenerateToken(stationId: string): Promise<string> {
-    return this.writeNewToken(this.station(stationId).id);
+  async regenerateToken(stationId: string): Promise<string> {
+    const token = await this.writeNewToken(this.station(stationId).id);
+    this.emit('token', stationId);
+    return token;
   }
 
   // --- Slots -----------------------------------------------------------------------------
@@ -357,7 +383,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       snapshot === null
         ? null
         : { snapshot, pairings, profile, templates: templatesFor(station.templates), now };
-    const format = snapshot?.tournament.format ?? rt.values.get('tournament.format')?.text ?? '';
+    const format = this.formatOf(station, rt);
     if (ctx !== null) this.refreshLists(rt, ctx);
 
     let dirty = slotsChanged;
@@ -496,6 +522,12 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     for (const key of [...rt.prompts.keys()]) {
       if (key.startsWith(`field:${prefix}`)) this.closePrompt(stationId, rt, key);
     }
+  }
+
+  /** Tournament format (counter defaults depend on it), the last one known during an outage. */
+  private formatOf(station: Station, rt: Runtime): string {
+    const snapshot = this.deps.sources.getSnapshot(station.sourceId);
+    return snapshot?.tournament.format ?? rt.values.get('tournament.format')?.text ?? '';
   }
 
   private profileFor(station: Station): GameProfile {

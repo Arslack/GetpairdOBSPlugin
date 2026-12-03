@@ -12,7 +12,12 @@ import {
 } from '@texte-distant/shared';
 import type { BrowserLoginResult, BrowserLoginService } from '../browser/login.js';
 import type { ProviderRegistry, RegisteredProvider } from '../providers/registry.js';
-import { ProviderError, type ProviderDeps, type ProviderInstance } from '../providers/types.js';
+import {
+  ProviderError,
+  type ConnectionTestResult,
+  type ProviderDeps,
+  type ProviderInstance,
+} from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
 import {
@@ -24,6 +29,9 @@ import {
   UserError,
 } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
+
+/** What the API shows instead of a stored secret. */
+export const SECRET_MASK = '••••';
 
 /** Source management failure; see `UserError`. */
 export class SourceError extends UserError {
@@ -179,6 +187,37 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     await this.stopSource(sourceId, { saveSecrets: false });
     await this.deps.secrets.delete(sourceId);
     await this.deps.browser?.deleteProfile(sourceId);
+  }
+
+  /** Secret fields of the provider, `'••••'` when one is stored, `''` otherwise (never the value). */
+  maskedSecrets(sourceId: string): Record<string, string> {
+    const source = this.source(sourceId);
+    const stored = this.deps.secrets.get(sourceId);
+    return Object.fromEntries(
+      this.provider(source.providerId).secretFields.map((field) => [
+        field,
+        stored[field] ? SECRET_MASK : '',
+      ]),
+    );
+  }
+
+  /** The Source can open a browser login window ("Se connecter"). */
+  supportsLogin(sourceId: string): boolean {
+    return this.deps.browser !== undefined && this.loginTarget(this.source(sourceId)) !== null;
+  }
+
+  /** One request to the site with the stored settings and secrets ("Tester"). */
+  async test(sourceId: string): Promise<ConnectionTestResult> {
+    const source = this.source(sourceId);
+    const instance = this.provider(source.providerId).create(
+      this.fullConfig(source),
+      this.deps.providerDeps,
+    );
+    try {
+      return await instance.testConnection();
+    } finally {
+      await instance.dispose();
+    }
   }
 
   /** Opens the login window; on success the cookie is saved and the Source restarted. */
