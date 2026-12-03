@@ -36,16 +36,19 @@ jobs:
       - name: Install OBS and Qt
         run: |
           sudo add-apt-repository --yes --no-update ppa:obsproject/obs-studio
-          # The PPA index sometimes fails to download: retry, OBS of Ubuntu itself is too old.
+          # The PPA sometimes answers 503: retry, OBS of Ubuntu itself is too old.
           for attempt in 1 2 3 4 5; do
             sudo apt-get update -qq -o Acquire::Retries=3
             apt-cache policy obs-studio | grep -q ppa.launchpadcontent.net && break
             sleep 15
           done
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config \
-            libgles2-mesa-dev libsimde-dev libssl-dev \
-            obs-studio qt6-base-dev qt6-base-private-dev libqt6svg6-dev
+          for attempt in 1 2 3 4 5; do
+            sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 \
+              build-essential cmake ninja-build pkg-config \
+              libgles2-mesa-dev libsimde-dev libssl-dev \
+              obs-studio qt6-base-dev qt6-base-private-dev libqt6svg6-dev && break
+            sleep 30
+          done
           apt-cache policy obs-studio
           test -d /usr/lib/x86_64-linux-gnu/cmake/libobs
       - run: cmake --preset ubuntu-ci-x86_64 -DENABLE_CCACHE=OFF -DCMAKE_INSTALL_PREFIX=/usr
