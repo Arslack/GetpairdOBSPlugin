@@ -1,5 +1,7 @@
 import {
   computeRoundTimer,
+  featuredPairing,
+  findCounter,
   msg,
   PLAYER_FIELDS,
   PLAYERS,
@@ -11,6 +13,7 @@ import {
   type Standing,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
+import { isJsonObject, scalarText } from '../util.js';
 import { parseFieldId } from './catalog.js';
 
 /** Pairing followed by a slot in this snapshot, `null` when the slot is empty or the table absent. */
@@ -19,8 +22,7 @@ export function findSlotPairing(slot: Slot, snapshot: TournamentSnapshot): Pairi
   if (target.kind === 'table') {
     return snapshot.pairings.find((p) => p.table === target.table) ?? null;
   }
-  const id = snapshot.featured[target.n];
-  return id === null ? null : (snapshot.pairings.find((p) => p.id === id) ?? null);
+  return featuredPairing(snapshot, target.n);
 }
 
 export interface ExtractContext {
@@ -120,7 +122,7 @@ function playerValue(player: MatchPlayer, field: string, profile: GameProfile): 
     case 'archetype':
       return player.archetype;
   }
-  const counter = profile.playerCounters.find((c) => c.key === field);
+  const counter = findCounter(profile, field);
   const value = counter === undefined ? undefined : player.counters[counter.source];
   return value === undefined || value === null ? null : String(value);
 }
@@ -163,11 +165,8 @@ export function rawValue(raw: unknown, rawPath: string): string | null {
   let current: unknown = raw;
   for (const key of rawPath.split('.')) {
     if (Array.isArray(current) && /^\d+$/.test(key)) current = current[Number(key)];
-    else if (typeof current === 'object' && current !== null && !Array.isArray(current)) {
-      current = (current as Record<string, unknown>)[key];
-    } else return null;
+    else if (isJsonObject(current)) current = current[key];
+    else return null;
   }
-  if (typeof current === 'string') return current;
-  if (typeof current === 'number' || typeof current === 'boolean') return String(current);
-  return null;
+  return scalarText(current);
 }

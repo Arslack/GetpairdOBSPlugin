@@ -12,6 +12,7 @@ import {
   type FieldValue,
   type GameProfile,
   getLanguage,
+  type Language,
   templatesFor,
   type LineTemplates,
   type Pairing,
@@ -30,15 +31,15 @@ import type { SourceManager, SourceManagerEvents } from '../sources/source-manag
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore } from '../storage/secret-store.js';
 import type { StateStore, StationState } from '../storage/state-store.js';
-import { errorDetail, findByIdOrName, slugId } from '../util.js';
+import { findByIdOrName, findByIdOrThrow, parseOrThrow, slugId, UserError } from '../util.js';
 
-/** Station management failure; `message` is in French. */
-export class StationError extends Error {
+/** Station management failure; see `UserError`. */
+export class StationError extends UserError {
   override readonly name = 'StationError';
 }
 
 /** What the station manager needs from the Sources. */
-export type StationSources = Pick<SourceManager, 'sources' | 'getSnapshot' | 'getState'> &
+export type StationSources = Pick<SourceManager, 'get' | 'getSnapshot' | 'getState'> &
   Pick<EventEmitter<SourceManagerEvents>, 'on' | 'off'>;
 
 interface SlotRuntime {
@@ -101,6 +102,11 @@ const TIMER_FIELD = 'round.timer';
  */
 export class StationManager extends EventEmitter<StationManagerEvents> {
   private readonly runtimes = new Map<string, Runtime>();
+  /** Stations are immutable (replaced on change): their object is the cache key. */
+  private readonly catalogs = new WeakMap<
+    Station,
+    { profile: GameProfile; language: Language; catalog: FieldInfo[] }
+  >();
   private readonly statuses = new Map<string, SourceStatus>();
   private readonly now: () => Date;
   private started = false;
@@ -160,19 +166,19 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   catalog(stationId: string): FieldInfo[] {
     const station = this.station(stationId);
-    return buildCatalog(this.profileFor(station), station);
+    return this.catalogFor(this.profileFor(station), station);
   }
 
   values(stationId: string): Record<string, FieldValue> {
-    return Object.fromEntries(this.runtime(this.station(stationId).id).values);
+    return Object.fromEntries(this.existingRuntime(stationId).values);
   }
 
   slotStatus(stationId: string): SlotStatus[] {
-    return slotStatuses(this.runtime(this.station(stationId).id));
+    return slotStatuses(this.existingRuntime(stationId));
   }
 
   prompts(stationId: string): StationPrompt[] {
-    return [...this.runtime(this.station(stationId).id).prompts.values()];
+    return [...this.existingRuntime(stationId).prompts.values()];
   }
 
   /** Token of the station; never empty (a missing token is an error, not "no token"). */
@@ -289,8 +295,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const station = this.checkField(stationId, fieldId);
     const patch = station.fields[fieldId];
     if (patch?.override === undefined) return station;
-    const rest: FieldConfigPatch = { ...patch };
-    delete rest.override;
+    const { override: _override, ...rest } = patch;
     return this.replace({ ...station, fields: withField(station.fields, fieldId, rest) });
   }
 
@@ -328,6 +333,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const status = sources.getState(station.sourceId)?.status;
     const profile = this.profileFor(station);
     const now = this.now();
+    const nowIso = now.toISOString();
     const { pairings, changed: slotsChanged } = this.followSlots(station, rt, snapshot);
     const siteUp =
       snapshot !== null && status !== undefined && status !== 'DOWN' && status !== 'STOPPED';
@@ -345,7 +351,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       dirty = true;
     }
     const changed: Record<string, FieldValue> = {};
-    const catalog = buildCatalog(profile, station);
+    const catalog = this.catalogFor(profile, station);
     for (const { id, slotId } of catalog) {
       const slot = slotId === null ? undefined : station.slots.find((s) => s.id === slotId);
       const last = rt.values.get(id) ?? null;
@@ -360,7 +366,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
         answer: rt.answers.get(id),
         locked:
           slot !== undefined && (slot.locked || rt.slots.get(slot.id)?.awaitingChoice === true),
-        now: now.toISOString(),
+        now: nowIso,
       });
       if (!sameValue(last, value)) {
         rt.values.set(id, value);
@@ -458,27 +464,33 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   }
 
   private profileFor(station: Station): GameProfile {
-    const { sources } = this.deps;
-    const snapshot = sources.getSnapshot(station.sourceId);
-    const forcedId = sources.sources.find((s) => s.id === station.sourceId)?.profileId;
-    // Without snapshot (restart during an outage), keep the profile used last.
-    const lastId = this.runtime(station.id).profileId;
-    const id =
-      snapshot === null && (forcedId ?? AUTO_PROFILE) === AUTO_PROFILE && lastId !== null
-        ? lastId
-        : forcedId;
-    return selectProfile(this.deps.profiles, snapshot?.tournament.game ?? '', id);
+    return this.profileChoice(station).profile;
   }
 
-  /** The profile comes from the site, the Source settings or the last run, not a guess. */
-  private profileKnown(station: Station): boolean {
-    const { sources } = this.deps;
-    const forcedId = sources.sources.find((s) => s.id === station.sourceId)?.profileId;
-    return (
-      sources.getSnapshot(station.sourceId) !== null ||
-      (forcedId !== undefined && forcedId !== AUTO_PROFILE) ||
-      this.runtime(station.id).profileId !== null
-    );
+  /**
+   * Game profile of the station, and whether it is `known`: it comes from the site, the
+   * Source settings or the last run (without snapshot, after a restart during an outage),
+   * rather than being a guess.
+   */
+  private profileChoice(station: Station): { profile: GameProfile; known: boolean } {
+    const snapshot = this.deps.sources.getSnapshot(station.sourceId);
+    const forcedId = this.deps.sources.get(station.sourceId)?.profileId ?? AUTO_PROFILE;
+    const lastId = this.runtime(station.id).profileId;
+    const auto = forcedId === AUTO_PROFILE;
+    const id = snapshot === null && auto && lastId !== null ? lastId : forcedId;
+    return {
+      profile: selectProfile(this.deps.profiles, snapshot?.tournament.game ?? '', id),
+      known: snapshot !== null || !auto || lastId !== null,
+    };
+  }
+
+  /** Field catalogue, rebuilt only when the station, profile or language changes. */
+  private catalogFor(profile: GameProfile, station: Station): FieldInfo[] {
+    const cached = this.catalogs.get(station);
+    if (cached?.profile === profile && cached.language === getLanguage()) return cached.catalog;
+    const catalog = buildCatalog(profile, station);
+    this.catalogs.set(station, { profile, language: getLanguage(), catalog });
+    return catalog;
   }
 
   private runtime(stationId: string): Runtime {
@@ -539,15 +551,23 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   }
 
   private station(stationId: string): Station {
-    const station = this.stations.find((s) => s.id === stationId);
-    if (station === undefined) throw new StationError(msg.stations.notFound(stationId));
-    return station;
+    return findByIdOrThrow(
+      this.stations,
+      stationId,
+      () => new StationError(msg.stations.notFound(stationId)),
+    );
+  }
+
+  /** Runtime of an existing station (throws for an unknown id). */
+  private existingRuntime(stationId: string): Runtime {
+    return this.runtime(this.station(stationId).id);
   }
 
   private checkField(stationId: string, fieldId: string): Station {
     const station = this.station(stationId);
     // Before the first answer of the site the game is unknown: any profile's field is accepted.
-    const profiles = this.profileKnown(station) ? [this.profileFor(station)] : this.deps.profiles;
+    const { profile, known } = this.profileChoice(station);
+    const profiles = known ? [profile] : this.deps.profiles;
     if (!profiles.some((profile) => isStationField(profile, station, fieldId))) {
       throw new StationError(msg.stations.unknownField(fieldId));
     }
@@ -591,7 +611,7 @@ function withField(
   key: string,
   patch: FieldConfigPatch | null,
 ): Station['fields'] {
-  const rest = Object.fromEntries(Object.entries(fields).filter(([k]) => k !== key));
+  const { [key]: _removed, ...rest } = fields;
   const empty = patch !== null && Object.keys(patch).length === 0;
   if (patch === null || (empty && parseFieldId(key)?.kind !== 'raw')) return rest;
   return { ...rest, [key]: patch };
@@ -603,11 +623,9 @@ function forgetSlot(rt: Runtime, slotId: string): void {
   for (const id of [...rt.answers.keys()]) if (id.startsWith(prefix)) rt.answers.delete(id);
 }
 
-/** Validation with the (French) messages of the schema. */
+/** Validation with the (localized) messages of the schema. */
 function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
-  const result = schema.safeParse(value);
-  if (!result.success) throw new StationError(errorDetail(result.error));
-  return result.data;
+  return parseOrThrow(schema, value, (detail) => new StationError(detail));
 }
 
 function sameValue(a: FieldValue | null, b: FieldValue): boolean {

@@ -25,9 +25,8 @@ export function chooseLanguage(
 }
 
 /** Applies `chooseLanguage()` to the process and prints its warning, if any. */
-export function initLanguage(): Language {
+export function initLanguage(): void {
   const { language, warning } = chooseLanguage();
   setLanguage(language);
   if (warning !== null) console.warn(warning);
-  return language;
 }

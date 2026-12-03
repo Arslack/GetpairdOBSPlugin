@@ -8,6 +8,7 @@ import {
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import { ProviderError, type ProviderInstance } from '../providers/types.js';
+import { errorDetail } from '../util.js';
 
 export interface PollerOptions extends PollingSettings {
   /** Ceiling of the delay between attempts after repeated failures. */
@@ -174,6 +175,7 @@ function sameState(a: SourceState, b: SourceState): boolean {
 
 function toProviderError(error: unknown): ProviderError {
   if (error instanceof ProviderError) return error;
-  const detail = error instanceof Error ? error.message : String(error);
-  return new ProviderError('INTERNAL', msg.provider.internal(detail), undefined, { cause: error });
+  return new ProviderError('INTERNAL', msg.provider.internal(errorDetail(error)), undefined, {
+    cause: error,
+  });
 }

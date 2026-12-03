@@ -37,7 +37,7 @@ export class StateStore {
   private constructor(
     private readonly file: string,
     private data: StateFile,
-    /** French message when the file had to be ignored. */
+    /** Message (current language) when the file had to be ignored. */
     readonly warning: string | null,
     private readonly delayMs: number,
   ) {}
@@ -75,7 +75,7 @@ export class StateStore {
   async flush(): Promise<void> {
     if (this.timer === null) {
       // Nothing pending, but a write started by the timer may still be running.
-      await this.queue.run(() => Promise.resolve());
+      await this.queue.idle();
       return;
     }
     clearTimeout(this.timer);

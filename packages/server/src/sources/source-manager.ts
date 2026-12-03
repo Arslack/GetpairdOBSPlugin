@@ -15,11 +15,11 @@ import type { ProviderRegistry, RegisteredProvider } from '../providers/registry
 import type { ProviderDeps, ProviderError, ProviderInstance } from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
-import { findByIdOrName, slugId } from '../util.js';
+import { findByIdOrName, findByIdOrThrow, parseOrThrow, slugId, UserError } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
 
-/** Source management failure; `message` is in French. */
-export class SourceError extends Error {
+/** Source management failure; see `UserError`. */
+export class SourceError extends UserError {
   override readonly name = 'SourceError';
 }
 
@@ -93,6 +93,11 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     return source;
   }
 
+  /** Source by exact id, `undefined` when unknown. */
+  get(sourceId: string): Source | undefined {
+    return this.sources.find((s) => s.id === sourceId);
+  }
+
   getState(sourceId: string): SourceState | undefined {
     return this.running.get(sourceId)?.poller.current;
   }
@@ -118,7 +123,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const provider = this.provider(input.providerId);
     const { config, secrets } = this.split(provider, input.config);
     provider.create({ ...config, ...secrets }); // validates, throws INVALID_CONFIG
-    const source = sourceSchema.parse({
+    const source = parseSource({
       id: slugId(input.name, 'source'),
       name: input.name,
       providerId: input.providerId,
@@ -139,7 +144,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const provider = this.provider(patch.providerId ?? current.providerId);
     const { config, secrets } = this.split(provider, { ...current.config, ...patch.config });
     provider.create({ ...config, ...this.deps.secrets.get(sourceId), ...secrets }); // validates
-    const source = sourceSchema.parse({
+    const source = parseSource({
       ...current,
       ...patch,
       id: sourceId,
@@ -274,11 +279,11 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const running = this.running.get(sourceId);
     await this.stopSource(sourceId, { saveSecrets: false });
     try {
-      if (this.sources.some((s) => s.id === sourceId)) {
+      if (this.get(sourceId) !== undefined) {
         await write(running?.pendingSecrets ?? null);
       }
     } finally {
-      const source = this.sources.find((s) => s.id === sourceId);
+      const source = this.get(sourceId);
       if (source?.enabled && (running !== undefined || this.ticker !== null)) {
         this.startSource(source);
       }
@@ -352,9 +357,11 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
   }
 
   private source(sourceId: string): Source {
-    const source = this.sources.find((s) => s.id === sourceId);
-    if (source === undefined) throw new SourceError(msg.sources.notFound(sourceId));
-    return source;
+    return findByIdOrThrow(
+      this.sources,
+      sourceId,
+      () => new SourceError(msg.sources.notFound(sourceId)),
+    );
   }
 
   private provider(providerId: string): RegisteredProvider {
@@ -367,4 +374,9 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     await this.deps.config.saveSources(sources);
     this.emit('sources', this.sources);
   }
+}
+
+/** A Source validated with user-facing messages (never a raw validation error). */
+function parseSource(value: unknown): Source {
+  return parseOrThrow(sourceSchema, value, (detail) => new SourceError(detail));
 }

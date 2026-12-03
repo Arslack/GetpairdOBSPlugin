@@ -87,8 +87,22 @@ export function counterDefault(counter: PlayerCounter, format: string): string {
   return counter.default;
 }
 
+/** Counter of `profile` exposed as player field `key`, if any. */
+export function findCounter(profile: GameProfile, key: string): PlayerCounter | undefined {
+  return profile.playerCounters.find((c) => c.key === key);
+}
+
 /** A profile preset with its translatable values in `language` (current by default). */
-export function localizePreset(preset: FieldPreset, language?: Language): FieldConfigPatch {
+export function localizePreset(preset: FieldPreset, language?: Language): FieldConfigPatch;
+export function localizePreset(
+  preset: FieldPreset | undefined,
+  language?: Language,
+): FieldConfigPatch | undefined;
+export function localizePreset(
+  preset: FieldPreset | undefined,
+  language?: Language,
+): FieldConfigPatch | undefined {
+  if (preset === undefined) return undefined;
   const { manualValue, defaultValue, ...rest } = preset;
   return {
     ...rest,

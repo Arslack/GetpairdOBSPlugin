@@ -2,10 +2,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { msg, gameProfileSchema, type GameProfile } from '@texte-distant/shared';
-import { errorDetail } from '../util.js';
+import { errorDetail, UserError } from '../util.js';
 
-/** Error in a game profile file; `message` is in French. */
-export class ProfileError extends Error {
+/** Error in a game profile file; see `UserError`. */
+export class ProfileError extends UserError {
   override readonly name = 'ProfileError';
 }
 

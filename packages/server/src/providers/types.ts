@@ -4,9 +4,10 @@ import type {
   TournamentSnapshot,
 } from '@texte-distant/shared';
 import type { z } from 'zod';
+import { UserError } from '../util.js';
 
-/** Error raised by a provider; `message` is in French and can be shown as-is in the dock. */
-export class ProviderError extends Error {
+/** Error raised by a provider, with a code; see `UserError`. */
+export class ProviderError extends UserError {
   override readonly name = 'ProviderError';
 
   constructor(

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { msg } from '@texte-distant/shared';
 import type { BrowserLoginTarget } from '../providers/types.js';
+import { errorDetail } from '../util.js';
 import { findBrowser } from './find-browser.js';
 import { launchBrowser, type BrowserCookie, type BrowserLauncher } from './launcher.js';
 
@@ -155,7 +156,7 @@ export class BrowserLoginService {
         headless: !interactive,
       });
     } catch (error) {
-      return failure('LAUNCH_FAILED', msg.browser.launchFailed((error as Error).message));
+      return failure('LAUNCH_FAILED', msg.browser.launchFailed(errorDetail(error)));
     }
 
     const timeout = interactive ? this.options.interactiveTimeoutMs : this.options.silentTimeoutMs;

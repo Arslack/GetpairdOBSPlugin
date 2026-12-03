@@ -1,6 +1,7 @@
 import {
   counterDefault,
   DEFAULT_FIELD_CONFIG,
+  findCounter,
   localizePreset,
   type FieldConfig,
   type FieldConfigPatch,
@@ -22,12 +23,11 @@ export function effectiveConfig(
 ): FieldConfig {
   const parsed = parseFieldId(fieldId);
   const generic = parsed?.kind === 'match' || parsed?.kind === 'player' ? parsed.rest : fieldId;
-  const counter =
-    parsed?.kind === 'player' ? profile.playerCounters.find((c) => c.key === parsed.field) : null;
+  const counter = parsed?.kind === 'player' ? findCounter(profile, parsed.field) : undefined;
 
   const layers: (FieldConfigPatch | undefined)[] = [
     counter ? { defaultValue: counterDefault(counter, format) } : undefined,
-    localizePresetIfAny(profile.fieldPresets[generic]),
+    localizePreset(profile.fieldPresets[generic]),
     station.fields[generic],
     generic === fieldId ? undefined : station.fields[fieldId],
   ];
@@ -42,12 +42,6 @@ export function effectiveConfig(
   // A value typed in the dock shows as FORCED, the settings underneath staying as they are.
   const override = station.fields[fieldId]?.override;
   return override === undefined ? config : { ...config, mode: 'FORCED', manualValue: override };
-}
-
-function localizePresetIfAny(
-  preset: GameProfile['fieldPresets'][string] | undefined,
-): FieldConfigPatch | undefined {
-  return preset === undefined ? undefined : localizePreset(preset);
 }
 
 export interface ResolveInput {

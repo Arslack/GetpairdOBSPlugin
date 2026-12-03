@@ -31,14 +31,20 @@ export function messagesFor(language: Language): Messages {
   return MESSAGES[language];
 }
 
+const lazyNodes = new Map<string, object>();
+
 /**
  * Texts of the current language. Reading is lazy at every level, so a reference kept early
  * (`const t = msg.cli`) still follows a later `setLanguage()`.
  */
 export const msg: Messages = lazyMessages([]) as Messages;
 
+/** One proxy per path, so that repeated reads (`msg.cli.x`) do not allocate. */
 function lazyMessages(path: readonly string[]): object {
-  return new Proxy(
+  const cacheKey = path.join('.');
+  const cached = lazyNodes.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const proxy = new Proxy(
     {},
     {
       get(_target, key) {
@@ -50,6 +56,8 @@ function lazyMessages(path: readonly string[]): object {
       },
     },
   );
+  lazyNodes.set(cacheKey, proxy);
+  return proxy;
 }
 
 /**

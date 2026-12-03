@@ -62,7 +62,7 @@ export class SecretStore {
 
   /** Resolves once every write started so far has ended. */
   idle(): Promise<void> {
-    return this.queue.run(() => Promise.resolve());
+    return this.queue.idle();
   }
 
   private persist(): Promise<void> {

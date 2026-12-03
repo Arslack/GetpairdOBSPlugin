@@ -43,6 +43,9 @@ class FakeSources extends EventEmitter<SourceManagerEvents> implements StationSo
   snapshot: TournamentSnapshot | null = null;
   status: SourceStatus = 'OK';
 
+  get(sourceId: string) {
+    return this.sources.find((s) => s.id === sourceId);
+  }
   getSnapshot(sourceId: string) {
     return sourceId === SOURCE_ID ? this.snapshot : null;
   }

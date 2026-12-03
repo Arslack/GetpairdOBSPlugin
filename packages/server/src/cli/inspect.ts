@@ -9,6 +9,7 @@
  */
 import {
   FEATURED_SLOTS,
+  featuredPairing,
   msg,
   type MatchPlayer,
   type TournamentSnapshot,
@@ -16,10 +17,10 @@ import {
 import { initLanguage } from '../language.js';
 import { createDefaultRegistry } from '../providers/registry.js';
 import { ProviderError } from '../providers/types.js';
-import { featuredPairings, getpairdConfigFromTarget } from './common.js';
+import { getpairdConfigFromTarget } from './common.js';
 
 function player(p: MatchPlayer | null): string {
-  if (p === null) return '(bye)';
+  if (p === null) return `(${msg.cli.bye})`;
   const counters = Object.entries(p.counters)
     .map(([key, value]) => `${key}=${String(value)}`)
     .join(' ');
@@ -34,14 +35,13 @@ function print(s: TournamentSnapshot): void {
     text.round(r.label || '—', r.status || '—', r.timerEndsAt ?? '—') +
       (r.timerPausedRemainingSec === null ? '' : text.paused(r.timerPausedRemainingSec)),
   );
-  const featured = featuredPairings(s);
   for (const slot of FEATURED_SLOTS) {
-    const pairing = featured.find((f) => f.slot === slot)?.pairing;
+    const pairing = featuredPairing(s, slot);
     console.log(
       text.slot(
         slot,
         pairing
-          ? `${text.table(pairing.table ?? '?')} — ${player(pairing.p1)} vs ${player(pairing.p2)}`
+          ? `${msg.cli.table(pairing.table ?? '?')} — ${player(pairing.p1)} vs ${player(pairing.p2)}`
           : '—',
       ),
     );

@@ -57,7 +57,7 @@ export async function runStationCommand(
 
     case 'stations':
       for (const s of stations.stations) {
-        const source = sources.sources.find((x) => x.id === s.sourceId)?.name ?? s.sourceId;
+        const source = sources.get(s.sourceId)?.name ?? s.sourceId;
         console.log(t.station(s.name, s.id, source));
         for (const slot of s.slots) console.log(slotLine(slot));
       }
@@ -143,7 +143,7 @@ function slotLine(slot: Slot): string {
 /** Polls the Source and redraws the table of values at most once a second. */
 async function watchFields({ sources, stations }: StationCliContext, stationId: string) {
   const station = stations.find(stationId);
-  const sourceName = sources.sources.find((s) => s.id === station.sourceId)?.name ?? '';
+  const sourceName = sources.get(station.sourceId)?.name ?? '';
   let timer: NodeJS.Timeout | null = null;
   const draw = () => {
     timer = null;

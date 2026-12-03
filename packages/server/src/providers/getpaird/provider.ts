@@ -152,23 +152,13 @@ export class GetpairdInstance implements ProviderInstance {
   }
 
   private async fetchLive(signal: AbortSignal): Promise<string> {
-    // One controller per request, aborted by the caller or by the timeout.
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, this.timeoutMs);
-    const onAbort = () => controller.abort(signal.reason);
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-
+    const timeout = AbortSignal.timeout(this.timeoutMs);
     try {
-      return await this.request(controller.signal);
+      return await this.request(AbortSignal.any([signal, timeout]));
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       if (signal.aborted) throw signal.reason;
-      if (timedOut) {
+      if (timeout.aborted) {
         throw new ProviderError(
           'TIMEOUT',
           msg.provider.timeout(SITE, Math.round(this.timeoutMs / 1000)),
@@ -177,9 +167,6 @@ export class GetpairdInstance implements ProviderInstance {
         );
       }
       throw new ProviderError('NETWORK', msg.provider.network(SITE), undefined, { cause: error });
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', onAbort);
     }
   }
 
