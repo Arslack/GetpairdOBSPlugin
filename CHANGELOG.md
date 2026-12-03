@@ -39,6 +39,7 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Dernières valeurs affichées gardées dans `state.json` pour survivre à un redémarrage pendant une panne.
 - Commandes `cli` des postes (`stations`, `station`, `slot`, `field`, `manual`, `fields`, `profiles`,
   `profile`) et guides `docs/PROFILES.md` et `docs/FIELDS.md`.
+- Guide `docs/ARCHITECTURE.md` (vue d'ensemble du code) et index `docs/README.md` à jour.
 
 ### Corrigé
 
