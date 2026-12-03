@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { msg } from '@texte-distant/shared';
-import { z } from 'zod';
+import * as z from 'zod';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
 export const SECRETS_FILE = 'secrets.json';

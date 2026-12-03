@@ -24,7 +24,7 @@ import {
   type StationPrompt,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
-import type { z } from 'zod';
+import type * as z from 'zod';
 import { buildCatalog, isStationField, parseFieldId } from '../fields/catalog.js';
 import { extractValue, findSlotPairing, type ExtractContext } from '../fields/extract.js';
 import { effectiveConfig, resolveField } from '../fields/resolve.js';

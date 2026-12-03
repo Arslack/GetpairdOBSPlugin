@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import type { FieldValue, StationPrompt } from './fields.js';
 import type { BrowserLoginOutcome, SourceState } from './sources.js';
 import type { Station } from './stations.js';

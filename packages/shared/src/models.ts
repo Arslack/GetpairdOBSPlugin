@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /**
  * Normalized tournament models (PLAN.md §7). Every provider converts the pairing site's

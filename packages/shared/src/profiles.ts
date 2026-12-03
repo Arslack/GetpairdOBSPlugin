@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { fieldConfigPatchSchema, PLAYER_FIELDS, type FieldConfigPatch } from './fields.js';
 import { localize, localizedTextSchema, messagesFor, msg, type Language } from './i18n/index.js';
 

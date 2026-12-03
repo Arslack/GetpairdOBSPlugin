@@ -11,7 +11,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { z } from 'zod';
+import * as z from 'zod';
 import { loadProfiles } from '../profiles/loader.js';
 import { normalizeGetpaird } from '../providers/getpaird/normalize.js';
 import { loadFixture } from '../providers/getpaird/test-helpers.js';

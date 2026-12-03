@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import type { ProviderErrorInfo } from './errors.js';
 import { AUTO_PROFILE } from './profiles.js';
 

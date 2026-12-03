@@ -3,7 +3,7 @@ import type {
   ProviderErrorInfo,
   TournamentSnapshot,
 } from '@texte-distant/shared';
-import type { z } from 'zod';
+import type * as z from 'zod';
 import { UserError } from '../util.js';
 
 /** Error raised by a provider, with a code; see `UserError`. */

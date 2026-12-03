@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { fieldConfigPatchSchema } from './fields.js';
 import { getLanguage, msg, type Language } from './i18n/index.js';
 import { FEATURED_SLOTS } from './models.js';

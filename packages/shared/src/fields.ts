@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /**
  * Fields and their settings (PLAN.md §11.2 and §12). Field ids are relative to a station:

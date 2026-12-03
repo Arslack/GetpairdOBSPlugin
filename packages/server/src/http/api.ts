@@ -13,7 +13,7 @@ import {
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import * as z from 'zod';
 import type { SourceManager } from '../sources/source-manager.js';
 import type { StationManager } from '../stations/station-manager.js';
 import { getVersionInfo } from '../version.js';
