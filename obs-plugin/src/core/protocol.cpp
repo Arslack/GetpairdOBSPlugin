@@ -1,0 +1,120 @@
+#include "protocol.hpp"
+
+#include <nlohmann/json.hpp>
+
+namespace texte_distant {
+
+using json = nlohmann::json;
+
+namespace {
+
+std::string stringOr(const json &object, const char *key, std::string fallback = {})
+{
+	const auto it = object.find(key);
+	return it != object.end() && it->is_string() ? it->get<std::string>() : fallback;
+}
+
+/** `{ "<field>": { "text": "…", … } }` → `{ "<field>": "…" }`. */
+std::map<std::string, std::string> readValues(const json &message)
+{
+	std::map<std::string, std::string> values;
+	const auto it = message.find("values");
+	if (it == message.end() || !it->is_object())
+		return values;
+	for (const auto &[id, value] : it->items()) {
+		if (value.is_object())
+			values[id] = stringOr(value, "text");
+	}
+	return values;
+}
+
+std::vector<CatalogEntry> readCatalog(const json &message)
+{
+	std::vector<CatalogEntry> catalog;
+	const auto it = message.find("fields");
+	if (it == message.end() || !it->is_array())
+		return catalog;
+	for (const auto &field : *it) {
+		if (!field.is_object())
+			continue;
+		CatalogEntry entry{stringOr(field, "id"), stringOr(field, "label"), stringOr(field, "slotId")};
+		if (entry.id.empty())
+			continue;
+		if (entry.label.empty())
+			entry.label = entry.id;
+		catalog.push_back(std::move(entry));
+	}
+	return catalog;
+}
+
+} // namespace
+
+std::string helloMessage(const ConnectionSettings &settings, const std::string &language)
+{
+	json hello = {
+		{"type", "hello"},
+		{"role", "plugin"},
+		{"protocolVersion", kProtocolVersion},
+		{"stationId", trim(settings.stationId)},
+		{"token", trim(settings.token)},
+		{"subscribe", "all"},
+		{"language", language},
+	};
+	// Invalid UTF-8 (pasted token…) is replaced rather than thrown.
+	return hello.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+std::string pongMessage()
+{
+	return R"({"type":"pong"})";
+}
+
+ServerMessage parseServerMessage(std::string_view text)
+{
+	ServerMessage message;
+	const json data = json::parse(text, nullptr, false);
+	if (data.is_discarded() || !data.is_object())
+		return message;
+	const std::string type = stringOr(data, "type");
+	if (type == "welcome") {
+		message.type = ServerMessage::Type::Welcome;
+		message.serverVersion = stringOr(data, "serverVersion");
+		const auto version = data.find("protocolVersion");
+		if (version != data.end() && version->is_number_integer())
+			message.protocolVersion = version->get<int>();
+	} else if (type == "snapshot" || type == "values") {
+		message.type = type == "snapshot" ? ServerMessage::Type::Snapshot : ServerMessage::Type::Values;
+		message.values = readValues(data);
+	} else if (type == "catalog") {
+		message.type = ServerMessage::Type::Catalog;
+		message.catalog = readCatalog(data);
+	} else if (type == "ping") {
+		message.type = ServerMessage::Type::Ping;
+	} else if (type == "pong") {
+		message.type = ServerMessage::Type::Pong;
+	} else if (type == "error") {
+		message.type = ServerMessage::Type::Error;
+		message.errorCode = stringOr(data, "code");
+		message.errorMessage = stringOr(data, "message");
+	} else if (!type.empty()) {
+		message.type = ServerMessage::Type::Other;
+	}
+	return message;
+}
+
+bool isFinalError(std::string_view code)
+{
+	return code == "AUTH_FAILED" || code == "TOKEN_CHANGED" || code == "PROTOCOL_VERSION";
+}
+
+bool isFinalCloseCode(int code)
+{
+	return code == 4401 || code == 4409 || code == 4426;
+}
+
+std::string languageForLocale(std::string_view locale)
+{
+	return locale.substr(0, 2) == "fr" ? "fr" : "en";
+}
+
+} // namespace texte_distant

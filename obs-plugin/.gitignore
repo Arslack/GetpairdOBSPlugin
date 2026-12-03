@@ -1,0 +1,3 @@
+# CMake build number cache and dependency lock files
+/cmake/.CMakeBuildNumber
+*.lock.json

@@ -23,6 +23,9 @@ secrets*.json
 .env
 .env.*
 !.env.example
+# Texts of the OBS plugin: OBS reads them as .ini files (no secret in them)
+!obs-plugin/data/
+!obs-plugin/data/locale/*.ini
 
 # Logs
 *.log
