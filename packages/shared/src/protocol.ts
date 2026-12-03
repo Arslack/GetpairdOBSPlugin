@@ -67,12 +67,16 @@ export type ServerMessage =
       /** Docks only. */
       prompts?: StationPrompt[];
       slots?: SlotStatusMessage[];
+      /** Values read from the site (dock "API" column). */
+      apiValues?: Record<string, string | null>;
     }
   /** Only the values that changed. */
   | { type: 'values'; stationId: string; values: Record<string, FieldValue> }
   // Docks only from here.
   | { type: 'sourceStatus'; sourceId: string; state: SourceState }
   | { type: 'prompt'; stationId: string; prompt: StationPrompt }
+  /** Site values that changed (`null`: none). */
+  | { type: 'apiValues'; stationId: string; values: Record<string, string | null> }
   | { type: 'promptClosed'; stationId: string; prompt: StationPrompt }
   | { type: 'slots'; stationId: string; slots: SlotStatusMessage[] }
   | { type: 'stations'; stations: readonly Station[] }

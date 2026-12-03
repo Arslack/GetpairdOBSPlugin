@@ -33,8 +33,6 @@ export interface ProviderDeps {
   now: () => Date;
 }
 
-export type { ConnectionTestResult };
-
 /** A configured provider, polled by one Source (PLAN.md §8). */
 export interface ProviderInstance {
   /** Fetches and normalizes the current state; throws `ProviderError`, or the abort reason if `signal` aborts. */

@@ -15,7 +15,7 @@ import { Notices } from '../core/notices';
     <div class="row">
       <span class="dot" [class]="'tone-' + tone()"></span>
       <strong>{{ source().name }}</strong>
-      <span>{{ state() ? t().status[state()!.status] : t().status.unknown }}</span>
+      <span>{{ statusText() }}</span>
       <span class="muted">{{ answer() }}</span>
     </div>
     @if (state()?.lastError; as error) {
@@ -44,15 +44,18 @@ export class SourceStatus {
     () => this.live.sourceStates()[this.source().id] ?? this.source().state,
   );
   protected readonly tone = computed(() => statusTone(this.state()?.status));
+  protected readonly statusText = computed(() => {
+    const status = this.state()?.status;
+    return status === undefined ? this.t().status.unknown : this.t().status[status];
+  });
   protected readonly answer = computed(() => {
     const age = ageText(this.t(), this.state()?.lastSuccessAt ?? null, this.clock.now());
     return age === null ? this.t().status.noAnswer : this.t().status.lastAnswer(age);
   });
 
   protected async login(): Promise<void> {
-    const started = await this.notices.attempt(
-      this.api.loginSource(this.source().id).then(() => true),
-    );
-    if (started) this.notices.show('info', this.t().status.loginStarted, 10_000);
+    if (await this.notices.run(this.api.loginSource(this.source().id))) {
+      this.notices.show('info', this.t().status.loginStarted, 10_000);
+    }
   }
 }

@@ -3,10 +3,10 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import type { BrowserLoginOutcome } from '@texte-distant/shared';
-import { Api } from './core/api';
 import { I18n } from './core/i18n';
 import { Live } from './core/live';
 import { Notices } from './core/notices';
+import { SourceList } from './core/sources';
 
 /** Shell of the dock: navigation, connection state and notices around the pages. */
 @Component({
@@ -54,7 +54,7 @@ export class App {
   protected readonly live = inject(Live);
   protected readonly notices = inject(Notices);
   private readonly router = inject(Router);
-  private readonly api = inject(Api);
+  private readonly sources = inject(SourceList);
   protected readonly onLogin = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
@@ -72,8 +72,8 @@ export class App {
   }
 
   private async announceLogin(sourceId: string, result: BrowserLoginOutcome): Promise<void> {
-    const sources = await this.api.sources().catch(() => []);
-    const name = sources.find((s) => s.id === sourceId)?.name ?? sourceId;
+    if (!this.sources.list().some((s) => s.id === sourceId)) await this.sources.reload();
+    const name = this.sources.name(sourceId);
     const t = this.t().status;
     if (result.ok) this.notices.show('ok', t.loginOk(name));
     else this.notices.show('error', t.loginFailed(name, result.message));

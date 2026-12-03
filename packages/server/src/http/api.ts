@@ -1,5 +1,5 @@
 import {
-  fieldConfigPatchSchema,
+  fieldConfigChangeSchema,
   FEATURED_SLOTS,
   lineTemplatesSchema,
   localize,
@@ -257,10 +257,11 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     return reply.type('text/plain; charset=utf-8').send(value?.text ?? '');
   });
 
-  // Settings of one level: a field id, or a field without its slot (`p1.name`); `null` removes them.
+  // Settings of one level (a field id, or a field without its slot: `p1.name`): the keys given
+  // replace the stored ones, a `null` key is removed; a `null` body removes the level.
   app.patch<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId', (request) => {
-    const patch = request.body === null ? null : parseBody(fieldConfigPatchSchema, request.body);
-    return stations.setFieldConfig(request.params.id, request.params.fieldId, patch);
+    const change = request.body === null ? null : parseBody(fieldConfigChangeSchema, request.body);
+    return stations.setFieldConfig(request.params.id, request.params.fieldId, change);
   });
 
   app.put<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId/value', (request) => {
@@ -283,22 +284,18 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   // --- Profiles ----------------------------------------------------------------------------
 
-  const profileView = (p: GameProfile, language?: Language): ProfileView => ({
-    ...p,
-    name: localize(p.displayName, language),
-  });
+  const profileView = (p: GameProfile): ProfileView => ({ ...p, name: localize(p.displayName) });
 
-  app.get<{ Querystring: LangQuery }>('/api/profiles', (request) =>
-    profiles.map((p) => profileView(p, languageOf(request.query))),
-  );
+  app.get('/api/profiles', () => profiles.map(profileView));
 
-  app.get<{ Params: IdParams; Querystring: LangQuery }>('/api/profiles/:id', (request) => {
+  app.get<{ Params: IdParams }>('/api/profiles/:id', (request) => {
     const { id } = request.params;
-    const profile = orNotFound(
-      profiles.find((p) => p.id === id),
-      msg.api.profileNotFound(id),
+    return profileView(
+      orNotFound(
+        profiles.find((p) => p.id === id),
+        msg.api.profileNotFound(id),
+      ),
     );
-    return profileView(profile, languageOf(request.query));
   });
 }
 

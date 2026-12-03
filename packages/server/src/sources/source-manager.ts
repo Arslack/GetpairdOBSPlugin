@@ -3,9 +3,11 @@ import {
   computeRoundTimer,
   msg,
   isLoginError,
+  SECRET_MASK,
   sourceSchema,
   type PollingSettings,
   type BrowserLoginOutcome,
+  type ConnectionTestResult,
   type RoundTimer,
   type Source,
   type SourceState,
@@ -13,12 +15,7 @@ import {
 } from '@texte-distant/shared';
 import type { BrowserLoginService } from '../browser/login.js';
 import type { ProviderRegistry, RegisteredProvider } from '../providers/registry.js';
-import {
-  ProviderError,
-  type ConnectionTestResult,
-  type ProviderDeps,
-  type ProviderInstance,
-} from '../providers/types.js';
+import { ProviderError, type ProviderDeps, type ProviderInstance } from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
 import {
@@ -32,9 +29,6 @@ import {
   withoutUndefined,
 } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
-
-/** What the API shows instead of a stored secret. */
-export const SECRET_MASK = '••••';
 
 /** Source management failure; see `UserError`. */
 export class SourceError extends UserError {

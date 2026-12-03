@@ -54,15 +54,15 @@ describe('Live', () => {
     live.watch('main');
     live.start();
     const socket = connect();
-    const changes: (readonly string[])[] = [];
-    live.changes.subscribe((ids) => changes.push(ids));
     socket.receive({
       type: 'snapshot',
       stationId: 'main',
       values: { 'tournament.name': value('Open') },
       prompts: [{ kind: 'newRound', slotId: 'A' }],
       slots: [],
+      apiValues: { 'tournament.name': 'Open' },
     });
+    socket.receive({ type: 'apiValues', stationId: 'main', values: { 'round.number': '3' } });
     socket.receive({ type: 'values', stationId: 'main', values: { 'round.number': value('3') } });
     socket.receive({ type: 'values', stationId: 'other', values: { 'round.number': value('9') } });
     socket.receive({
@@ -83,7 +83,7 @@ describe('Live', () => {
 
     expect(live.values()).toEqual({ 'tournament.name': value('Open'), 'round.number': value('3') });
     expect(live.prompts()).toEqual([{ kind: 'requiredField', fieldId: 'x' }]);
-    expect(changes).toEqual([['tournament.name'], ['round.number']]);
+    expect(live.apiValues()).toEqual({ 'tournament.name': 'Open', 'round.number': '3' });
   });
 
   it('follows Source states and station lists', () => {

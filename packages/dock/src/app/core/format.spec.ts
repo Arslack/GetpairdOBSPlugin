@@ -73,7 +73,10 @@ describe('targets', () => {
       'featured:3',
       'table:1',
     ]);
-    expect(keys({ kind: 'table', table: '7' })).toContain('table:7');
+    expect(targetChoices(t, tables, { kind: 'table', table: '7' }).at(-1)).toEqual({
+      key: 'table:7',
+      label: 'Table 7',
+    });
     expect(keys({ kind: 'table', table: '1' }).filter((k) => k === 'table:1')).toHaveLength(1);
   });
 });

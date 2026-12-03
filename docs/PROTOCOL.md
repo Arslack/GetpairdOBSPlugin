@@ -110,24 +110,21 @@ corps garde sa valeur.
 
 ### Champs
 
-| Méthode et chemin                              | Corps / réponse                                                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/stations/:id/fields?lang=`           | Catalogue : `{ id, label, slotId, value, apiValue, config }` par champ ; `apiValue` est la valeur du site                         |
-| `GET /api/stations/:id/fields/:field`          | Texte brut affiché (`text/plain`), pratique pour tester                                                                           |
-| `PATCH /api/stations/:id/fields/:field`        | Réglages d'un niveau (`mode`, `defaultValue`, `fallback`…) ; `null` les retire. `:field` peut être un champ sans slot (`p1.name`) |
-| `PUT /api/stations/:id/fields/:field/value`    | `{ text }` : valeur manuelle                                                                                                      |
-| `DELETE /api/stations/:id/fields/:field/value` | Retour au réglage précédent                                                                                                       |
-| `POST /api/stations/:id/fields/:field/answer`  | `{ text }` : réponse à une demande de saisie → 204                                                                                |
+| Méthode et chemin                              | Corps / réponse                                                                                                                                                                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/stations/:id/fields?lang=`           | Catalogue : `{ id, label, slotId, value, apiValue, config }` par champ ; `apiValue` est la valeur du site, `?lang=fr` ou `en` les libellés dans une autre langue que celle du serveur                                                           |
+| `GET /api/stations/:id/fields/:field`          | Texte brut affiché (`text/plain`), pratique pour tester                                                                                                                                                                                         |
+| `PATCH /api/stations/:id/fields/:field`        | Réglages d'un niveau (`mode`, `defaultValue`, `fallback`…) : les clés données remplacent les leurs, une clé à `null` est retirée, les autres sont gardées ; un corps `null` retire le niveau. `:field` peut être un champ sans slot (`p1.name`) |
+| `PUT /api/stations/:id/fields/:field/value`    | `{ text }` : valeur manuelle                                                                                                                                                                                                                    |
+| `DELETE /api/stations/:id/fields/:field/value` | Retour au réglage précédent                                                                                                                                                                                                                     |
+| `POST /api/stations/:id/fields/:field/answer`  | `{ text }` : réponse à une demande de saisie → 204                                                                                                                                                                                              |
 
 ### Profils
 
-| Méthode et chemin   | Réponse                                             |
-| ------------------- | --------------------------------------------------- |
-| `GET /api/profiles` | Liste ; `name` est le nom dans la langue du serveur |
-
-`?lang=fr` ou `?lang=en` (catalogue des champs, profils) donne les libellés dans une autre langue
-que celle du serveur : le dock l'utilise pour parler la langue choisie dans ses Paramètres.
-| `GET /api/profiles/:id` | Profil |
+| Méthode et chemin       | Réponse                                             |
+| ----------------------- | --------------------------------------------------- |
+| `GET /api/profiles`     | Liste ; `name` est le nom dans la langue du serveur |
+| `GET /api/profiles/:id` | Profil                                              |
 
 ## 3. WebSocket `/ws`
 
@@ -168,8 +165,9 @@ Ensuite, seuls les changements sont envoyés.
 | `type`         | Destinataires         | Contenu                                                                                         |
 | -------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
 | `welcome`      | tous                  | `serverVersion`, `protocolVersion`                                                              |
-| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`                                               |
+| `snapshot`     | tous                  | `stationId`, `values` ; dock : `prompts`, `slots`, `apiValues`                                  |
 | `values`       | plugin, dock du poste | `stationId`, `values` : uniquement les champs qui ont changé                                    |
+| `apiValues`    | dock du poste         | `stationId`, `values` : valeurs du site qui ont changé (`null` : aucune)                        |
 | `prompt`       | dock du poste         | `stationId`, `prompt` : saisie demandée à l'opérateur                                           |
 | `promptClosed` | dock du poste         | `stationId`, `prompt` : demande devenue inutile                                                 |
 | `slots`        | dock du poste         | `stationId`, `slots` : match suivi par chaque slot                                              |

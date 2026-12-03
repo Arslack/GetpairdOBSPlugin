@@ -18,7 +18,10 @@ export interface ApiErrorBody {
   error: { code: string; message: string };
 }
 
-/** A Source as the API shows it: secrets masked (`••••` when stored, `''` otherwise). */
+/** Shown instead of a stored secret; sent back unchanged, it means "keep the stored one". */
+export const SECRET_MASK = '••••';
+
+/** A Source as the API shows it: secrets masked (`SECRET_MASK` when stored, `''` otherwise). */
 export interface SourceView extends Source {
   secrets: Record<string, string>;
   state: SourceState | null;

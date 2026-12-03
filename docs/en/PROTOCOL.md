@@ -110,24 +110,21 @@ keeps its value.
 
 ### Fields
 
-| Method and path                                | Body / answer                                                                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/stations/:id/fields?lang=`           | Catalogue: `{ id, label, slotId, value, apiValue, config }` per field; `apiValue` is the site value                                |
-| `GET /api/stations/:id/fields/:field`          | Displayed raw text (`text/plain`), handy for tests                                                                                 |
-| `PATCH /api/stations/:id/fields/:field`        | Settings of one level (`mode`, `defaultValue`, `fallback`…); `null` removes them. `:field` can be a field without slot (`p1.name`) |
-| `PUT /api/stations/:id/fields/:field/value`    | `{ text }`: manual value                                                                                                           |
-| `DELETE /api/stations/:id/fields/:field/value` | Back to the previous setting                                                                                                       |
-| `POST /api/stations/:id/fields/:field/answer`  | `{ text }`: answer to an input request → 204                                                                                       |
+| Method and path                                | Body / answer                                                                                                                                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/stations/:id/fields?lang=`           | Catalogue: `{ id, label, slotId, value, apiValue, config }` per field; `apiValue` is the site value, `?lang=fr` or `en` gives the labels in another language than the server's                                              |
+| `GET /api/stations/:id/fields/:field`          | Displayed raw text (`text/plain`), handy for tests                                                                                                                                                                          |
+| `PATCH /api/stations/:id/fields/:field`        | Settings of one level (`mode`, `defaultValue`, `fallback`…): the keys given replace theirs, a `null` key is removed, the others are kept; a `null` body removes the level. `:field` can be a field without slot (`p1.name`) |
+| `PUT /api/stations/:id/fields/:field/value`    | `{ text }`: manual value                                                                                                                                                                                                    |
+| `DELETE /api/stations/:id/fields/:field/value` | Back to the previous setting                                                                                                                                                                                                |
+| `POST /api/stations/:id/fields/:field/answer`  | `{ text }`: answer to an input request → 204                                                                                                                                                                                |
 
 ### Profiles
 
-| Method and path     | Answer                                          |
-| ------------------- | ----------------------------------------------- |
-| `GET /api/profiles` | List; `name` is the name in the server language |
-
-`?lang=fr` or `?lang=en` (field catalogue, profiles) gives the labels in another language than
-the server's: the dock uses it to speak the language chosen in its Settings.
-| `GET /api/profiles/:id` | Profile |
+| Method and path         | Answer                                          |
+| ----------------------- | ----------------------------------------------- |
+| `GET /api/profiles`     | List; `name` is the name in the server language |
+| `GET /api/profiles/:id` | Profile                                         |
 
 ## 3. WebSocket `/ws`
 
@@ -168,8 +165,9 @@ Afterwards, only the changes are sent.
 | `type`         | Recipients                  | Contents                                                                                      |
 | -------------- | --------------------------- | --------------------------------------------------------------------------------------------- |
 | `welcome`      | all                         | `serverVersion`, `protocolVersion`                                                            |
-| `snapshot`     | all                         | `stationId`, `values`; dock: `prompts`, `slots`                                               |
+| `snapshot`     | all                         | `stationId`, `values`; dock: `prompts`, `slots`, `apiValues`                                  |
 | `values`       | plugin, dock of the station | `stationId`, `values`: only the fields that changed                                           |
+| `apiValues`    | dock of the station         | `stationId`, `values`: site values that changed (`null`: none)                                |
 | `prompt`       | dock of the station         | `stationId`, `prompt`: input asked of the operator                                            |
 | `promptClosed` | dock of the station         | `stationId`, `prompt`: request no longer needed                                               |
 | `slots`        | dock of the station         | `stationId`, `slots`: match followed by each slot                                             |

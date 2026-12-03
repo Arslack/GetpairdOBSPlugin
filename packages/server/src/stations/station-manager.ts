@@ -2,10 +2,12 @@ import { EventEmitter } from 'node:events';
 import {
   AUTO_PROFILE,
   fieldConfigPatchSchema,
+  promptKey,
   msg,
   selectProfile,
   slotSchema,
   stationSchema,
+  type FieldConfigChange,
   type FieldDetail,
   type FieldConfigPatch,
   type FieldInfo,
@@ -60,6 +62,8 @@ export interface StationManagerEvents {
   stations: [stations: readonly Station[]];
   /** Only the values that changed. */
   values: [stationId: string, values: Record<string, FieldValue>];
+  /** Only the site values that changed (dock "API" column). */
+  apiValues: [stationId: string, values: Record<string, string | null>];
   prompt: [stationId: string, prompt: StationPrompt];
   /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
   promptClosed: [stationId: string, prompt: StationPrompt];
@@ -93,7 +97,7 @@ interface Runtime {
   /** Value read from the site for each field at the last computation (dock "API" column). */
   apiValues: Map<string, string | null>;
   answers: Map<string, string>;
-  /** Prompts currently open (`field:<id>`, `round:<slot>`), each emitted once. */
+  /** Prompts currently open, by `promptKey`, each emitted once. */
   prompts: Map<string, StationPrompt>;
   /** Rendered lists of the last snapshot: only a new snapshot or new settings re-render them. */
   lists: { key: readonly unknown[]; values: Map<string, string | null> } | null;
@@ -114,7 +118,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   /** Stations are immutable (replaced on change): their object is the cache key. */
   private readonly catalogs = new WeakMap<
     Station,
-    { profile: GameProfile; language: Language; catalog: FieldInfo[] }
+    { profile: GameProfile; byLanguage: Map<Language, FieldInfo[]> }
   >();
   private readonly statuses = new Map<string, SourceStatus>();
   private readonly now: () => Date;
@@ -185,11 +189,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const profile = this.profileFor(station);
     const rt = this.existingRuntime(stationId);
     const format = this.formatOf(station, rt);
-    const catalog =
-      language === getLanguage()
-        ? this.catalogFor(profile, station)
-        : buildCatalog(profile, station, language);
-    return catalog.map((field) => ({
+    return this.catalogFor(profile, station, language).map((field) => ({
       ...field,
       value: rt.values.get(field.id) ?? null,
       apiValue: rt.apiValues.get(field.id) ?? null,
@@ -208,6 +208,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   values(stationId: string): Record<string, FieldValue> {
     return Object.fromEntries(this.existingRuntime(stationId).values);
+  }
+
+  apiValues(stationId: string): Record<string, string | null> {
+    return Object.fromEntries(this.existingRuntime(stationId).apiValues);
   }
 
   slotStatus(stationId: string): SlotStatus[] {
@@ -326,14 +330,25 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   // --- Fields ----------------------------------------------------------------------------
 
-  /** Settings of one level (`p1.name` for every slot, or a full field id); `null` removes them. */
+  /**
+   * Changes the settings of one level (`p1.name` for every slot, or a full field id): the keys
+   * given replace the stored ones, a `null` key is removed, the others are kept; `null` removes
+   * the whole level.
+   */
   async setFieldConfig(
     stationId: string,
     key: string,
-    patch: FieldConfigPatch | null,
+    change: FieldConfigChange | null,
   ): Promise<Station> {
     const station = this.checkFieldKey(stationId, key);
-    const value = patch === null ? null : parse(fieldConfigPatchSchema, patch);
+    const merged = { ...station.fields[key], ...change };
+    const value =
+      change === null
+        ? null
+        : parse(
+            fieldConfigPatchSchema,
+            Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== null)),
+          );
     if (value?.override !== undefined && !isStationField(this.profileFor(station), station, key)) {
       // A typed value belongs to one displayed field, never to a whole level.
       throw new StationError(msg.stations.overrideNeedsField(key));
@@ -414,12 +429,15 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       dirty = true;
     }
     const changed: Record<string, FieldValue> = {};
+    const apiValues = new Map<string, string | null>();
+    const apiChanged: Record<string, string | null> = {};
     const catalog = this.catalogFor(profile, station);
     for (const { id, slotId } of catalog) {
       const slot = slotId === null ? undefined : station.slots.find((s) => s.id === slotId);
       const last = rt.values.get(id) ?? null;
       const apiValue = ctx === null ? null : (rt.lists?.values.get(id) ?? extractValue(id, ctx));
-      rt.apiValues.set(id, apiValue);
+      apiValues.set(id, apiValue);
+      if (rt.apiValues.get(id) !== apiValue) apiChanged[id] = apiValue;
       const { value, needsInput } = resolveField({
         config: effectiveConfig(id, profile, station, format),
         apiAvailable:
@@ -439,22 +457,20 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
         // The timer is recomputed from the snapshot: no need to save it every second.
         if (id !== TIMER_FIELD) dirty = true;
       }
-      this.setPrompt(station.id, rt, `field:${id}`, needsInput, {
-        kind: 'requiredField',
-        fieldId: id,
-      });
+      this.setPrompt(station.id, rt, needsInput, { kind: 'requiredField', fieldId: id });
     }
+    rt.apiValues = apiValues; // fields gone from the catalogue go with the old map
     const ids = new Set(catalog.map((f) => f.id));
     for (const id of [...rt.values.keys()]) if (!ids.has(id)) rt.values.delete(id);
-    for (const id of [...rt.apiValues.keys()]) if (!ids.has(id)) rt.apiValues.delete(id);
-    for (const key of [...rt.prompts.keys()]) {
-      if (key.startsWith('field:') && !ids.has(key.slice('field:'.length))) {
+    for (const [key, prompt] of [...rt.prompts]) {
+      if (prompt.kind === 'requiredField' && !ids.has(prompt.fieldId)) {
         this.closePrompt(station.id, rt, key);
       }
     }
 
     if (slotsChanged) this.emit('slots', station.id, slotStatuses(rt));
     if (Object.keys(changed).length > 0) this.emit('values', station.id, changed);
+    if (Object.keys(apiChanged).length > 0) this.emit('apiValues', station.id, apiChanged);
     if (dirty) this.persist(station.id, rt);
   }
 
@@ -499,30 +515,22 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       pairings.set(slot.id, pairing);
       if (prev === undefined || !sameSlot(prev, next)) changed = true;
       rt.slots.set(slot.id, next);
-      this.setPrompt(station.id, rt, `round:${slot.id}`, next.awaitingChoice, {
-        kind: 'newRound',
-        slotId: slot.id,
-      });
+      this.setPrompt(station.id, rt, next.awaitingChoice, { kind: 'newRound', slotId: slot.id });
     }
     for (const id of [...rt.slots.keys()]) {
       if (!station.slots.some((s) => s.id === id)) {
         // A slot created later with the same id must not inherit the answers of this one.
         this.forgetSlot(station.id, rt, id);
         rt.slots.delete(id);
-        this.closePrompt(station.id, rt, `round:${id}`);
+        this.closePrompt(station.id, rt, promptKey({ kind: 'newRound', slotId: id }));
         changed = true;
       }
     }
     return { pairings, changed };
   }
 
-  private setPrompt(
-    stationId: string,
-    rt: Runtime,
-    key: string,
-    open: boolean,
-    prompt: StationPrompt,
-  ): void {
+  private setPrompt(stationId: string, rt: Runtime, open: boolean, prompt: StationPrompt): void {
+    const key = promptKey(prompt);
     if (!open) {
       this.closePrompt(stationId, rt, key);
     } else if (!rt.prompts.has(key)) {
@@ -543,8 +551,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const prefix = slotPrefix(slotId);
     for (const id of [...rt.values.keys()]) if (id.startsWith(prefix)) rt.values.delete(id);
     for (const id of [...rt.answers.keys()]) if (id.startsWith(prefix)) rt.answers.delete(id);
-    for (const key of [...rt.prompts.keys()]) {
-      if (key.startsWith(`field:${prefix}`)) this.closePrompt(stationId, rt, key);
+    for (const [key, prompt] of [...rt.prompts]) {
+      if (prompt.kind === 'requiredField' && prompt.fieldId.startsWith(prefix)) {
+        this.closePrompt(stationId, rt, key);
+      }
     }
   }
 
@@ -575,12 +585,22 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     };
   }
 
-  /** Field catalogue, rebuilt only when the station, profile or language changes. */
-  private catalogFor(profile: GameProfile, station: Station): FieldInfo[] {
-    const cached = this.catalogs.get(station);
-    if (cached?.profile === profile && cached.language === getLanguage()) return cached.catalog;
-    const catalog = buildCatalog(profile, station);
-    this.catalogs.set(station, { profile, language: getLanguage(), catalog });
+  /** Field catalogue in `language`, rebuilt only when the station or profile changes. */
+  private catalogFor(
+    profile: GameProfile,
+    station: Station,
+    language: Language = getLanguage(),
+  ): FieldInfo[] {
+    let cached = this.catalogs.get(station);
+    if (cached?.profile !== profile) {
+      cached = { profile, byLanguage: new Map() };
+      this.catalogs.set(station, cached);
+    }
+    let catalog = cached.byLanguage.get(language);
+    if (catalog === undefined) {
+      catalog = buildCatalog(profile, station, language);
+      cached.byLanguage.set(language, catalog);
+    }
     return catalog;
   }
 

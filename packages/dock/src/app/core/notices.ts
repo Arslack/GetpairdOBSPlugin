@@ -18,6 +18,11 @@ export class Notices {
     setTimeout(() => this.dismiss(notice.id), durationMs);
   }
 
+  /** Waits for a request; `false` when it failed (the failure is shown here). */
+  async run(request: Promise<unknown>): Promise<boolean> {
+    return (await this.attempt(request.then(() => true))) === true;
+  }
+
   /** Waits for a request; a failure is shown here and gives `undefined`. */
   async attempt<T>(request: Promise<T>): Promise<T | undefined> {
     try {

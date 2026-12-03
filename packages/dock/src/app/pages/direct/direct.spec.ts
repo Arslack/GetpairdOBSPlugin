@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -39,7 +40,7 @@ const field = (id: string, slotId: string | null): FieldDetail => ({
 
 describe('Direct', () => {
   let sockets: FakeSocket[];
-  const api = {
+  const apiMock = {
     fields: vi.fn(async () => [field('tournament.name', null), field('slot.A.p1.name', 'A')]),
     tables: vi.fn(async () => []),
     sources: vi.fn(async () => []),
@@ -55,7 +56,7 @@ describe('Direct', () => {
     const fake = fakeSockets();
     sockets = fake.sockets;
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), fake.provider, { provide: Api, useValue: api }],
+      providers: [provideRouter([]), fake.provider, { provide: Api, useValue: apiMock }],
     });
   });
 
@@ -76,7 +77,7 @@ describe('Direct', () => {
 
   it('follows the first station and groups its fields', async () => {
     const page = await render();
-    expect(api.fields).toHaveBeenCalledWith('main');
+    expect(apiMock.fields).toHaveBeenCalledWith('main');
     const tables = page.querySelectorAll('td-field-table');
     expect(tables).toHaveLength(2);
     expect(tables[1]?.textContent).toContain('slot.A.p1.name');
@@ -87,17 +88,32 @@ describe('Direct', () => {
     expect(socketAt(sockets, 1).sent[0]).toMatchObject({ type: 'hello', stationId: 'main' });
   });
 
-  it('keeps the other settings of the field when one changes', async () => {
+  it('sends only the setting that changes', async () => {
     const page = await render();
     const select = page.querySelectorAll('td-field-table')[1]?.querySelector('select');
     if (!select) throw new Error('no mode select');
     select.value = 'API';
     select.dispatchEvent(new Event('change'));
-    expect(api.patchField).toHaveBeenCalledWith('main', 'slot.A.p1.name', {
-      defaultValue: 'TBD',
-      override: 'Alice',
-      mode: 'API',
+    // Only the change: the server keeps the other settings of the field.
+    expect(apiMock.patchField).toHaveBeenCalledWith('main', 'slot.A.p1.name', { mode: 'API' });
+  });
+
+  it('shows the site values as they come, without asking the fields again', async () => {
+    const page = await render();
+    const socket = socketAt(sockets, 1);
+    socket.open();
+    socket.receive({ type: 'welcome', serverVersion: '1', protocolVersion: PROTOCOL_VERSION });
+    socket.receive({
+      type: 'snapshot',
+      stationId: 'main',
+      values: {},
+      apiValues: { 'slot.A.p1.name': 'Alice Live' },
     });
+    socket.receive({ type: 'apiValues', stationId: 'main', values: { 'tournament.name': 'Open' } });
+    await TestBed.inject(ApplicationRef).whenStable();
+    const api = [...page.querySelectorAll('td.api')].map((td) => td.textContent?.trim());
+    expect(api).toEqual(['Open', 'Alice Live']);
+    expect(apiMock.fields).toHaveBeenCalledTimes(1);
   });
 
   it('offers ↺ only for a typed value, and puts a slot on air', async () => {
@@ -107,12 +123,12 @@ describe('Direct', () => {
     );
     expect(resets).toHaveLength(1);
     resets[0]?.click();
-    expect(api.resetValue).toHaveBeenCalledWith('main', 'slot.A.p1.name');
+    expect(apiMock.resetValue).toHaveBeenCalledWith('main', 'slot.A.p1.name');
 
     const onAir = [...page.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('antenne'),
     );
     onAir?.click();
-    expect(api.setLocked).toHaveBeenCalledWith('main', 'A', true);
+    expect(apiMock.setLocked).toHaveBeenCalledWith('main', 'A', true);
   });
 });

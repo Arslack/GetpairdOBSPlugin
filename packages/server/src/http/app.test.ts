@@ -473,6 +473,7 @@ describe('WebSocket', () => {
     let message = await dock.next();
     while (message.type !== 'snapshot') message = await dock.next();
     expect(Object.keys(message.values).length).toBeGreaterThan(1);
+    expect(message.apiValues?.['tournament.name']).toBeDefined();
     dock.close();
   });
 });

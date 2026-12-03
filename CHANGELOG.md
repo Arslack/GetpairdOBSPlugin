@@ -52,8 +52,13 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   de saisie), Sources, Postes (slots, modèles de ligne, jeton affiché une fois), Profils (lecture seule) et
   Paramètres (langue fr/en, session, version) ; reconnexion automatique, thèmes clair et sombre, affichage
   compact pour les docks OBS étroits ; guide `docs/DOCK.md`.
-- API : `apiValue` (valeur du site) dans le catalogue des champs, `?lang=` pour les libellés des champs et des
-  profils, `TEXTE_DISTANT_DOCK_DIR`.
+- API : valeur du site (`apiValue`) dans le catalogue des champs et envoyée aux docks par WebSocket (`apiValues`),
+  `?lang=` pour les libellés des champs, `TEXTE_DISTANT_DOCK_DIR`.
+
+### Modifié
+
+- `PATCH …/fields/:field` ne change que les réglages donnés (une clé à `null` est retirée) au lieu de remplacer
+  tout le niveau.
 
 ### Corrigé
 

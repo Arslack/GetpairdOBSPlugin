@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import {
   FALLBACKS,
   FIELD_MODES,
-  type FieldConfigPatch,
+  type FieldConfigChange,
   type FieldDetail,
   type Station,
 } from '@texte-distant/shared';
@@ -44,7 +44,7 @@ import { Notices } from '../../core/notices';
           <tr>
             <td class="name" [title]="field.id">{{ field.label }}</td>
             <td [attr.data-label]="t().direct.columns.api" class="api setting">
-              <div>{{ field.apiValue ?? t().common.none }}</div>
+              <div>{{ apiValue(field) ?? t().common.none }}</div>
             </td>
             <td class="setting" [attr.data-label]="t().direct.columns.mode">
               <select
@@ -124,11 +124,15 @@ export class FieldTable {
   /** Narrow docks show the settings columns on demand. */
   protected readonly showSettings = signal(false);
 
-  /** Changes the settings of this very field (the other settings of its level are kept). */
-  protected patch(field: FieldDetail, change: FieldConfigPatch): void {
-    const station = this.station();
-    const patch = { ...station.fields[field.id], ...change };
-    void this.notices.attempt(this.api.patchField(station.id, field.id, patch));
+  /** Live site value, else the one given with the catalogue. */
+  protected apiValue(field: FieldDetail): string | null {
+    const values = this.live.apiValues();
+    return field.id in values ? (values[field.id] ?? null) : field.apiValue;
+  }
+
+  /** Changes one setting of this very field (the server keeps the others). */
+  protected patch(field: FieldDetail, change: FieldConfigChange): void {
+    void this.notices.attempt(this.api.patchField(this.station().id, field.id, change));
   }
 
   protected setValue(field: FieldDetail, text: string): void {

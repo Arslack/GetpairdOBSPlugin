@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, InjectionToken, signal, type OnDestroy } from '@angular/core';
-import { Router } from '@angular/router';
 import {
   PROTOCOL_VERSION,
+  promptKey,
   type BrowserLoginOutcome,
   type ClientMessage,
   type FieldValue,
@@ -42,7 +42,6 @@ const FINAL_ERRORS = new Set(['PROTOCOL_VERSION', 'AUTH_FAILED']);
 @Injectable({ providedIn: 'root' })
 export class Live implements OnDestroy {
   private readonly document = inject(DOCUMENT);
-  private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly createSocket = inject(LIVE_SOCKET);
 
@@ -53,10 +52,10 @@ export class Live implements OnDestroy {
   readonly sourceStates = signal<Readonly<Record<string, SourceState>>>({});
   readonly stationId = signal<string | null>(null);
   readonly values = signal<Readonly<Record<string, FieldValue>>>({});
+  /** Values read from the site (`null`: none), for the "API" column. */
+  readonly apiValues = signal<Readonly<Record<string, string | null>>>({});
   readonly prompts = signal<readonly StationPrompt[]>([]);
   readonly slots = signal<readonly SlotStatusMessage[]>([]);
-  /** Fields whose value changed (after the snapshot), for the pages showing more details. */
-  readonly changes = new Subject<readonly string[]>();
   readonly logins = new Subject<{ sourceId: string; result: BrowserLoginOutcome }>();
 
   private socket: LiveSocket | null = null;
@@ -76,6 +75,7 @@ export class Live implements OnDestroy {
     if (stationId === this.stationId()) return;
     this.stationId.set(stationId);
     this.values.set({});
+    this.apiValues.set({});
     this.prompts.set([]);
     this.slots.set([]);
     if (this.started) this.reconnect();
@@ -164,10 +164,7 @@ export class Live implements OnDestroy {
       case 'error':
         if (FINAL_ERRORS.has(message.code)) {
           this.failure.set({ code: message.code, message: message.message });
-          if (message.code === 'AUTH_FAILED') {
-            this.session.set(null);
-            void this.router.navigate(['/login']);
-          }
+          if (message.code === 'AUTH_FAILED') this.session.expire();
         } else if (message.code === 'STATION_NOT_FOUND') {
           this.watch(null); // removed meanwhile: carry on without a station
         }
@@ -187,22 +184,21 @@ export class Live implements OnDestroy {
     switch (message.type) {
       case 'snapshot':
         this.values.set(message.values);
+        this.apiValues.set(message.apiValues ?? {});
         this.prompts.set(message.prompts ?? []);
         this.slots.set(message.slots ?? []);
-        this.changes.next(Object.keys(message.values));
         return;
       case 'values':
         this.values.update((values) => ({ ...values, ...message.values }));
-        this.changes.next(Object.keys(message.values));
+        return;
+      case 'apiValues':
+        this.apiValues.update((values) => ({ ...values, ...message.values }));
         return;
       case 'prompt':
-        this.prompts.update((prompts) => [
-          ...prompts.filter((p) => !samePrompt(p, message.prompt)),
-          message.prompt,
-        ]);
+        this.prompts.update((prompts) => [...without(prompts, message.prompt), message.prompt]);
         return;
       case 'promptClosed':
-        this.prompts.update((prompts) => prompts.filter((p) => !samePrompt(p, message.prompt)));
+        this.prompts.update((prompts) => without(prompts, message.prompt));
         return;
       case 'slots':
         this.slots.set(message.slots);
@@ -211,8 +207,7 @@ export class Live implements OnDestroy {
   }
 }
 
-export function samePrompt(a: StationPrompt, b: StationPrompt): boolean {
-  if (a.kind === 'requiredField' && b.kind === 'requiredField') return a.fieldId === b.fieldId;
-  if (a.kind === 'newRound' && b.kind === 'newRound') return a.slotId === b.slotId;
-  return false;
+function without(prompts: readonly StationPrompt[], prompt: StationPrompt): StationPrompt[] {
+  const key = promptKey(prompt);
+  return prompts.filter((p) => promptKey(p) !== key);
 }

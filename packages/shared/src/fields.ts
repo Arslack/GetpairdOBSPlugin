@@ -30,6 +30,19 @@ export const fieldConfigPatchSchema = fieldConfigSchema.partial().extend({
 });
 export type FieldConfigPatch = z.output<typeof fieldConfigPatchSchema>;
 
+/**
+ * Change of one level of settings (`PATCH …/fields/:field`): the keys given replace the stored
+ * ones, `null` removes a key, the others are kept.
+ */
+export const fieldConfigChangeSchema = z.object({
+  mode: fieldConfigSchema.shape.mode.nullable().optional(),
+  manualValue: fieldConfigSchema.shape.manualValue.nullable().optional(),
+  defaultValue: fieldConfigSchema.shape.defaultValue.nullable().optional(),
+  fallback: fieldConfigSchema.shape.fallback.nullable().optional(),
+  override: z.string().nullable().optional(),
+});
+export type FieldConfigChange = z.output<typeof fieldConfigChangeSchema>;
+
 export const DEFAULT_FIELD_CONFIG: FieldConfig = {
   mode: 'API',
   manualValue: '',
@@ -88,3 +101,8 @@ export interface FieldInfo {
 /** Something the operator has to answer in the dock. */
 export type StationPrompt =
   { kind: 'requiredField'; fieldId: string } | { kind: 'newRound'; slotId: string };
+
+/** Identity of a prompt (`field:<id>`, `round:<slot>`): one open prompt per key. */
+export function promptKey(prompt: StationPrompt): string {
+  return prompt.kind === 'requiredField' ? `field:${prompt.fieldId}` : `round:${prompt.slotId}`;
+}

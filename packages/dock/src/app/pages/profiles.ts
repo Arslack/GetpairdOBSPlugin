@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import type { ProfileView } from '@texte-distant/shared';
+import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
+import { localizePreset, type ProfileView } from '@texte-distant/shared';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Notices } from '../core/notices';
@@ -14,7 +14,7 @@ import { Notices } from '../core/notices';
     @for (profile of profiles(); track profile.id) {
       <section class="card">
         <h2>
-          {{ profile.name }} <span class="muted">({{ profile.id }})</span>
+          {{ i18n.localize(profile.displayName) }} <span class="muted">({{ profile.id }})</span>
         </h2>
         <dl class="facts">
           <dt>{{ t().profiles.games }}</dt>
@@ -46,30 +46,26 @@ import { Notices } from '../core/notices';
     }
   `,
 })
-export class Profiles {
+export class Profiles implements OnInit {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   private readonly api = inject(Api);
   private readonly notices = inject(Notices);
   protected readonly profiles = signal<ProfileView[]>([]);
 
-  constructor() {
-    effect(() => {
-      this.i18n.language(); // names in the dock language
-      void this.notices.attempt(this.api.profiles()).then((profiles) => {
-        if (profiles !== undefined) this.profiles.set(profiles);
-      });
-    });
+  async ngOnInit(): Promise<void> {
+    const profiles = await this.notices.attempt(this.api.profiles());
+    if (profiles !== undefined) this.profiles.set(profiles);
   }
 
   protected presets(profile: ProfileView): { field: string; text: string }[] {
     const t = this.t().direct;
     return Object.entries(profile.fieldPresets).map(([field, preset]) => {
+      const { mode, defaultValue, fallback } = localizePreset(preset, this.i18n.language());
       const parts: string[] = [];
-      if (preset.mode !== undefined) parts.push(t.modes[preset.mode]);
-      if (preset.defaultValue !== undefined)
-        parts.push(`« ${this.i18n.localize(preset.defaultValue)} »`);
-      if (preset.fallback !== undefined) parts.push(t.fallbacks[preset.fallback]);
+      if (mode !== undefined) parts.push(t.modes[mode]);
+      if (defaultValue !== undefined) parts.push(`"${defaultValue}"`);
+      if (fallback !== undefined) parts.push(t.fallbacks[fallback]);
       return { field, text: parts.join(', ') };
     });
   }

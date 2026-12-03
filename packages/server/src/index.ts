@@ -2,7 +2,7 @@ import { msg } from '@texte-distant/shared';
 import { BrowserLoginService } from './browser/login.js';
 import { buildApp } from './http/app.js';
 import { DockAuth } from './http/dock-auth.js';
-import { isOpenToNetwork, readServerSettings } from './http/settings.js';
+import { DEFAULT_HOST, isOpenToNetwork, readServerSettings } from './http/settings.js';
 import { initLanguage } from './language.js';
 import { loadProfiles } from './profiles/loader.js';
 import { createDefaultRegistry } from './providers/registry.js';
@@ -60,7 +60,7 @@ async function main(): Promise<number> {
   }
 
   const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
-  const url = `http://${shownHost === '0.0.0.0' ? '127.0.0.1' : shownHost}:${settings.port}`;
+  const url = `http://${shownHost === '0.0.0.0' ? DEFAULT_HOST : shownHost}:${settings.port}`;
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
   console.log(msg.server.dockAt(`${url}/dock/`));
   const open = isOpenToNetwork(settings.host);

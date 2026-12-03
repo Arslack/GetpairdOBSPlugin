@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
-import { Router } from '@angular/router';
 import {
   LANGUAGES,
   PROTOCOL_VERSION,
@@ -54,7 +53,6 @@ export class Settings implements OnInit {
   protected readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly live = inject(Live);
-  private readonly router = inject(Router);
   protected readonly languages = LANGUAGES;
   protected readonly protocolVersion = PROTOCOL_VERSION;
   protected readonly version = signal<VersionInfo | null>(null);
@@ -69,8 +67,7 @@ export class Settings implements OnInit {
 
   protected async logout(): Promise<void> {
     await this.api.logout().catch(() => undefined);
-    this.session.set(null);
+    this.session.expire();
     this.live.reconnect();
-    void this.router.navigate(['/login']);
   }
 }

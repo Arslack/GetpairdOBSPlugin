@@ -9,17 +9,19 @@ import {
 import { FormsModule } from '@angular/forms';
 import {
   FEATURED_SLOTS,
+  lineTemplatesSchema,
   templatesFor,
   type FeaturedSlot,
   type Slot,
-  type SourceView,
   type Station,
   type StationTemplates,
 } from '@texte-distant/shared';
 import { Api } from '../core/api';
+import { targetLabel } from '../core/format';
 import { I18n } from '../core/i18n';
 import { Live } from '../core/live';
 import { Notices } from '../core/notices';
+import { SourceList } from '../core/sources';
 
 /** Slot being added (`isNew`) or edited. */
 interface SlotDraft {
@@ -117,8 +119,8 @@ interface ShownToken {
             </span>
           </div>
         }
-        @if (slotDraft()?.stationId === station.id) {
-          @let draft = slotDraft()!;
+        @let draft = slotDraft();
+        @if (draft?.stationId === station.id && draft) {
           <form class="form card" (ngSubmit)="saveSlot(draft)">
             <div class="row">
               <label>
@@ -178,7 +180,7 @@ interface ShownToken {
           <p class="hint">{{ t().stations.templatesHint }}</p>
           @for (key of templateKeys; track key) {
             <label>
-              {{ templateLabel()[key] }}
+              {{ t().stations.templateLabels[key] }}
               <input
                 [value]="station.templates[key] ?? ''"
                 [placeholder]="defaults()[key]"
@@ -205,33 +207,22 @@ export class Stations implements OnInit {
   private readonly api = inject(Api);
   private readonly notices = inject(Notices);
   protected readonly featured = FEATURED_SLOTS;
-  protected readonly templateKeys = ['pairing', 'pairingBye', 'standing'] as const;
-  protected readonly sources = signal<readonly SourceView[]>([]);
+  protected readonly templateKeys = lineTemplatesSchema.keyof().options;
+  private readonly sourceList = inject(SourceList);
+  protected readonly sources = this.sourceList.list;
   protected readonly token = signal<ShownToken | null>(null);
   protected readonly slotDraft = signal<SlotDraft | null>(null);
   protected readonly defaults = computed(() => templatesFor({}, this.i18n.language()));
-  protected readonly templateLabel = computed(() => {
-    const t = this.t().stations;
-    return {
-      pairing: t.templatePairing,
-      pairingBye: t.templatePairingBye,
-      standing: t.templateStanding,
-    };
-  });
   protected newName = '';
   protected newSource = '';
 
   async ngOnInit(): Promise<void> {
-    const sources = await this.notices.attempt(this.api.sources());
-    this.sources.set(sources ?? []);
-    this.newSource = sources?.[0]?.id ?? '';
+    await this.sourceList.reload();
+    this.newSource = this.sources()[0]?.id ?? '';
   }
 
   protected targetText(slot: Slot): string {
-    const target = slot.target;
-    return target.kind === 'featured'
-      ? this.t().direct.featured(target.n)
-      : `${this.t().stations.targetTable} ${target.table}`;
+    return targetLabel(this.t(), slot.target);
   }
 
   protected async create(): Promise<void> {
@@ -303,8 +294,8 @@ export class Stations implements OnInit {
   }
 
   protected async copy(text: string): Promise<void> {
-    const copied = await this.notices.attempt(navigator.clipboard.writeText(text).then(() => true));
-    if (copied) this.notices.show('ok', this.t().common.copied);
+    if (await this.notices.run(navigator.clipboard.writeText(text)))
+      this.notices.show('ok', this.t().common.copied);
   }
 }
 

@@ -1,17 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { Router } from '@angular/router';
 import type {
   ApiErrorBody,
   ConnectionTestResult,
   CreatedStation,
-  FieldConfigPatch,
+  FieldConfigChange,
   FieldDetail,
   ProfileView,
   SlotTarget,
   SourceView,
   Station,
-  StationLiveState,
   StationTemplates,
   TableInfo,
   VersionInfo,
@@ -45,14 +43,12 @@ export interface SlotInput {
   label?: string;
   target?: SlotTarget;
   onNewRound?: 'keep' | 'prompt';
-  locked?: boolean;
 }
 
 /** REST API of the server (docs/PROTOCOL.md §2). */
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly document = inject(DOCUMENT);
-  private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly i18n = inject(I18n);
 
@@ -87,7 +83,6 @@ export class Api {
   deleteStation = (id: string) => this.request<undefined>('DELETE', `stations/${enc(id)}`);
   regenerateToken = (id: string) =>
     this.request<{ token: string }>('POST', `stations/${enc(id)}/token`);
-  stationState = (id: string) => this.request<StationLiveState>('GET', `stations/${enc(id)}/state`);
   allManual = (id: string) => this.request<Station>('POST', `stations/${enc(id)}/manual`);
 
   setSlot = (id: string, slotId: string, input: SlotInput) =>
@@ -102,8 +97,8 @@ export class Api {
 
   fields = (id: string) =>
     this.request<FieldDetail[]>('GET', `stations/${enc(id)}/fields?lang=${this.i18n.language()}`);
-  patchField = (id: string, fieldId: string, patch: FieldConfigPatch | null) =>
-    this.request<Station>('PATCH', `stations/${enc(id)}/fields/${enc(fieldId)}`, patch);
+  patchField = (id: string, fieldId: string, change: FieldConfigChange | null) =>
+    this.request<Station>('PATCH', `stations/${enc(id)}/fields/${enc(fieldId)}`, change);
   setValue = (id: string, fieldId: string, text: string) =>
     this.request<Station>('PUT', `stations/${enc(id)}/fields/${enc(fieldId)}/value`, { text });
   resetValue = (id: string, fieldId: string) =>
@@ -113,10 +108,10 @@ export class Api {
 
   // --- Profiles ----------------------------------------------------------------------------
 
-  profiles = () => this.request<ProfileView[]>('GET', `profiles?lang=${this.i18n.language()}`);
+  profiles = () => this.request<ProfileView[]>('GET', 'profiles');
 
   /** Address of the server API, next to the dock (`/dock/` → `/api/`). */
-  url(path: string): string {
+  private url(path: string): string {
     return new URL(`../api/${path}`, this.document.baseURI).href;
   }
 
@@ -139,10 +134,7 @@ export class Api {
     const data: unknown = await response.json().catch(() => null);
     if (response.ok) return data as T;
     const error = (data as ApiErrorBody | null)?.error;
-    if (response.status === 401 && error?.code === 'UNAUTHORIZED') {
-      this.session.set(null);
-      void this.router.navigate(['/login']);
-    }
+    if (response.status === 401 && error?.code === 'UNAUTHORIZED') this.session.expire();
     throw new ApiFailure(
       response.status,
       error?.code ?? 'HTTP',

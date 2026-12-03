@@ -1,9 +1,10 @@
-import type {
-  FeaturedSlot,
-  Messages,
-  SlotTarget,
-  SourceStatus,
-  TableInfo,
+import {
+  FEATURED_SLOTS,
+  slotTargetSchema,
+  type Messages,
+  type SlotTarget,
+  type SourceStatus,
+  type TableInfo,
 } from '@texte-distant/shared';
 
 type DockTexts = Messages['dock'];
@@ -42,6 +43,13 @@ export function tableLabel(t: DockTexts, table: TableInfo): string {
     : t.direct.table(number, table.p1, table.p2);
 }
 
+/** "Featured match 1", "Table 12". */
+export function targetLabel(t: DockTexts, target: SlotTarget): string {
+  return target.kind === 'featured'
+    ? t.direct.featured(target.n)
+    : t.direct.tableTarget(target.table);
+}
+
 /** Value of a target in a `<select>`: `featured:1`, `table:12`. */
 export function targetKey(target: SlotTarget): string {
   return target.kind === 'featured' ? `featured:${target.n}` : `table:${target.table}`;
@@ -49,11 +57,8 @@ export function targetKey(target: SlotTarget): string {
 
 export function parseTargetKey(key: string): SlotTarget | null {
   const [kind, value = ''] = key.split(/:(.*)/s);
-  if (kind === 'featured') {
-    const n = Number(value);
-    return n === 1 || n === 2 || n === 3 ? { kind: 'featured', n: n as FeaturedSlot } : null;
-  }
-  return kind === 'table' && value.trim() !== '' ? { kind: 'table', table: value.trim() } : null;
+  const target = kind === 'featured' ? { kind, n: Number(value) } : { kind, table: value };
+  return slotTargetSchema.safeParse(target).data ?? null;
 }
 
 /** Choices of a slot target: the featured matches, then every table of the round. */
@@ -62,18 +67,19 @@ export function targetChoices(
   tables: readonly TableInfo[],
   current: SlotTarget,
 ): { key: string; label: string }[] {
-  const choices = ([1, 2, 3] as const).map((n) => ({
-    key: `featured:${n}`,
-    label: t.direct.featured(n),
-  }));
+  const choices = FEATURED_SLOTS.map((n) => {
+    const target: SlotTarget = { kind: 'featured', n };
+    return { key: targetKey(target), label: targetLabel(t, target) };
+  });
   for (const table of tables) {
-    if (table.table !== null)
-      choices.push({ key: `table:${table.table}`, label: tableLabel(t, table) });
+    if (table.table === null) continue;
+    choices.push({
+      key: targetKey({ kind: 'table', table: table.table }),
+      label: tableLabel(t, table),
+    });
   }
   // The table followed stays choosable while it is missing from the round.
   const key = targetKey(current);
-  if (!choices.some((c) => c.key === key) && current.kind === 'table') {
-    choices.push({ key, label: t.direct.table(current.table, '?', '?') });
-  }
+  if (!choices.some((c) => c.key === key)) choices.push({ key, label: targetLabel(t, current) });
   return choices;
 }

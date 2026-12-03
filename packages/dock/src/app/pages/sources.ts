@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AUTO_PROFILE, type ProfileView, type SourceView } from '@texte-distant/shared';
+import {
+  AUTO_PROFILE,
+  MIN_POLL_INTERVAL_MS,
+  pollingSettingsSchema,
+  SECRET_MASK,
+  type ProfileView,
+  type SourceView,
+} from '@texte-distant/shared';
 import { Api, type SourceInput } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Notices } from '../core/notices';
+import { SourceList } from '../core/sources';
 import { SourceStatus } from '../ui/source-status';
 
 /** Source being created (`id: null`) or edited. */
@@ -13,7 +21,7 @@ interface SourceDraft {
   enabled: boolean;
   mode: 'live' | 'replay';
   url: string;
-  /** `••••`: keep the stored cookie. */
+  /** `SECRET_MASK`: keep the stored cookie. */
   cookie: string;
   replayFile: string;
   activeIntervalMs: number;
@@ -75,7 +83,7 @@ interface SourceDraft {
             <input
               name="active"
               type="number"
-              min="250"
+              [min]="minInterval"
               step="250"
               [(ngModel)]="draft.activeIntervalMs"
             />
@@ -85,7 +93,7 @@ interface SourceDraft {
             <input
               name="idle"
               type="number"
-              min="250"
+              [min]="minInterval"
               step="250"
               [(ngModel)]="draft.idleIntervalMs"
             />
@@ -96,7 +104,7 @@ interface SourceDraft {
           <select name="profile" [(ngModel)]="draft.profileId">
             <option [value]="auto">{{ t().sources.profileAuto }}</option>
             @for (profile of profiles(); track profile.id) {
-              <option [value]="profile.id">{{ profile.name }}</option>
+              <option [value]="profile.id">{{ i18n.localize(profile.displayName) }}</option>
             }
           </select>
         </label>
@@ -125,18 +133,21 @@ interface SourceDraft {
   `,
 })
 export class Sources implements OnInit {
-  protected readonly t = inject(I18n).t;
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly api = inject(Api);
   private readonly notices = inject(Notices);
-  protected readonly mask = '••••';
+  private readonly sourceList = inject(SourceList);
+  protected readonly sources = this.sourceList.list;
+  protected readonly mask = SECRET_MASK;
   protected readonly auto = AUTO_PROFILE;
-  protected readonly sources = signal<readonly SourceView[]>([]);
+  protected readonly minInterval = MIN_POLL_INTERVAL_MS;
   protected readonly profiles = signal<readonly ProfileView[]>([]);
   protected readonly editing = signal<SourceDraft | null>(null);
   protected readonly busy = signal(false);
 
   ngOnInit(): void {
-    void this.load();
+    void this.sourceList.reload();
     this.api.profiles().then(
       (profiles) => this.profiles.set(profiles),
       () => undefined, // the automatic profile stays choosable
@@ -145,6 +156,7 @@ export class Sources implements OnInit {
 
   protected edit(source: SourceView | null): void {
     const config = source?.config ?? {};
+    const polling = source?.polling ?? pollingSettingsSchema.parse({});
     this.editing.set({
       id: source?.id ?? null,
       name: source?.name ?? '',
@@ -153,8 +165,8 @@ export class Sources implements OnInit {
       url: text(config['url']),
       cookie: source?.secrets['cookie'] ?? '',
       replayFile: text(config['replayFile']),
-      activeIntervalMs: source?.polling.activeIntervalMs ?? 500,
-      idleIntervalMs: source?.polling.idleIntervalMs ?? 5000,
+      activeIntervalMs: polling.activeIntervalMs,
+      idleIntervalMs: polling.idleIntervalMs,
       profileId: source?.profileId ?? AUTO_PROFILE,
     });
   }
@@ -181,7 +193,7 @@ export class Sources implements OnInit {
     if (saved === undefined) return;
     this.editing.set(null);
     this.notices.show('ok', this.t().common.saved);
-    await this.load();
+    await this.sourceList.reload();
   }
 
   protected async test(source: SourceView): Promise<void> {
@@ -195,20 +207,16 @@ export class Sources implements OnInit {
   }
 
   protected async logout(source: SourceView): Promise<void> {
-    const done = await this.notices.attempt(this.api.logoutSource(source.id).then(() => true));
-    if (done) this.notices.show('ok', this.t().sources.logoutDone);
-    await this.load();
+    if (await this.notices.run(this.api.logoutSource(source.id))) {
+      this.notices.show('ok', this.t().sources.logoutDone);
+    }
+    await this.sourceList.reload();
   }
 
   protected async remove(source: SourceView): Promise<void> {
     if (!confirm(this.t().sources.deleteConfirm(source.name))) return;
-    await this.notices.attempt(this.api.deleteSource(source.id));
-    await this.load();
-  }
-
-  private async load(): Promise<void> {
-    const sources = await this.notices.attempt(this.api.sources());
-    if (sources !== undefined) this.sources.set(sources);
+    await this.notices.run(this.api.deleteSource(source.id));
+    await this.sourceList.reload();
   }
 }
 

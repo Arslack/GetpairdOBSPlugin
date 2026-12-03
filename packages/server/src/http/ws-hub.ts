@@ -60,6 +60,9 @@ export class WsHub {
         if (Object.keys(sent).length > 0) send(client, { type: 'values', stationId, values: sent });
       }
     });
+    this.listen(stations, 'apiValues', (stationId, values) =>
+      this.toDocks({ type: 'apiValues', stationId, values }, stationId),
+    );
     this.listen(stations, 'prompt', (stationId, prompt) =>
       this.toDocks({ type: 'prompt', stationId, prompt }, stationId),
     );
@@ -206,7 +209,11 @@ export class WsHub {
         stationId,
         values: visible(client, stations.values(stationId)),
         ...(client.role === 'dock'
-          ? { prompts: stations.prompts(stationId), slots: stations.slotStatus(stationId) }
+          ? {
+              prompts: stations.prompts(stationId),
+              slots: stations.slotStatus(stationId),
+              apiValues: stations.apiValues(stationId),
+            }
           : {}),
       });
     }
