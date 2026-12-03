@@ -62,6 +62,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- Dock : la fenêtre des demandes du serveur reste au centre de l'écran au lieu de s'ouvrir en bas d'une
+  longue page Direct.
 - L'arrêt d'une Source attend la fin d'un enregistrement de cookie encore en cours.
 - Un poste changé de Source repart de zéro (plus de fausse « nouvelle ronde » ni de valeurs de l'ancien tournoi).
 - « Tout passer en manuel » laisse le chronomètre tourner et ignore les listes et les valeurs vides.

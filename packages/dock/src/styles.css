@@ -362,6 +362,15 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
+/* Questions of the server stay in view, whatever the scroll of a long page. */
+dialog.prompt {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  z-index: 10;
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.35);
+}
 
 .notices {
   position: fixed;
