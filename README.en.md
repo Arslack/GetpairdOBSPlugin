@@ -12,8 +12,8 @@ The system is made of:
 2. a **web dock** to choose the followed tables and correct values by hand;
 3. an **OBS plugin** that adds a “Texte distant” (remote text) source.
 
-> 🚧 Work in progress (milestones M0 to M3: reading getpaird, Sources, stations and fields,
-> driven through the `cli` command). The full plan is in [`PLAN.md`](PLAN.md) (French).
+> 🚧 Work in progress (milestones M0 to M4: reading getpaird, Sources, stations and fields,
+> server with REST API and WebSocket, `cli` command). The full plan is in [`PLAN.md`](PLAN.md) (French).
 > Installation and user documentation will come with milestone M9; the technical documentation
 > is in [`docs/en/`](docs/en/README.md).
 
@@ -27,6 +27,9 @@ Requirements: Node.js ≥ 22 and pnpm 10 (`corepack enable`).
 ```bash
 pnpm install
 pnpm check
+pnpm --filter @texte-distant/server dev   # server on http://127.0.0.1:8787
 ```
+
+Server settings and protocol: [`docs/en/PROTOCOL.md`](docs/en/PROTOCOL.md).
 
 See [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md) (branches, commits, PRs) and [`CLAUDE.md`](CLAUDE.md) (French) for the conventions.

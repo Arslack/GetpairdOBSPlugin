@@ -43,6 +43,10 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Version anglaise : tous les textes (messages, commande `cli`, libellés des champs, dock) en français et en
   anglais, langue choisie par `TEXTE_DISTANT_LANG` ou la langue du système ; textes traduisibles dans les profils
   de jeu ; modèles de ligne par défaut selon la langue ; documentation anglaise dans `docs/en/` et `README.en.md`.
+- Serveur HTTP (Fastify) : API REST des Sources, postes, slots, champs et profils, et WebSocket `/ws` (envoi
+  de l'état puis des seuls changements, jetons de poste, ping toutes les 10 s) ; écoute sur `127.0.0.1:8787` par
+  défaut, `TEXTE_DISTANT_HOST=0.0.0.0` pour le réseau local, mot de passe du dock facultatif
+  (`TEXTE_DISTANT_DOCK_PASSWORD`) ; secrets jamais renvoyés (`••••`) ; guide `docs/PROTOCOL.md`.
 
 ### Corrigé
 

@@ -11,8 +11,8 @@ Le système se compose de :
 2. un **dock web** pour choisir les tables suivies et corriger les valeurs à la main ;
 3. un **plugin OBS** qui ajoute une source « Texte distant ».
 
-> 🚧 Projet en cours de développement (jalons M0 à M3 : lecture de getpaird, Sources, postes et
-> champs, pilotables par la commande `cli`). Le plan complet est dans [`PLAN.md`](PLAN.md).
+> 🚧 Projet en cours de développement (jalons M0 à M4 : lecture de getpaird, Sources, postes et
+> champs, serveur avec API REST et WebSocket, commande `cli`). Le plan complet est dans [`PLAN.md`](PLAN.md).
 > La documentation d'installation et d'utilisation arrivera au jalon M9 ; la documentation
 > technique est dans [`docs/`](docs/README.md).
 
@@ -26,6 +26,9 @@ Prérequis : Node.js ≥ 22 et pnpm 10 (`corepack enable`).
 ```bash
 pnpm install
 pnpm check
+pnpm --filter @texte-distant/server dev   # serveur sur http://127.0.0.1:8787
 ```
+
+Réglages du serveur et protocole : [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
 Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) (branches, commits, PR) et [`CLAUDE.md`](CLAUDE.md) pour les conventions.
