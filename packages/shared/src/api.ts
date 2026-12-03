@@ -1,0 +1,67 @@
+import type { FieldConfig, FieldInfo, FieldValue, StationPrompt } from './fields.js';
+import type { FeaturedSlot } from './models.js';
+import type { GameProfile } from './profiles.js';
+import type { SlotStatusMessage } from './protocol.js';
+import type { Source, SourceState } from './sources.js';
+import type { Station } from './stations.js';
+
+/** Answers of the REST API (docs/PROTOCOL.md §2), shared by the server and the dock. */
+
+/** `GET /api/version`. */
+export interface VersionInfo {
+  version: string;
+  protocolVersion: number;
+}
+
+/** Body of every error answer. */
+export interface ApiErrorBody {
+  error: { code: string; message: string };
+}
+
+/** A Source as the API shows it: secrets masked (`••••` when stored, `''` otherwise). */
+export interface SourceView extends Source {
+  secrets: Record<string, string>;
+  state: SourceState | null;
+  /** A browser login window can be opened ("Se connecter"). */
+  canLogin: boolean;
+}
+
+/** `POST /api/sources/:id/test`. */
+export interface ConnectionTestResult {
+  ok: boolean;
+  message: string;
+}
+
+/** A table of the current round, for the choice of a slot target. */
+export interface TableInfo {
+  pairingId: string;
+  table: string | null;
+  p1: string;
+  p2: string | null;
+  bye: boolean;
+  /** Featured slot showing this match, if any. */
+  featured: FeaturedSlot | null;
+}
+
+/** `POST /api/stations`: the token is only given here and by `POST …/token`. */
+export interface CreatedStation {
+  station: Station;
+  token: string;
+}
+
+/** `GET /api/stations/:id/state`. */
+export interface StationLiveState {
+  slots: SlotStatusMessage[];
+  prompts: StationPrompt[];
+}
+
+/** A field of the catalogue with its displayed value, the site's value and its settings. */
+export interface FieldDetail extends FieldInfo {
+  value: FieldValue | null;
+  /** Value read from the site (`null`: none, or no answer yet). */
+  apiValue: string | null;
+  config: FieldConfig;
+}
+
+/** A game profile with its name in the asked language. */
+export type ProfileView = GameProfile & { name: string };

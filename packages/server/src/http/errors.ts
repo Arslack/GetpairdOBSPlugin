@@ -58,6 +58,6 @@ export function registerErrorHandling(app: FastifyInstance): void {
   });
 }
 
-function errorBody(code: string, message: string) {
+export function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }

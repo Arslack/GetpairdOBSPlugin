@@ -1,6 +1,7 @@
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerApi, type ApiDeps } from './api.js';
+import { DEFAULT_DOCK_DIR, registerDock } from './dock-files.js';
 import { registerErrorHandling } from './errors.js';
 import { registerOriginCheck } from './origin.js';
 import { WsHub } from './ws-hub.js';
@@ -8,6 +9,8 @@ import { WsHub } from './ws-hub.js';
 export type AppDeps = ApiDeps & {
   /** Extra server names accepted in `Host` (`TEXTE_DISTANT_ALLOWED_HOSTS`). */
   allowedHosts?: readonly string[];
+  /** Folder of the dock build; `null`: not served (tests). */
+  dockDir?: string | null;
   pingIntervalMs?: number;
 };
 
@@ -25,6 +28,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerOriginCheck(app, deps.allowedHosts ?? []);
   registerApi(app, deps);
   app.get('/ws', { websocket: true }, (socket) => hub.attach(socket));
+  if (deps.dockDir !== null) await registerDock(app, deps.dockDir ?? DEFAULT_DOCK_DIR);
 
   hub.start();
   app.addHook('onClose', async () => hub.stop());

@@ -10,6 +10,8 @@ export interface ServerSettings {
   dockPassword: string | null;
   /** Server names accepted in `Host` besides IP addresses, `localhost` and this PC's name. */
   allowedHosts: string[];
+  /** Folder of the dock build (`TEXTE_DISTANT_DOCK_DIR`); `undefined`: the one of the repository. */
+  dockDir: string | undefined;
 }
 
 export const DEFAULT_HOST = '127.0.0.1';
@@ -32,7 +34,8 @@ export function readServerSettings(env: NodeJS.ProcessEnv = process.env): Server
     .split(',')
     .map((name) => name.trim().toLowerCase())
     .filter((name) => name !== '');
-  return { host, port, dockPassword, allowedHosts };
+  const dockDir = env['TEXTE_DISTANT_DOCK_DIR']?.trim() || undefined;
+  return { host, port, dockPassword, allowedHosts, dockDir };
 }
 
 /** The server answers other PCs (not only this one). */

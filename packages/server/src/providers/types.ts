@@ -1,4 +1,5 @@
 import type {
+  ConnectionTestResult,
   ProviderErrorCode,
   ProviderErrorInfo,
   TournamentSnapshot,
@@ -32,10 +33,7 @@ export interface ProviderDeps {
   now: () => Date;
 }
 
-export interface ConnectionTestResult {
-  ok: boolean;
-  message: string;
-}
+export type { ConnectionTestResult };
 
 /** A configured provider, polled by one Source (PLAN.md §8). */
 export interface ProviderInstance {

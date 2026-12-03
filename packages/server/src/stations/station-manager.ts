@@ -6,7 +6,7 @@ import {
   selectProfile,
   slotSchema,
   stationSchema,
-  type FieldConfig,
+  type FieldDetail,
   type FieldConfigPatch,
   type FieldInfo,
   type FieldValue,
@@ -68,9 +68,6 @@ export interface StationManagerEvents {
   token: [stationId: string];
 }
 
-/** A field of the catalogue with its displayed value and its effective settings. */
-export type FieldDetail = FieldInfo & { value: FieldValue | null; config: FieldConfig };
-
 export interface StationManagerDeps {
   config: ConfigStore;
   secrets: SecretStore;
@@ -93,6 +90,8 @@ interface Runtime {
   roundNumber: number | null;
   slots: Map<string, SlotRuntime>;
   values: Map<string, FieldValue>;
+  /** Value read from the site for each field at the last computation (dock "API" column). */
+  apiValues: Map<string, string | null>;
   answers: Map<string, string>;
   /** Prompts currently open (`field:<id>`, `round:<slot>`), each emitted once. */
   prompts: Map<string, StationPrompt>;
@@ -177,15 +176,23 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return this.stations.find((s) => s.id === stationId);
   }
 
-  /** Catalogue with the displayed values and the settings in force (dock, `GET …/fields`). */
-  fields(stationId: string): FieldDetail[] {
+  /**
+   * Catalogue with the displayed values, the site's values and the settings in force (dock,
+   * `GET …/fields`), labelled in `language`.
+   */
+  fields(stationId: string, language: Language = getLanguage()): FieldDetail[] {
     const station = this.station(stationId);
     const profile = this.profileFor(station);
     const rt = this.existingRuntime(stationId);
     const format = this.formatOf(station, rt);
-    return this.catalogFor(profile, station).map((field) => ({
+    const catalog =
+      language === getLanguage()
+        ? this.catalogFor(profile, station)
+        : buildCatalog(profile, station, language);
+    return catalog.map((field) => ({
       ...field,
       value: rt.values.get(field.id) ?? null,
+      apiValue: rt.apiValues.get(field.id) ?? null,
       config: effectiveConfig(field.id, profile, station, format),
     }));
   }
@@ -411,13 +418,15 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     for (const { id, slotId } of catalog) {
       const slot = slotId === null ? undefined : station.slots.find((s) => s.id === slotId);
       const last = rt.values.get(id) ?? null;
+      const apiValue = ctx === null ? null : (rt.lists?.values.get(id) ?? extractValue(id, ctx));
+      rt.apiValues.set(id, apiValue);
       const { value, needsInput } = resolveField({
         config: effectiveConfig(id, profile, station, format),
         apiAvailable:
           id === TIMER_FIELD
             ? snapshot !== null // counts on from the last known end time during an outage
             : siteUp && hasData(id, slotId, pairings),
-        apiValue: ctx === null ? null : (rt.lists?.values.get(id) ?? extractValue(id, ctx)),
+        apiValue,
         last,
         answer: rt.answers.get(id),
         locked:
@@ -437,6 +446,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     }
     const ids = new Set(catalog.map((f) => f.id));
     for (const id of [...rt.values.keys()]) if (!ids.has(id)) rt.values.delete(id);
+    for (const id of [...rt.apiValues.keys()]) if (!ids.has(id)) rt.apiValues.delete(id);
     for (const key of [...rt.prompts.keys()]) {
       if (key.startsWith('field:') && !ids.has(key.slice('field:'.length))) {
         this.closePrompt(station.id, rt, key);
@@ -585,6 +595,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
           Object.entries(saved?.slots ?? {}).map(([id, s]) => [id, { ...s, found: false }]),
         ),
         values: new Map(Object.entries(saved?.values ?? {})),
+        apiValues: new Map(),
         answers: new Map(Object.entries(saved?.answers ?? {})),
         prompts: new Map(),
         lists: null,

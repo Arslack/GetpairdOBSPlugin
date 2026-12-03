@@ -4,6 +4,7 @@
  */
 export const PROTOCOL_VERSION = 1;
 
+export * from './api.js';
 export * from './errors.js';
 export * from './fields.js';
 export * from './i18n/en.js';

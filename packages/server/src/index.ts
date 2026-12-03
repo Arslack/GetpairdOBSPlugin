@@ -42,6 +42,7 @@ async function main(): Promise<number> {
     auth,
     version: SERVER_VERSION,
     allowedHosts: settings.allowedHosts,
+    dockDir: settings.dockDir,
   });
   const stopManagers = () => Promise.all([stations.stop(), sources.stop()]);
 
@@ -59,7 +60,9 @@ async function main(): Promise<number> {
   }
 
   const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
+  const url = `http://${shownHost === '0.0.0.0' ? '127.0.0.1' : shownHost}:${settings.port}`;
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
+  console.log(msg.server.dockAt(`${url}/dock/`));
   const open = isOpenToNetwork(settings.host);
   if (open) console.log(msg.server.lanOpen(settings.host));
   if (auth.required) console.log(msg.server.passwordOn);
