@@ -7,6 +7,8 @@ du site, les valeurs affichées par chaque poste, et permet de choisir les table
 corriger une valeur à la main. Il est servi par le serveur et s'ouvre dans un navigateur ou dans
 un dock d'OBS.
 
+Pour une prise en main pas à pas avec captures, voir le [guide d'utilisation](USAGE.md).
+
 ## 1. Ouvrir le dock
 
 1. Construire le projet une fois : `pnpm build` (le dock est produit dans

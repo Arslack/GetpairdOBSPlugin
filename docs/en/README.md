@@ -4,6 +4,7 @@
 
 | Document                             | Contents                                                                |
 | ------------------------------------ | ----------------------------------------------------------------------- |
+| [`USAGE.md`](USAGE.md)               | User guide with screenshots: Sources, stations, slots, driving the show |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Code overview: packages, modules, journey of a value, design choices    |
 | [`PROVIDERS.md`](PROVIDERS.md)       | Reading a pairing site (getpaird) and adding a new site                 |
 | [`SOURCES.md`](SOURCES.md)           | Data folder, Sources, polling, browser login, language, `cli` commands  |

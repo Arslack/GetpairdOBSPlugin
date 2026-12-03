@@ -14,8 +14,8 @@ The system is made of:
 
 > 🚧 Work in progress (milestones M0 to M5: reading getpaird, Sources, stations and fields,
 > server with REST API and WebSocket, web dock, `cli` command). The full plan is in [`PLAN.md`](PLAN.md) (French).
-> Installation and user documentation will come with milestone M9; the technical documentation
-> is in [`docs/en/`](docs/en/README.md).
+> User guide of the dock with screenshots: [`docs/en/USAGE.md`](docs/en/USAGE.md). The simple
+> installation will come with milestone M9; the technical documentation is in [`docs/en/`](docs/en/README.md).
 
 Languages: **French** and **English** (texts, field labels and documentation). See
 [`docs/en/SOURCES.md`](docs/en/SOURCES.md#language).
