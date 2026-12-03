@@ -1,8 +1,13 @@
 # CLAUDE.md — conventions du projet « Texte distant »
 
-Le plan de référence est [`PLAN.md`](PLAN.md). Travailler **jalon par jalon** (PLAN.md §20) :
-une branche et une pull request par jalon, validation de l'utilisateur avant de passer au suivant.
-Poser la question avant toute décision qui contredit le plan.
+Le plan de référence est [`PLAN.md`](PLAN.md). Travailler **jalon par jalon** (PLAN.md §20),
+validation de l'utilisateur avant de passer au suivant. Poser la question avant toute décision qui
+contredit le plan.
+
+**Branches, commits et pull requests** : suivre [`CONTRIBUTING.md`](CONTRIBUTING.md) à la lettre —
+`<type>/<jalon ou ticket>-<3-mots>`, `type(sujet) : <jalon ou ticket> : <4-5 mots>`, une PR par
+fonctionnalité ou correction, titre et description montrés à l'utilisateur **avant** d'ouvrir la PR,
+fusion en squash (PR empilées : commits de fusion, de bas en haut).
 
 ## Langues
 
