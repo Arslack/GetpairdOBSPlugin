@@ -3,7 +3,7 @@ name: OBS plugin
 # Builds the OBS plugin (obs-plugin/) for Windows and Ubuntu and keeps the result as artifacts.
 on:
   push:
-    branches: [main]
+    branches: [main, feature/M7-obs-plugin-source] # TEMP: CI before the pull request
     paths: ['obs-plugin/**', '.github/workflows/obs-plugin.yml']
   pull_request:
     paths: ['obs-plugin/**', '.github/workflows/obs-plugin.yml']
