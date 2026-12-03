@@ -9,10 +9,7 @@
 | [`SOURCES.md`](SOURCES.md)           | Dossier de données, Sources, interrogation, connexion navigateur, commandes `cli`     |
 | [`PROFILES.md`](PROFILES.md)         | Profils de jeu (`mtg`, `generic`) et ajout d'un jeu                                   |
 | [`FIELDS.md`](FIELDS.md)             | Postes, slots, liste des champs, modèles de ligne, modes et règles de secours         |
-
-À venir :
-
-- `PROTOCOL.md` — protocole WebSocket entre serveur, docks et plugin (M4).
+| [`PROTOCOL.md`](PROTOCOL.md)         | Démarrage du serveur, API REST et protocole WebSocket (dock, plugin OBS)              |
 
 Voir aussi : [`PLAN.md`](../PLAN.md) (plan du projet), [`CLAUDE.md`](../CLAUDE.md) (conventions),
 [`legacy/`](../legacy/) (ancien script PowerShell).

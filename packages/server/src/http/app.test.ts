@@ -1,0 +1,494 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import {
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type HelloMessage,
+  type ServerMessage,
+  type TournamentSnapshot,
+} from '@texte-distant/shared';
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { WebSocket } from 'ws';
+import { z } from 'zod';
+import { loadProfiles } from '../profiles/loader.js';
+import { normalizeGetpaird } from '../providers/getpaird/normalize.js';
+import { loadFixture } from '../providers/getpaird/test-helpers.js';
+import { ProviderRegistry } from '../providers/registry.js';
+import type { ProviderDefinition } from '../providers/types.js';
+import { SourceManager } from '../sources/source-manager.js';
+import { FakeInstance } from '../sources/test-helpers.js';
+import { StationManager } from '../stations/station-manager.js';
+import { ConfigStore } from '../storage/config-store.js';
+import { SecretStore } from '../storage/secret-store.js';
+import { StateStore } from '../storage/state-store.js';
+import { buildApp } from './app.js';
+import { DockAuth } from './dock-auth.js';
+
+const COOKIE = 'session=secret-value';
+let fixture: TournamentSnapshot;
+
+const fakeProvider: ProviderDefinition<{ url: string; cookie: string }> = {
+  id: 'fake',
+  displayName: 'Fake',
+  configSchema: z.object({ url: z.string().min(1), cookie: z.string().default('') }),
+  secretFields: ['cookie'],
+  create: () => new FakeInstance([fixture]),
+};
+
+let dir: string;
+let app: FastifyInstance;
+let sources: SourceManager;
+let stations: StationManager;
+
+beforeAll(() => {
+  fixture = normalizeGetpaird(loadFixture('round-active-life.json'), new Date());
+});
+
+async function setup(password: string | null = null) {
+  const [config, secrets, state, profiles] = await Promise.all([
+    ConfigStore.open(dir),
+    SecretStore.open(dir),
+    StateStore.open(dir),
+    loadProfiles(),
+  ]);
+  sources = new SourceManager({
+    registry: new ProviderRegistry().register(fakeProvider),
+    config,
+    secrets,
+  });
+  stations = new StationManager({ config, secrets, state, sources, profiles });
+  sources.start();
+  stations.start();
+  app = await buildApp({
+    sources,
+    stations,
+    profiles,
+    auth: new DockAuth(password),
+    version: '1.2.3',
+  });
+  await app.ready();
+}
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), 'td-api-'));
+});
+
+afterEach(async () => {
+  await app.close();
+  await Promise.all([stations.stop(), sources.stop()]);
+  await rm(dir, { recursive: true, force: true });
+});
+
+/** Source and station created through the API; returns the station token. */
+async function createStation(headers: Record<string, string> = {}) {
+  const source = await app.inject({
+    method: 'POST',
+    url: '/api/sources',
+    headers,
+    payload: { name: 'Samedi', providerId: 'fake', config: { url: 'https://x', cookie: COOKIE } },
+  });
+  expect(source.statusCode).toBe(201);
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/stations',
+    headers,
+    payload: { name: 'Table 1', sourceId: source.json<{ id: string }>().id },
+  });
+  expect(created.statusCode).toBe(201);
+  return created.json<{ station: { id: string }; token: string }>();
+}
+
+/** `POST /api/login`. */
+function login(password: string) {
+  return app.inject({ method: 'POST', url: '/api/login', payload: { password } });
+}
+
+const hello = (extra: Partial<HelloMessage>): ClientMessage => ({
+  type: 'hello',
+  role: 'plugin',
+  protocolVersion: PROTOCOL_VERSION,
+  ...extra,
+});
+
+/** Plugin connected to its station, past the welcome and the snapshot. */
+async function connectPlugin(stationId: string, token: string) {
+  const client = await connect();
+  client.send(hello({ stationId, token }));
+  await client.next(); // welcome
+  await client.next(); // snapshot
+  return client;
+}
+
+/** WebSocket client reading the server messages in order. */
+async function connect() {
+  const socket: WebSocket = await app.injectWS('/ws', { headers: { host: 'localhost:8787' } });
+  const queue: ServerMessage[] = [];
+  const waiting: ((message: ServerMessage) => void)[] = [];
+  socket.on('message', (data: Buffer) => {
+    const message = JSON.parse(data.toString()) as ServerMessage;
+    const waiter = waiting.shift();
+    if (waiter === undefined) queue.push(message);
+    else waiter(message);
+  });
+  const closed = new Promise<number>((done) => socket.on('close', done));
+  return {
+    send: (message: ClientMessage | string) =>
+      socket.send(typeof message === 'string' ? message : JSON.stringify(message)),
+    next: () =>
+      new Promise<ServerMessage>((done) => {
+        const queued = queue.shift();
+        if (queued === undefined) waiting.push(done);
+        else done(queued);
+      }),
+    closed,
+    close: () => socket.terminate(),
+  };
+}
+
+describe('REST API', () => {
+  it('answers health and version', async () => {
+    await setup();
+    expect((await app.inject('/api/health')).json()).toEqual({ status: 'ok' });
+    expect((await app.inject('/api/version')).json()).toEqual({
+      version: '1.2.3',
+      protocolVersion: PROTOCOL_VERSION,
+    });
+  });
+
+  it('answers 404 with a JSON error for unknown routes and ids', async () => {
+    await setup();
+    const unknown = await app.inject('/api/nothing');
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    for (const [method, url] of [
+      ['GET', '/api/stations/nope'],
+      ['DELETE', '/api/stations/nope'],
+      ['GET', '/api/stations/nope/fields'],
+      ['DELETE', '/api/sources/nope'],
+      ['GET', '/api/sources/nope/status'],
+      ['GET', '/api/profiles/nope'],
+    ] as const) {
+      const reply = await app.inject({ method, url });
+      expect(reply.statusCode, `${method} ${url}`).toBe(404);
+      expect(reply.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    }
+    const orphan = await app.inject({
+      method: 'POST',
+      url: '/api/stations',
+      payload: { name: 'Table 9', sourceId: 'nope' },
+    });
+    expect(orphan.statusCode).toBe(404);
+  });
+
+  it('answers 404 for an unknown field and keeps a station moved to an unknown Source', async () => {
+    await setup();
+    const { station } = await createStation();
+    const field = await app.inject({
+      method: 'PUT',
+      url: `/api/stations/${station.id}/fields/nope/value`,
+      payload: { text: 'x' },
+    });
+    expect(field.statusCode).toBe(404);
+
+    await stations.setManualValue(station.id, 'tournament.name', 'Finale');
+    const moved = await app.inject({
+      method: 'PUT',
+      url: `/api/stations/${station.id}`,
+      payload: { sourceId: 'nope' },
+    });
+    expect(moved.statusCode).toBe(404);
+    expect(stations.values(station.id)['tournament.name']?.text).toBe('Finale');
+  });
+
+  it('rejects an invalid body with 400', async () => {
+    await setup();
+    const reply = await app.inject({ method: 'POST', url: '/api/stations', payload: { name: '' } });
+    expect(reply.statusCode).toBe(400);
+    expect(reply.json()).toMatchObject({ error: { code: 'INVALID_REQUEST' } });
+  });
+
+  it('never returns a secret and keeps it when the mask is sent back', async () => {
+    await setup();
+    await createStation();
+    const [source] = (await app.inject('/api/sources')).json<
+      { id: string; config: Record<string, unknown>; secrets: Record<string, string> }[]
+    >();
+    expect(JSON.stringify(source)).not.toContain('secret-value');
+    expect(source?.secrets).toEqual({ cookie: '••••' });
+
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/sources/${source?.id}`,
+      payload: { name: 'Dimanche', config: { url: 'https://y', cookie: '••••' } },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({ name: 'Dimanche', secrets: { cookie: '••••' } });
+  });
+
+  it('gives the station token only at creation and regeneration', async () => {
+    await setup();
+    const { station, token } = await createStation();
+    expect(token).not.toBe('');
+    const read = await app.inject(`/api/stations/${station.id}`);
+    expect(read.body).not.toContain(token);
+    const renewed = await app.inject({ method: 'POST', url: `/api/stations/${station.id}/token` });
+    expect(renewed.json<{ token: string }>().token).not.toBe(token);
+  });
+
+  it('sets a manual value and reads the field as text', async () => {
+    await setup();
+    const { station } = await createStation();
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/stations/${station.id}/fields/tournament.name/value`,
+      payload: { text: 'Finale' },
+    });
+    expect(put.statusCode).toBe(200);
+    const text = await app.inject(`/api/stations/${station.id}/fields/tournament.name`);
+    expect(text.headers['content-type']).toContain('text/plain');
+    expect(text.body).toBe('Finale');
+  });
+
+  it('leaves out of a patch what the body does not give', async () => {
+    await setup();
+    const { station } = await createStation();
+    await app.inject({ method: 'POST', url: `/api/stations/${station.id}/slots/A/lock` });
+    const slot = await app.inject({
+      method: 'PUT',
+      url: `/api/stations/${station.id}/slots/A`,
+      payload: { label: 'Table principale' },
+    });
+    expect(slot.json<{ slots: unknown[] }>().slots[0]).toMatchObject({
+      label: 'Table principale',
+      locked: true,
+    });
+
+    const [source] = (await app.inject('/api/sources')).json<{ id: string }[]>();
+    const polling = await app.inject({
+      method: 'PUT',
+      url: `/api/sources/${source?.id}`,
+      payload: { polling: { idleIntervalMs: 9000 } },
+    });
+    expect(polling.json()).toMatchObject({
+      providerId: 'fake',
+      polling: { activeIntervalMs: 500, idleIntervalMs: 9000 },
+    });
+    const faster = await app.inject({
+      method: 'PUT',
+      url: `/api/sources/${source?.id}`,
+      payload: { polling: { activeIntervalMs: 1000 } },
+    });
+    expect(faster.json()).toMatchObject({
+      polling: { activeIntervalMs: 1000, idleIntervalMs: 9000 },
+    });
+  });
+
+  it('lists the profiles with their localized name', async () => {
+    await setup();
+    const profiles = (await app.inject('/api/profiles')).json<{ id: string; name: string }[]>();
+    expect(profiles.length).toBeGreaterThan(0);
+    expect(typeof profiles[0]?.name).toBe('string');
+  });
+
+  describe('with a dock password', () => {
+    it('requires a session except on public routes', async () => {
+      await setup('pass');
+      expect((await app.inject('/api/health')).statusCode).toBe(200);
+      const denied = await app.inject('/api/stations');
+      expect(denied.statusCode).toBe(401);
+      expect(denied.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+
+      expect((await login('nope')).statusCode).toBe(401);
+      const session = (await login('pass')).json<{ token: string }>().token;
+      const headers = { authorization: `Bearer ${session}` };
+      expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
+
+      await app.inject({ method: 'POST', url: '/api/logout', headers });
+      expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(401);
+    });
+
+    it('refuses a login when no password is set', async () => {
+      await setup();
+      const reply = await login('x');
+      expect(reply.statusCode).toBe(400);
+      expect(reply.json()).toMatchObject({ error: { code: 'NO_PASSWORD' } });
+    });
+  });
+});
+
+describe('WebSocket', () => {
+  it('sends the welcome, the snapshot, then the changed values to a plugin', async () => {
+    await setup();
+    const { station, token } = await createStation();
+    const client = await connect();
+    client.send(hello({ stationId: station.id, token, subscribe: ['tournament.name'] }));
+    expect(await client.next()).toEqual({
+      type: 'welcome',
+      serverVersion: '1.2.3',
+      protocolVersion: PROTOCOL_VERSION,
+    });
+    const snapshot = await client.next();
+    expect(snapshot).toMatchObject({ type: 'snapshot', stationId: station.id });
+    expect(Object.keys((snapshot as { values: object }).values)).toEqual(['tournament.name']);
+    expect(snapshot).not.toHaveProperty('prompts');
+
+    await stations.setManualValue(station.id, 'round.label', 'Ignored');
+    await stations.setManualValue(station.id, 'tournament.name', 'Finale');
+    expect(await client.next()).toMatchObject({
+      type: 'values',
+      values: { 'tournament.name': { text: 'Finale' } },
+    });
+    client.close();
+  });
+
+  it('closes a plugin with a wrong token', async () => {
+    await setup();
+    const { station } = await createStation();
+    const client = await connect();
+    client.send(hello({ stationId: station.id, token: 'wrong' }));
+    expect(await client.next()).toMatchObject({ type: 'error', code: 'AUTH_FAILED' });
+    expect(await client.closed).toBe(4401);
+  });
+
+  it('closes on an unknown station or another protocol version', async () => {
+    await setup();
+    // A plugin cannot tell an unknown station from a wrong token.
+    const plugin = await connect();
+    plugin.send(hello({ stationId: 'nope', token: 'x' }));
+    expect(await plugin.next()).toMatchObject({ code: 'AUTH_FAILED' });
+    expect(await plugin.closed).toBe(4401);
+
+    const dock = await connect();
+    dock.send(hello({ role: 'dock', stationId: 'nope' }));
+    expect(await dock.next()).toMatchObject({ code: 'STATION_NOT_FOUND' });
+    expect(await dock.closed).toBe(4404);
+
+    const old = await connect();
+    old.send(hello({ protocolVersion: PROTOCOL_VERSION + 1 }));
+    expect(await old.next()).toMatchObject({ code: 'PROTOCOL_VERSION' });
+    expect(await old.closed).toBe(4426);
+  });
+
+  it('requires a hello first and rejects bad messages', async () => {
+    await setup();
+    const early = await connect();
+    early.send({ type: 'pong' });
+    expect(await early.next()).toMatchObject({ code: 'HELLO_REQUIRED' });
+    await early.closed;
+
+    const garbage = await connect();
+    garbage.send('not json');
+    expect(await garbage.next()).toMatchObject({ code: 'BAD_MESSAGE' });
+    expect(await garbage.closed).toBe(4400);
+  });
+
+  it('answers a ping before and after the hello', async () => {
+    await setup();
+    const client = await connect();
+    client.send({ type: 'ping' });
+    expect(await client.next()).toEqual({ type: 'pong' });
+    client.close();
+  });
+
+  it('closes the plugins of a station whose token is regenerated', async () => {
+    await setup();
+    const { station, token } = await createStation();
+    const client = await connectPlugin(station.id, token);
+    await stations.regenerateToken(station.id);
+    expect(await client.next()).toMatchObject({ code: 'TOKEN_CHANGED' });
+    expect(await client.closed).toBe(4409);
+  });
+
+  it('closes the plugins of a removed station', async () => {
+    await setup();
+    const { station, token } = await createStation();
+    const client = await connectPlugin(station.id, token);
+    await stations.remove(station.id);
+    expect(await client.next()).toMatchObject({ code: 'STATION_NOT_FOUND' });
+    expect(await client.closed).toBe(4404);
+  });
+
+  it('sends stations, Source states and the full snapshot to a dock', async () => {
+    await setup();
+    const { station } = await createStation();
+    const dock = await connect();
+    dock.send(hello({ role: 'dock', stationId: station.id }));
+    expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    expect(await dock.next()).toMatchObject({ type: 'stations' });
+    expect(await dock.next()).toMatchObject({ type: 'sourceStatus' });
+    const snapshot = await dock.next();
+    expect(snapshot).toMatchObject({ type: 'snapshot', stationId: station.id });
+    expect(snapshot).toHaveProperty('prompts');
+    expect(snapshot).toHaveProperty('slots');
+    dock.close();
+  });
+
+  it('requires the dock session when a password is set', async () => {
+    await setup('pass');
+    const denied = await connect();
+    denied.send(hello({ role: 'dock' }));
+    expect(await denied.next()).toMatchObject({ code: 'AUTH_FAILED' });
+    await denied.closed;
+
+    const session = (await login('pass')).json<{ token: string }>().token;
+    const dock = await connect();
+    dock.send(hello({ role: 'dock', token: session }));
+    expect(await dock.next()).toMatchObject({ type: 'welcome' });
+
+    // Logging out closes the docks of that session.
+    await app.inject({
+      method: 'POST',
+      url: '/api/logout',
+      headers: { authorization: `Bearer ${session}` },
+    });
+    let message = await dock.next();
+    while (message.type !== 'error') message = await dock.next();
+    expect(message).toMatchObject({ code: 'AUTH_FAILED' });
+    expect(await dock.closed).toBe(4401);
+  });
+
+  it('sends every field to a dock, whatever its subscribe', async () => {
+    await setup();
+    const { station } = await createStation();
+    const dock = await connect();
+    dock.send(hello({ role: 'dock', stationId: station.id, subscribe: ['tournament.name'] }));
+    let message = await dock.next();
+    while (message.type !== 'snapshot') message = await dock.next();
+    expect(Object.keys(message.values).length).toBeGreaterThan(1);
+    dock.close();
+  });
+});
+
+describe('protection against other sites', () => {
+  it('refuses a page of another site and an unknown server name', async () => {
+    await setup();
+    const origin = await app.inject({
+      url: '/api/stations',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(origin.statusCode).toBe(403);
+    expect(origin.json()).toMatchObject({ error: { code: 'FORBIDDEN_ORIGIN' } });
+
+    const rebinding = await app.inject({
+      url: '/api/stations',
+      headers: { host: 'evil.example:8787' },
+    });
+    expect(rebinding.json()).toMatchObject({ error: { code: 'FORBIDDEN_HOST' } });
+
+    const own = await app.inject({
+      url: '/api/stations',
+      headers: { host: '192.168.1.20:8787', origin: 'http://192.168.1.20:8787' },
+    });
+    expect(own.statusCode).toBe(200);
+  });
+
+  it('never skips the dock password for an encoded path', async () => {
+    await setup('pass');
+    for (const url of ['/api/sources', '/%61pi/sources', '/api/%73ources']) {
+      const reply = await app.inject(url);
+      expect(reply.statusCode, url).not.toBe(200);
+    }
+  });
+});

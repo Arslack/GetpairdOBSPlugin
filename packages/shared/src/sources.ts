@@ -46,3 +46,19 @@ export interface SourceState {
   latencyMs: number | null;
   consecutiveFailures: number;
 }
+
+/** Why a browser login did not give a cookie. */
+export type BrowserLoginFailure =
+  | 'NO_BROWSER'
+  | 'LAUNCH_FAILED'
+  | 'CLOSED'
+  | 'TIMEOUT'
+  | 'NOT_LOGGED_IN'
+  | 'BUSY'
+  | 'CANCELLED'
+  /** The login worked but the cookie could not be saved. */
+  | 'SAVE_FAILED';
+
+/** Result of a browser login as told to the docks: never the cookie itself. */
+export type BrowserLoginOutcome =
+  { ok: true; message: string } | { ok: false; reason: BrowserLoginFailure; message: string };

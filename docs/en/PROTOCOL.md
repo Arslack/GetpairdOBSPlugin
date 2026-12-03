@@ -1,0 +1,215 @@
+# Protocol: REST API and WebSocket
+
+🇫🇷 [Version française](../PROTOCOL.md)
+
+How the dock and the OBS plugin talk to the server (PLAN.md §13). The server is the only source
+of truth: clients display what it sends and pass settings to it.
+
+## 1. Starting the server
+
+```bash
+pnpm --filter @texte-distant/server dev     # from the sources
+pnpm --filter @texte-distant/server start   # after pnpm build
+```
+
+| Variable                      | Default                        | Role                                                                                                            |
+| ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `TEXTE_DISTANT_HOST`          | `127.0.0.1`                    | Listening address; `0.0.0.0` opens the server to the other PCs on the network                                   |
+| `TEXTE_DISTANT_PORT`          | `8787`                         | HTTP and WebSocket port                                                                                         |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | _(none)_                       | Dock password; without it, the dock is open to anyone who can reach it                                          |
+| `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
+| `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
+| `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
+
+By default, only this PC can reach the server. When it is open to the network without a password,
+the server says so at startup: anyone on the local network could then change the texts.
+
+## 2. REST API
+
+Prefix `/api`, JSON bodies. An error always answers:
+
+```json
+{ "error": { "code": "NOT_FOUND", "message": "Station not found: table-9" } }
+```
+
+| Status | Code                                       | Case                                                                 |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------- |
+| 400    | `INVALID_REQUEST`                          | Invalid body (the message says which field)                          |
+| 400    | `REFUSED`, or the code of the domain error | Refused action (unknown slot, Source in use…)                        |
+| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`             | Missing or invalid dock session, wrong password                      |
+| 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`       | Request from a page of another site, or unknown server name (see §4) |
+| 404    | `NOT_FOUND`                                | Unknown address, Source, station, field or profile                   |
+| 500    | `INTERNAL`                                 | Unexpected error (details in the server console)                     |
+
+### Dock authentication
+
+Without `TEXTE_DISTANT_DOCK_PASSWORD`, nothing is asked. With it, every route except `/api/health`,
+`/api/version` and `/api/login` requires the header `Authorization: Bearer <session>`:
+
+1. `POST /api/login` `{ "password": "…" }` → `{ "token": "<session>" }` (401 `BAD_PASSWORD`).
+2. The session is valid until `POST /api/logout` or the server stops.
+
+### Server
+
+| Method and path    | Answer                                                   |
+| ------------------ | -------------------------------------------------------- |
+| `GET /api/health`  | `{ "status": "ok" }`                                     |
+| `GET /api/version` | `{ "version": "…", "protocolVersion": 1 }`               |
+| `POST /api/login`  | `{ "token" }`; 400 `NO_PASSWORD` when no password is set |
+| `POST /api/logout` | 204                                                      |
+
+### Sources
+
+A Source returned by the API holds its settings, `secrets` (each secret field is `"••••"` when
+stored, `""` otherwise: **never the value**), `state` (polling state) and `canLogin` (a login
+window is possible).
+
+| Method and path                | Body / answer                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `GET /api/sources`             | List                                                                            |
+| `POST /api/sources`            | `{ name, providerId?, config?, enabled?, polling?, profileId? }` → 201          |
+| `GET /api/sources/:id`         | Source                                                                          |
+| `PUT /api/sources/:id`         | Same fields, all optional; a secret sent back as `"••••"` stays unchanged       |
+| `DELETE /api/sources/:id`      | 204 (refused while a station uses it)                                           |
+| `POST /api/sources/:id/test`   | `{ ok, message }`: one request to the site with the stored settings             |
+| `GET /api/sources/:id/status`  | State (`status`, `needsLogin`, `lastError`…) or `null`                          |
+| `GET /api/sources/:id/tables`  | Tables of the round: `{ pairingId, table, p1, p2, bye, featured }`              |
+| `POST /api/sources/:id/login`  | 202; the window opens on the server PC, the result comes by WebSocket (`login`) |
+| `POST /api/sources/:id/logout` | 204: forgets the cookie and the browser profile                                 |
+
+### Stations
+
+| Method and path                 | Body / answer                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/stations`             | List                                                                            |
+| `POST /api/stations`            | `{ name, sourceId }` → 201 `{ station, token }`                                 |
+| `GET /api/stations/:id`         | Station (without token)                                                         |
+| `PUT /api/stations/:id`         | `{ name?, sourceId?, templates? }`                                              |
+| `DELETE /api/stations/:id`      | 204                                                                             |
+| `POST /api/stations/:id/token`  | `{ token }`: new token, plugins connected with the old one are disconnected     |
+| `GET /api/stations/:id/state`   | `{ slots, prompts }`                                                            |
+| `POST /api/stations/:id/manual` | Switches the displayed fields to manual with their current value ("all manual") |
+
+The token of a station is only given at creation and regeneration, never by a `GET`.
+
+### Slots
+
+| Method and path                               | Body / answer                                         |
+| --------------------------------------------- | ----------------------------------------------------- |
+| `POST` or `PUT /api/stations/:id/slots/:slot` | `{ label?, target?, onNewRound?, locked? }` → station |
+| `DELETE /api/stations/:id/slots/:slot`        | Station                                               |
+| `POST /api/stations/:id/slots/:slot/lock`     | "On air": values frozen                               |
+| `POST /api/stations/:id/slots/:slot/unlock`   | End of the freeze                                     |
+
+`target`: `{ "kind": "featured", "n": 1 }` (featured match 1 to 3) or
+`{ "kind": "table", "table": "12" }` (see [`FIELDS.md`](FIELDS.md)). A field left out of the body
+keeps its value.
+
+### Fields
+
+| Method and path                                | Body / answer                                                                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/stations/:id/fields`                 | Catalogue: `{ id, label, slotId, value, config }` per field                                                                        |
+| `GET /api/stations/:id/fields/:field`          | Displayed raw text (`text/plain`), handy for tests                                                                                 |
+| `PATCH /api/stations/:id/fields/:field`        | Settings of one level (`mode`, `defaultValue`, `fallback`…); `null` removes them. `:field` can be a field without slot (`p1.name`) |
+| `PUT /api/stations/:id/fields/:field/value`    | `{ text }`: manual value                                                                                                           |
+| `DELETE /api/stations/:id/fields/:field/value` | Back to the previous setting                                                                                                       |
+| `POST /api/stations/:id/fields/:field/answer`  | `{ text }`: answer to an input request → 204                                                                                       |
+
+### Profiles
+
+| Method and path         | Answer                                          |
+| ----------------------- | ----------------------------------------------- |
+| `GET /api/profiles`     | List; `name` is the name in the server language |
+| `GET /api/profiles/:id` | Profile                                         |
+
+## 3. WebSocket `/ws`
+
+Every message is a JSON object with a `type`. Protocol version: **1** (`PROTOCOL_VERSION` in
+`packages/shared`).
+
+### Connection
+
+The client first sends `hello`:
+
+```json
+{
+  "type": "hello",
+  "role": "plugin",
+  "protocolVersion": 1,
+  "stationId": "table-1",
+  "token": "<station token>",
+  "subscribe": ["slot.A.p1.name", "slot.A.p1.life"]
+}
+```
+
+| Field       | Plugin                                | Dock                                                      |
+| ----------- | ------------------------------------- | --------------------------------------------------------- |
+| `stationId` | Required                              | Optional: station whose values, prompts and slots it gets |
+| `token`     | Station token                         | Session from `POST /api/login` (with a password)          |
+| `subscribe` | `"all"` (default) or a list of fields | Ignored: the dock gets everything                         |
+
+The server answers `welcome`, then:
+
+- **dock**: `stations`, one `sourceStatus` per Source, then the `snapshot` of the chosen station
+  (with `prompts` and `slots`);
+- **plugin**: `snapshot` (values of the subscribed fields only).
+
+Afterwards, only the changes are sent.
+
+### Server messages
+
+| `type`         | Recipients                  | Contents                                                                                      |
+| -------------- | --------------------------- | --------------------------------------------------------------------------------------------- |
+| `welcome`      | all                         | `serverVersion`, `protocolVersion`                                                            |
+| `snapshot`     | all                         | `stationId`, `values`; dock: `prompts`, `slots`                                               |
+| `values`       | plugin, dock of the station | `stationId`, `values`: only the fields that changed                                           |
+| `prompt`       | dock of the station         | `stationId`, `prompt`: input asked of the operator                                            |
+| `promptClosed` | dock of the station         | `stationId`, `prompt`: request no longer needed                                               |
+| `slots`        | dock of the station         | `stationId`, `slots`: match followed by each slot                                             |
+| `stations`     | docks                       | `stations`: updated list                                                                      |
+| `sourceStatus` | docks                       | `sourceId`, `state`                                                                           |
+| `login`        | docks                       | `sourceId`, `result`: `{ ok, message }` or `{ ok: false, reason, message }`; never the cookie |
+| `ping`, `pong` | all                         | Keep-alive                                                                                    |
+| `error`        | all                         | `code`, `message`                                                                             |
+
+A value (`values`, `snapshot`) has the shape `{ text, origin, updatedAt }`: `text` is the string
+to display, `origin` where it comes from (`api`, `manual`, `last_known`… see
+[`FIELDS.md`](FIELDS.md)), `updatedAt` since when it is displayed.
+
+### Keep-alive
+
+The server sends `ping` every 10 s; a client that sent nothing since the previous ping is
+disconnected. The client answers `pong` (any message counts). It can also send `ping`: the
+server answers `pong`. After a disconnection, the client reconnects and sends `hello` again: the
+`snapshot` gives it the full state back.
+
+### Errors
+
+| `code`              | Close code                       | Case                                                                                                         |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `BAD_MESSAGE`       | 4400 before `welcome`, else none | Invalid JSON, unknown `type`, invalid field                                                                  |
+| `HELLO_REQUIRED`    | 4400                             | Another message than `hello` (or `ping`) before `welcome`                                                    |
+| `AUTH_FAILED`       | 4401                             | Wrong station token or dock session; plugin: also unknown station; dock: session closed (`POST /api/logout`) |
+| `STATION_NOT_FOUND` | 4404                             | Dock: unknown station; all: station removed while connected                                                  |
+| `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one                                                           |
+| `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server                                                          |
+
+A client must not reconnect in a loop after 4401, 4409 or 4426: a user action is needed (new
+token, update).
+
+## 4. Security
+
+- The cookies and secrets of the Sources never leave the server (`"••••"` in the API, nothing in
+  the `login` message).
+- Tokens and passwords are compared in constant time; the server does not log requests (they
+  carry the session or the token).
+- On a local network, set `TEXTE_DISTANT_DOCK_PASSWORD`. A station token only gives read access to
+  the values of that station.
+- A web page of another site open on the server PC cannot drive it: any request whose `Origin`
+  header is not the server itself is refused (403 `FORBIDDEN_ORIGIN`), and so is a `Host` header
+  that is neither an IP address, nor `localhost`, nor this PC's name, nor a name from
+  `TEXTE_DISTANT_ALLOWED_HOSTS` (403 `FORBIDDEN_HOST`, against DNS rebinding). OBS and `curl` send
+  no `Origin`.
+- Authentication is decided on the matched route, never on the raw URL (an encoded path such as
+  `/%61pi/…` does not bypass the password).

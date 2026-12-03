@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 /** Readable id from a name: `Tournoi samedi` → `tournoi-samedi-1a2b3c`. */
@@ -25,9 +25,36 @@ export function findByIdOrName<T extends { id: string; name: string }>(
 
 /**
  * Error meant for the user: its `message` is localized (current language) and can be shown
- * as-is. The CLI, and later the HTTP API, only need to recognise this base class.
+ * as-is. The CLI and the HTTP API only need to recognise this base class; `code` (stable,
+ * e.g. `NOT_FOUND`) lets the API choose the status, `undefined` meaning a refused action.
  */
-export class UserError extends Error {}
+export class UserError extends Error {
+  readonly code: string | undefined;
+
+  constructor(message: string, options?: ErrorOptions & { code?: string }) {
+    super(message, options);
+    this.code = options?.code;
+  }
+}
+
+/** `code` of a `UserError` for an unknown id (Source, station…): HTTP 404. */
+export const NOT_FOUND = 'NOT_FOUND';
+
+/** Random secret for a station token or a dock session. */
+export function randomToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+/** Constant-time comparison of two secrets (station token, dock password…). */
+export function sameSecret(a: string, b: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
+
+/** Drops `undefined` entries: a field left out of a patch never overrides the current value. */
+export function withoutUndefined<T extends object>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
 
 /** Detail of a validation or I/O error, for a user-facing message. */
 export function errorDetail(error: unknown): string {

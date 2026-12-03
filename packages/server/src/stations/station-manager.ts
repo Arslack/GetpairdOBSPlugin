@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
   AUTO_PROFILE,
@@ -7,6 +6,7 @@ import {
   selectProfile,
   slotSchema,
   stationSchema,
+  type FieldConfig,
   type FieldConfigPatch,
   type FieldInfo,
   type FieldValue,
@@ -17,6 +17,7 @@ import {
   type LineTemplates,
   type Pairing,
   type Slot,
+  type SlotStatusMessage,
   type SourceState,
   type SourceStatus,
   type Station,
@@ -31,7 +32,17 @@ import type { SourceManager, SourceManagerEvents } from '../sources/source-manag
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore } from '../storage/secret-store.js';
 import type { StateStore, StationState } from '../storage/state-store.js';
-import { findByIdOrName, findByIdOrThrow, parseOrThrow, slugId, UserError } from '../util.js';
+import {
+  findByIdOrName,
+  findByIdOrThrow,
+  NOT_FOUND,
+  parseOrThrow,
+  randomToken,
+  sameSecret,
+  slugId,
+  UserError,
+  withoutUndefined,
+} from '../util.js';
 
 /** Station management failure; see `UserError`. */
 export class StationError extends UserError {
@@ -42,16 +53,8 @@ export class StationError extends UserError {
 export type StationSources = Pick<SourceManager, 'get' | 'getSnapshot' | 'getState'> &
   Pick<EventEmitter<SourceManagerEvents>, 'on' | 'off'>;
 
-interface SlotRuntime {
-  /** Pairing followed (kept while the target is missing from the round). */
-  pairingId: string | null;
-  /** The target exists in the current round (featured slot filled, table found). */
-  found: boolean;
-  /** New round with `onNewRound: prompt`: values frozen until a target is chosen. */
-  awaitingChoice: boolean;
-}
-
-export type SlotStatus = SlotRuntime & { slotId: string };
+export type SlotStatus = SlotStatusMessage;
+type SlotRuntime = Omit<SlotStatus, 'slotId'>;
 
 export interface StationManagerEvents {
   stations: [stations: readonly Station[]];
@@ -61,7 +64,12 @@ export interface StationManagerEvents {
   /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
   promptClosed: [stationId: string, prompt: StationPrompt];
   slots: [stationId: string, slots: SlotStatus[]];
+  /** New token: connections opened with the old one must be closed. */
+  token: [stationId: string];
 }
+
+/** A field of the catalogue with its displayed value and its effective settings. */
+export type FieldDetail = FieldInfo & { value: FieldValue | null; config: FieldConfig };
 
 export interface StationManagerDeps {
   config: ConfigStore;
@@ -133,7 +141,9 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   /** Station by id or by name (case-insensitive). */
   find(idOrName: string): Station {
     const station = findByIdOrName(this.stations, idOrName);
-    if (station === undefined) throw new StationError(msg.stations.notFound(idOrName));
+    if (station === undefined) {
+      throw new StationError(msg.stations.notFound(idOrName), { code: NOT_FOUND });
+    }
     return station;
   }
 
@@ -162,6 +172,24 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   // --- Reading ---------------------------------------------------------------------------
 
+  /** Station by exact id, `undefined` when unknown. */
+  get(stationId: string): Station | undefined {
+    return this.stations.find((s) => s.id === stationId);
+  }
+
+  /** Catalogue with the displayed values and the settings in force (dock, `GET …/fields`). */
+  fields(stationId: string): FieldDetail[] {
+    const station = this.station(stationId);
+    const profile = this.profileFor(station);
+    const rt = this.existingRuntime(stationId);
+    const format = this.formatOf(station, rt);
+    return this.catalogFor(profile, station).map((field) => ({
+      ...field,
+      value: rt.values.get(field.id) ?? null,
+      config: effectiveConfig(field.id, profile, station, format),
+    }));
+  }
+
   profile(stationId: string): GameProfile {
     return this.profileFor(this.station(stationId));
   }
@@ -181,6 +209,12 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   prompts(stationId: string): StationPrompt[] {
     return [...this.existingRuntime(stationId).prompts.values()];
+  }
+
+  /** `token` is the token of the station (constant-time comparison). */
+  verifyToken(stationId: string, token: string): boolean {
+    const stored = this.deps.secrets.get(TOKEN_KEY(stationId))['token'];
+    return stored !== undefined && stored !== '' && sameSecret(token, stored);
   }
 
   /** Token of the station; never empty (a missing token is an error, not "no token"). */
@@ -212,6 +246,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   ): Promise<Station> {
     const current = this.station(stationId);
     if (patch.sourceId !== undefined && patch.sourceId !== current.sourceId) {
+      // Checked before forgetting anything (the save would refuse it, too late).
+      if (!this.deps.config.sources.some((s) => s.id === patch.sourceId)) {
+        throw new StationError(msg.sources.notFound(patch.sourceId), { code: NOT_FOUND });
+      }
       // Another tournament: rounds, matches, values and answers of the old one no longer apply.
       this.runtimes.delete(stationId);
       this.deps.state.set(stationId, undefined);
@@ -233,8 +271,10 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   }
 
   /** New random token: plugins using the old one are refused from then on. */
-  regenerateToken(stationId: string): Promise<string> {
-    return this.writeNewToken(this.station(stationId).id);
+  async regenerateToken(stationId: string): Promise<string> {
+    const token = await this.writeNewToken(this.station(stationId).id);
+    this.emit('token', stationId);
+    return token;
   }
 
   // --- Slots -----------------------------------------------------------------------------
@@ -247,7 +287,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     if (current === undefined && input.target === undefined) {
       throw new StationError(msg.stations.slotNotFound(id));
     }
-    const slot = parse(slotSchema, { ...current, ...input, id });
+    const slot = parse(slotSchema, { ...current, ...withoutUndefined(input), id });
     const rt = this.runtime(stationId);
     const slotRuntime = rt.slots.get(id);
     if (slotRuntime?.awaitingChoice) {
@@ -357,7 +397,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       snapshot === null
         ? null
         : { snapshot, pairings, profile, templates: templatesFor(station.templates), now };
-    const format = snapshot?.tournament.format ?? rt.values.get('tournament.format')?.text ?? '';
+    const format = this.formatOf(station, rt);
     if (ctx !== null) this.refreshLists(rt, ctx);
 
     let dirty = slotsChanged;
@@ -498,6 +538,12 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     }
   }
 
+  /** Tournament format (counter defaults depend on it), the last one known during an outage. */
+  private formatOf(station: Station, rt: Runtime): string {
+    const snapshot = this.deps.sources.getSnapshot(station.sourceId);
+    return snapshot?.tournament.format ?? rt.values.get('tournament.format')?.text ?? '';
+  }
+
   private profileFor(station: Station): GameProfile {
     return this.profileChoice(station).profile;
   }
@@ -568,7 +614,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
   // --- Helpers ---------------------------------------------------------------------------
 
   private async writeNewToken(stationId: string): Promise<string> {
-    const token = randomBytes(24).toString('base64url');
+    const token = randomToken();
     await this.deps.secrets.set(TOKEN_KEY(stationId), { token });
     return token;
   }
@@ -589,7 +635,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     return findByIdOrThrow(
       this.stations,
       stationId,
-      () => new StationError(msg.stations.notFound(stationId)),
+      () => new StationError(msg.stations.notFound(stationId), { code: NOT_FOUND }),
     );
   }
 
@@ -619,7 +665,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const { profile, known } = this.profileChoice(station);
     const profiles = known ? [profile] : this.deps.profiles;
     if (!profiles.some((profile) => isStationField(profile, station, fieldId))) {
-      throw new StationError(msg.stations.unknownField(fieldId));
+      throw new StationError(msg.stations.unknownField(fieldId), { code: NOT_FOUND });
     }
     return station;
   }

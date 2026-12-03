@@ -196,6 +196,40 @@ Option: --data-dir <folder>`,
       `Unknown language in TEXTE_DISTANT_LANG: “${value}” (possible values: fr, en). Using the system language.`,
     invalidText: 'Empty translated text: give at least one language (fr or en).',
   },
+  server: {
+    listening: (url) => `Texte distant server listening: ${url}`,
+    lanOpen: (host) =>
+      `Listening on ${host}: the server can be reached from the local network (OBS stations on other PCs).`,
+    passwordOn: 'Dock protected by a password (TEXTE_DISTANT_DOCK_PASSWORD).',
+    passwordOffLan:
+      'Warning: no dock password while the server is open to the local network. Set TEXTE_DISTANT_DOCK_PASSWORD.',
+    invalidPort: (value) =>
+      `Invalid port in TEXTE_DISTANT_PORT: “${value}” (a number between 1 and 65535).`,
+    portInUse: (port) =>
+      `Port ${port} is already in use: another Texte distant server may already be running. Choose another one with TEXTE_DISTANT_PORT.`,
+    stopping: 'Stopping the server…',
+  },
+  api: {
+    notFound: 'Unknown address.',
+    profileNotFound: (id) => `Game profile not found: ${id}`,
+    fieldNotFound: (id) => `Field not found: ${id}`,
+    forbiddenHost: (host) =>
+      `Server name refused: ${host}. Use the IP address of the server, or add this name to TEXTE_DISTANT_ALLOWED_HOSTS.`,
+    forbiddenOrigin: 'Request refused: it comes from a page of another site.',
+    unauthorized: 'Dock login required: open a session with the password.',
+    badPassword: 'Wrong password.',
+    noPassword: 'No dock password is set: logging in is not needed.',
+    invalidBody: (detail) => `Invalid request: ${detail}`,
+    internal: 'Internal server error (details in the server console).',
+  },
+  ws: {
+    badMessage: (detail) => `Invalid message: ${detail}`,
+    helloRequired: 'The first message must be “hello”.',
+    protocolVersion: (client, server) =>
+      `Different protocol version (client ${client}, server ${server}): update the plugin or the server.`,
+    authFailed: 'Station token or dock session refused.',
+    tokenChanged: 'The token of this station was regenerated: enter the new token in the plugin.',
+  },
   dock: {
     subtitle: (protocolVersion) => `Control dock — protocol v${protocolVersion}`,
   },

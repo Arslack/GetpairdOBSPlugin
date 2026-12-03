@@ -5,25 +5,36 @@ import {
   isLoginError,
   sourceSchema,
   type PollingSettings,
+  type BrowserLoginOutcome,
   type RoundTimer,
   type Source,
   type SourceState,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
-import type { BrowserLoginResult, BrowserLoginService } from '../browser/login.js';
+import type { BrowserLoginService } from '../browser/login.js';
 import type { ProviderRegistry, RegisteredProvider } from '../providers/registry.js';
-import { ProviderError, type ProviderDeps, type ProviderInstance } from '../providers/types.js';
+import {
+  ProviderError,
+  type ConnectionTestResult,
+  type ProviderDeps,
+  type ProviderInstance,
+} from '../providers/types.js';
 import type { ConfigStore } from '../storage/config-store.js';
 import type { SecretStore, SecretValues } from '../storage/secret-store.js';
 import {
   errorDetail,
   findByIdOrName,
   findByIdOrThrow,
+  NOT_FOUND,
   parseOrThrow,
   slugId,
   UserError,
+  withoutUndefined,
 } from '../util.js';
 import { DEFAULT_POLLER_OPTIONS, Poller, type PollerOptions } from './poller.js';
+
+/** What the API shows instead of a stored secret. */
+export const SECRET_MASK = '••••';
 
 /** Source management failure; see `UserError`. */
 export class SourceError extends UserError {
@@ -46,7 +57,8 @@ export interface SourceManagerEvents {
   snapshot: [sourceId: string, snapshot: TournamentSnapshot];
   state: [sourceId: string, state: SourceState];
   timer: [sourceId: string, timer: RoundTimer];
-  login: [sourceId: string, result: BrowserLoginResult];
+  /** Never carries the cookie: it is saved before the event. */
+  login: [sourceId: string, result: BrowserLoginOutcome];
 }
 
 export interface SourceManagerDeps {
@@ -156,10 +168,10 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     provider.create({ ...config, ...this.deps.secrets.get(sourceId), ...secrets }); // validates
     const source = parseSource({
       ...current,
-      ...patch,
+      ...withoutUndefined(patch),
       id: sourceId,
       config,
-      polling: { ...current.polling, ...patch.polling },
+      polling: { ...current.polling, ...withoutUndefined(patch.polling ?? {}) },
     });
     await this.restart(sourceId, async (pending) => {
       // Cookies refreshed by the site and not saved yet are kept, unless the patch replaces them.
@@ -181,8 +193,41 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     await this.deps.browser?.deleteProfile(sourceId);
   }
 
+  /** Secret fields of the provider, `'••••'` when one is stored, `''` otherwise (never the value). */
+  maskedSecrets(sourceId: string): Record<string, string> {
+    const source = this.source(sourceId);
+    const stored = this.deps.secrets.get(sourceId);
+    const fields = this.deps.registry.get(source.providerId)?.secretFields ?? Object.keys(stored);
+    return Object.fromEntries(fields.map((field) => [field, stored[field] ? SECRET_MASK : '']));
+  }
+
+  /** The Source can open a browser login window ("Se connecter"). */
+  supportsLogin(sourceId: string): boolean {
+    const source = this.source(sourceId);
+    if (this.deps.browser === undefined) return false;
+    try {
+      return this.loginTarget(source) !== null;
+    } catch {
+      return false; // settings no longer valid: shown `DOWN`, to be fixed first
+    }
+  }
+
+  /** One request to the site with the stored settings and secrets ("Tester"). */
+  async test(sourceId: string): Promise<ConnectionTestResult> {
+    const source = this.source(sourceId);
+    const instance = this.provider(source.providerId).create(
+      this.fullConfig(source),
+      this.deps.providerDeps,
+    );
+    try {
+      return await instance.testConnection();
+    } finally {
+      await instance.dispose();
+    }
+  }
+
   /** Opens the login window; on success the cookie is saved and the Source restarted. */
-  login(sourceId: string): Promise<BrowserLoginResult> {
+  login(sourceId: string): Promise<BrowserLoginOutcome> {
     return this.browserLogin(sourceId, true);
   }
 
@@ -197,7 +242,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     });
   }
 
-  private async browserLogin(sourceId: string, interactive: boolean): Promise<BrowserLoginResult> {
+  private async browserLogin(sourceId: string, interactive: boolean): Promise<BrowserLoginOutcome> {
     const source = this.source(sourceId);
     const target = this.loginTarget(source);
     const browser = this.deps.browser;
@@ -214,13 +259,20 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
       },
       { interactive },
     );
+    let outcome: BrowserLoginOutcome = result;
     if (result.ok) {
-      await this.restart(sourceId, () =>
-        this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
-      );
+      try {
+        await this.restart(sourceId, () =>
+          this.patchSecrets(sourceId, { [target.secretField]: result.cookie }),
+        );
+        outcome = { ok: true, message: result.message };
+      } catch (error) {
+        // Still announced: the dock waits for the outcome of the window it opened.
+        outcome = { ok: false, reason: 'SAVE_FAILED', message: errorDetail(error) };
+      }
     }
-    this.emit('login', sourceId, result);
-    return result;
+    this.emit('login', sourceId, outcome);
+    return outcome;
   }
 
   private loginTarget(source: Source) {
@@ -395,7 +447,8 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     const secrets: SecretValues = {};
     for (const [key, value] of Object.entries(input)) {
       if (!provider.secretFields.includes(key)) config[key] = value;
-      else if (typeof value === 'string') secrets[key] = value;
+      // A masked secret (sent back by the dock, see `maskedSecrets`) means "unchanged".
+      else if (typeof value === 'string' && value !== SECRET_MASK) secrets[key] = value;
     }
     return { config, secrets };
   }
@@ -404,7 +457,7 @@ export class SourceManager extends EventEmitter<SourceManagerEvents> {
     return findByIdOrThrow(
       this.sources,
       sourceId,
-      () => new SourceError(msg.sources.notFound(sourceId)),
+      () => new SourceError(msg.sources.notFound(sourceId), { code: NOT_FOUND }),
     );
   }
 
