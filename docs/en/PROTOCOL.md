@@ -23,7 +23,7 @@ also be written in `server.env`, in the data folder (a variable already set wins
 | `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
 | `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
-| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`   | Folder of the built dock, served on `/dock/`                                                                    |
+| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`   | Folder of the built dock, served on `/dock/` (installed server: `dock` folder next to the program)              |
 | `TEXTE_DISTANT_UPDATE_CHECK`  | `on`                           | `off`: do not look for a new version on GitHub                                                                  |
 
 By default, only this PC can reach the server. When it is open to the network without a password,

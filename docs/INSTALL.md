@@ -77,7 +77,8 @@ tar -xzf texte-distant-server-X.Y.Z-linux-x64.tar.gz
 ## 3. Réglages
 
 Le serveur lit les variables d'environnement, ou à défaut le fichier **`server.env`** de son
-dossier de données (une ligne `NOM=valeur` par réglage, `#` pour un commentaire). Au démarrage,
+dossier de données (une ligne `NOM=valeur` par réglage du tableau ci-dessous, `#` pour un
+commentaire ; les autres noms sont ignorés). Au démarrage,
 il affiche son dossier de données et, s'il existe, le fichier de réglages lu.
 
 | Système | Dossier de données                                                 |
@@ -122,7 +123,7 @@ bandeau dans ce navigateur. La mise à jour reste manuelle : installer la nouvel
 par-dessus l'ancienne (installateur, `sudo apt install ./….deb`, ou remplacer le dossier
 portable) ; les données sont gardées. Mettre à jour le plugin OBS en même temps.
 
-Sans accès à Internet, la recherche échoue sans bruit ; `TEXTE_DISTANT_UPDATE_CHECK=off` la
+Sans accès à Internet, la recherche échoue sans bruit et réessaie quelques minutes plus tard ; `TEXTE_DISTANT_UPDATE_CHECK=off` la
 désactive.
 
 ## 5. Depuis les sources

@@ -1,6 +1,7 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import type { VersionInfo } from '@texte-distant/shared';
 import { Api } from './api';
+import { Live } from './live';
 import { readStored, writeStored } from './storage';
 
 const IGNORED_KEY = 'td.ignoredUpdate';
@@ -26,6 +27,11 @@ export class Updates {
     const timer = setInterval(() => void this.refresh(), REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     void this.refresh();
+    // Asked again on each connection: the server may have restarted, updated or not.
+    const live = inject(Live);
+    effect(() => {
+      if (live.connected()) void this.refresh();
+    });
   }
 
   async refresh(): Promise<void> {

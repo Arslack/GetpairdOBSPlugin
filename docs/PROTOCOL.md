@@ -24,7 +24,7 @@ l'emporte sur le fichier).
 | `TEXTE_DISTANT_DATA_DIR`      | voir [`SOURCES.md`](SOURCES.md) | Dossier de données                                                                                                               |
 | `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                                                                               |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
-| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`    | Dossier du dock construit, servi sur `/dock/`                                                                                    |
+| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`    | Dossier du dock construit, servi sur `/dock/` (serveur installé : dossier `dock` à côté du programme)                            |
 | `TEXTE_DISTANT_UPDATE_CHECK`  | `on`                            | `off` : ne pas chercher de nouvelle version sur GitHub                                                                           |
 
 Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le

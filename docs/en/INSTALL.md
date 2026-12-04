@@ -76,7 +76,8 @@ tar -xzf texte-distant-server-X.Y.Z-linux-x64.tar.gz
 ## 3. Settings
 
 The server reads the environment variables, or else the **`server.env`** file of its data folder
-(one `NAME=value` line per setting, `#` for a comment). When it starts, it shows its data folder
+(one `NAME=value` line per setting of the table below, `#` for a comment; other names are
+ignored). When it starts, it shows its data folder
 and, if there is one, the settings file read.
 
 | System  | Data folder                                                        |
@@ -120,7 +121,7 @@ the page of the Release, **Ignore this version** hides the banner in this browse
 manual: install the new version over the old one (installer, `sudo apt install ./….deb`, or
 replace the portable folder); the data is kept. Update the OBS plugin at the same time.
 
-Without Internet access, the check fails silently; `TEXTE_DISTANT_UPDATE_CHECK=off` turns it off.
+Without Internet access, the check fails silently and tries again a few minutes later; `TEXTE_DISTANT_UPDATE_CHECK=off` turns it off.
 
 ## 5. From the sources
 

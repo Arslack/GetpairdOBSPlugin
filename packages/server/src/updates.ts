@@ -6,6 +6,8 @@ export const LATEST_RELEASE_URL =
   'https://api.github.com/repos/Arslack/GetpairdOBSPlugin/releases/latest';
 const RELEASES_PAGE = 'https://github.com/Arslack/GetpairdOBSPlugin/releases/';
 const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
+/** Next try when GitHub did not answer (the server often starts before the network). */
+const RETRY_MS = 5 * 60 * 1000;
 const TIMEOUT_MS = 10_000;
 
 /** `v1.2.3-beta` → [1, 2, 3]; a missing or invalid part counts as 0 (as the OBS plugin). */
@@ -50,17 +52,19 @@ export interface UpdateCheckerOptions {
   current: string;
   fetch?: typeof fetch;
   intervalMs?: number;
+  retryMs?: number;
   /** Called once per newer release found. */
   onFound?: (release: ReleaseInfo) => void;
 }
 
 /**
  * Looks for a newer release on GitHub at start, then twice a day (PLAN.md §17). Failures are
- * silent: no network is a normal case for a local server.
+ * silent, no network is a normal case for a local server: it tries again a few minutes later.
  */
 export class UpdateChecker {
   private found: ReleaseInfo | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private started = false;
 
   constructor(private readonly options: UpdateCheckerOptions) {}
 
@@ -70,18 +74,27 @@ export class UpdateChecker {
   }
 
   start(): void {
-    if (this.timer !== null) return;
-    void this.check();
-    this.timer = setInterval(() => void this.check(), this.options.intervalMs ?? CHECK_INTERVAL_MS);
-    this.timer.unref();
+    if (this.started) return;
+    this.started = true;
+    void this.run();
   }
 
   stop(): void {
-    if (this.timer !== null) clearInterval(this.timer);
+    this.started = false;
+    if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
   }
 
-  async check(): Promise<void> {
+  private async run(): Promise<void> {
+    const answered = await this.check();
+    if (!this.started) return;
+    const { intervalMs = CHECK_INTERVAL_MS, retryMs = RETRY_MS } = this.options;
+    this.timer = setTimeout(() => void this.run(), answered ? intervalMs : retryMs);
+    this.timer.unref();
+  }
+
+  /** Asks GitHub once; `false` when it could not be reached. */
+  async check(): Promise<boolean> {
     const { current, onFound } = this.options;
     let release: ReleaseInfo | null;
     try {
@@ -92,14 +105,16 @@ export class UpdateChecker {
         },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!response.ok) return;
+      if (!response.ok) return true;
       release = releaseFromAnswer(await response.json());
     } catch {
-      return;
+      return false;
     }
-    if (release === null || !isNewerVersion(release.version, current)) return;
-    if (release.version === this.found?.version) return;
-    this.found = release;
-    onFound?.(release);
+    if (release === null || !isNewerVersion(release.version, current)) return true;
+    if (release.version !== this.found?.version) {
+      this.found = release;
+      onFound?.(release);
+    }
+    return true;
   }
 }

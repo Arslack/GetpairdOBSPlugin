@@ -10,6 +10,9 @@ on:
     paths:
       - 'packaging/**'
       - 'packages/server/**'
+      - 'packages/shared/**'
+      - 'packages/dock/**'
+      - 'profiles/**'
       - 'scripts/release-version.js'
       - 'scripts/version.js'
       - 'package.json'

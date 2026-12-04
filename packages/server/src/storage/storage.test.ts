@@ -248,10 +248,10 @@ describe('settings file', () => {
     expect(await readSettingsFile(dir)).toBeNull();
   });
 
-  it('reads NAME=value lines, without the data folder', async () => {
+  it('reads its own NAME=value lines, without the data folder', async () => {
     await writeFile(
       path.join(dir, SETTINGS_FILE),
-      '# comment\nTEXTE_DISTANT_PORT=9000\nTEXTE_DISTANT_DOCK_PASSWORD="a b"\nTEXTE_DISTANT_DATA_DIR=/x\n',
+      '# comment\nTEXTE_DISTANT_PORT=9000\nTEXTE_DISTANT_DOCK_PASSWORD="a b"\nTEXTE_DISTANT_DATA_DIR=/x\nNODE_TLS_REJECT_UNAUTHORIZED=0\n',
     );
     expect(await readSettingsFile(dir)).toEqual({
       TEXTE_DISTANT_PORT: '9000',
@@ -260,10 +260,20 @@ describe('settings file', () => {
   });
 
   it('never replaces a variable already set', () => {
-    const env: NodeJS.ProcessEnv = { TEXTE_DISTANT_PORT: '8000' };
-    expect(applySettings(env, { TEXTE_DISTANT_PORT: '9000', TEXTE_DISTANT_LANG: 'en' })).toEqual([
+    const env: NodeJS.ProcessEnv = { TEXTE_DISTANT_PORT: '8000', TEXTE_DISTANT_DOCK_PASSWORD: '' };
+    const values = {
+      TEXTE_DISTANT_PORT: '9000',
+      TEXTE_DISTANT_LANG: 'en',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'secret',
+    };
+    expect(applySettings(env, values)).toEqual([
       'TEXTE_DISTANT_LANG',
+      'TEXTE_DISTANT_DOCK_PASSWORD',
     ]);
-    expect(env).toEqual({ TEXTE_DISTANT_PORT: '8000', TEXTE_DISTANT_LANG: 'en' });
+    expect(env).toEqual({
+      TEXTE_DISTANT_PORT: '8000',
+      TEXTE_DISTANT_LANG: 'en',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'secret',
+    });
   });
 });

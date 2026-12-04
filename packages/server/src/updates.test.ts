@@ -43,7 +43,7 @@ describe('releaseFromAnswer', () => {
 
 describe('UpdateChecker', () => {
   const answer = (body: unknown, status = 200) =>
-    vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status }));
+    vi.fn<typeof fetch>().mockImplementation(async () => Response.json(body, { status }));
 
   it('keeps and announces a newer release once', async () => {
     const fetch = answer({ tag_name: 'v1.3.0', html_url: PAGE });
@@ -68,19 +68,26 @@ describe('UpdateChecker', () => {
     }
   });
 
-  it('checks at start and then on its interval', async () => {
+  it('checks at start, then on its interval, sooner after a failure', async () => {
     vi.useFakeTimers();
     try {
       const fetch = answer({ tag_name: 'v1.2.0', html_url: PAGE });
-      const checker = new UpdateChecker({ current: '1.2.0', fetch, intervalMs: 1000 });
+      const options = { current: '1.2.0', fetch, intervalMs: 1000, retryMs: 100 };
+      const checker = new UpdateChecker(options);
       checker.start();
       checker.start();
-      expect(fetch).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(2500);
       expect(fetch).toHaveBeenCalledTimes(3);
       checker.stop();
       await vi.advanceTimersByTimeAsync(5000);
       expect(fetch).toHaveBeenCalledTimes(3);
+
+      const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'));
+      const retrying = new UpdateChecker({ ...options, fetch: offline });
+      retrying.start();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(offline).toHaveBeenCalledTimes(3);
+      retrying.stop();
     } finally {
       vi.useRealTimers();
     }

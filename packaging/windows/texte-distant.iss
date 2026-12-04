@@ -79,8 +79,16 @@ Filename: "{#DockUrl}"; Description: "{cm:OpenDock}"; Flags: postinstall shellex
 
 [UninstallRun]
 ; Stops the server started from this folder (not other Node programs).
-Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process node -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{app}\*' } | Stop-Process -Force"""; Flags: runhidden; RunOnceId: "StopServer"
+Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process node -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{code:QuotedApp}\*' } | Stop-Process -Force"""; Flags: runhidden; RunOnceId: "StopServer"
 
 [UninstallDelete]
 Type: files; Name: "{group}\{cm:Dock}.url"
 Type: files; Name: "{autodesktop}\{cm:Dock}.url"
+
+[Code]
+// Folder of the program inside a single-quoted PowerShell string: ' doubled (C:\Users\O'Brien).
+function QuotedApp(Param: String): String;
+begin
+  Result := ExpandConstant('{app}');
+  StringChangeEx(Result, '''', '''''', True);
+end;
