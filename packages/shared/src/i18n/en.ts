@@ -392,7 +392,10 @@ Option: --data-dir <folder>`,
       prompt: 'Ask which table to follow',
       token: 'Station token',
       tokenOnce:
-        'Copy this token into the “Texte distant” source of the OBS plugin: it will not be shown again.',
+        'In OBS, menu Tools → Texte distant…: enter these three values. The token will not be shown again.',
+      serverUrl: 'Server address',
+      stationId: 'Station id',
+      tokenLabel: 'Token',
       regenerate: 'New token',
       regenerateConfirm:
         'Plugins connected with the old token will be disconnected. Generate a new token?',

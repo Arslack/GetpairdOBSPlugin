@@ -114,12 +114,13 @@ const hello = (extra: Partial<HelloMessage>): ClientMessage => ({
   ...extra,
 });
 
-/** Plugin connected to its station, past the welcome and the snapshot. */
+/** Plugin connected to its station, past the welcome, the snapshot and the field list. */
 async function connectPlugin(stationId: string, token: string) {
   const client = await connect();
   client.send(hello({ stationId, token }));
   await client.next(); // welcome
   await client.next(); // snapshot
+  await client.next(); // catalog
   return client;
 }
 
@@ -349,6 +350,7 @@ describe('WebSocket', () => {
     expect(snapshot).toMatchObject({ type: 'snapshot', stationId: station.id });
     expect(Object.keys((snapshot as { values: object }).values)).toEqual(['tournament.name']);
     expect(snapshot).not.toHaveProperty('prompts');
+    expect(await client.next()).toMatchObject({ type: 'catalog', stationId: station.id });
 
     await stations.setManualValue(station.id, 'round.label', 'Ignored');
     await stations.setManualValue(station.id, 'tournament.name', 'Finale');
@@ -405,6 +407,29 @@ describe('WebSocket', () => {
     const client = await connect();
     client.send({ type: 'ping' });
     expect(await client.next()).toEqual({ type: 'pong' });
+    client.close();
+  });
+
+  it('sends the field list to a plugin in its language, then again when it changes', async () => {
+    await setup();
+    const { station, token } = await createStation();
+    const client = await connect();
+    client.send(hello({ stationId: station.id, token, language: 'en' }));
+    await client.next(); // welcome
+    await client.next(); // snapshot
+    const first = await client.next();
+    expect(first).toMatchObject({ type: 'catalog', stationId: station.id });
+    const fields = (first as { fields: { id: string; label: string }[] }).fields;
+    expect(fields.find((f) => f.id === 'tournament.name')?.label).toBe('Tournament · name');
+    expect(fields.some((f) => f.id.startsWith('slot.B.'))).toBe(false);
+
+    // A renamed station keeps its fields: nothing is sent.
+    await stations.update(station.id, { name: 'Renamed' });
+    await stations.setSlot(station.id, { id: 'B', target: { kind: 'featured', n: 2 } });
+    const next = await client.next();
+    expect(next).toMatchObject({ type: 'catalog' });
+    const ids = (next as { fields: { id: string }[] }).fields.map((f) => f.id);
+    expect(ids).toContain('slot.B.p1.name');
     client.close();
   });
 

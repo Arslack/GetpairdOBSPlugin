@@ -146,36 +146,42 @@ The client first sends `hello`:
 }
 ```
 
-| Field       | Plugin                                | Dock                                                      |
-| ----------- | ------------------------------------- | --------------------------------------------------------- |
-| `stationId` | Required                              | Optional: station whose values, prompts and slots it gets |
-| `token`     | Station token                         | Session from `POST /api/login` (with a password)          |
-| `subscribe` | `"all"` (default) or a list of fields | Ignored: the dock gets everything                         |
+| Field       | Plugin                                                             | Dock                                                      |
+| ----------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| `stationId` | Required                                                           | Optional: station whose values, prompts and slots it gets |
+| `token`     | Station token                                                      | Session from `POST /api/login` (with a password)          |
+| `subscribe` | `"all"` (default) or a list of fields                              | Ignored: the dock gets everything                         |
+| `language`  | `fr` or `en`: labels of the `catalog` (server language by default) | Ignored                                                   |
 
 The server answers `welcome`, then:
 
 - **dock**: `stations`, one `sourceStatus` per Source, then the `snapshot` of the chosen station
   (with `prompts` and `slots`);
-- **plugin**: `snapshot` (values of the subscribed fields only).
+- **plugin**: `snapshot` (values of the subscribed fields only), then `catalog` (fields of the
+  station).
 
 Afterwards, only the changes are sent.
 
+The OBS plugin of this repository sends `subscribe: "all"` and the language of OBS (see
+[`PLUGIN.md`](PLUGIN.md)).
+
 ### Server messages
 
-| `type`         | Recipients                  | Contents                                                                                      |
-| -------------- | --------------------------- | --------------------------------------------------------------------------------------------- |
-| `welcome`      | all                         | `serverVersion`, `protocolVersion`                                                            |
-| `snapshot`     | all                         | `stationId`, `values`; dock: `prompts`, `slots`, `apiValues`                                  |
-| `values`       | plugin, dock of the station | `stationId`, `values`: only the fields that changed                                           |
-| `apiValues`    | dock of the station         | `stationId`, `values`: site values that changed (`null`: none)                                |
-| `prompt`       | dock of the station         | `stationId`, `prompt`: input asked of the operator                                            |
-| `promptClosed` | dock of the station         | `stationId`, `prompt`: request no longer needed                                               |
-| `slots`        | dock of the station         | `stationId`, `slots`: match followed by each slot                                             |
-| `stations`     | docks                       | `stations`: updated list                                                                      |
-| `sourceStatus` | docks                       | `sourceId`, `state`                                                                           |
-| `login`        | docks                       | `sourceId`, `result`: `{ ok, message }` or `{ ok: false, reason, message }`; never the cookie |
-| `ping`, `pong` | all                         | Keep-alive                                                                                    |
-| `error`        | all                         | `code`, `message`                                                                             |
+| `type`         | Recipients                  | Contents                                                                                                                            |
+| -------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `welcome`      | all                         | `serverVersion`, `protocolVersion`                                                                                                  |
+| `snapshot`     | all                         | `stationId`, `values`; dock: `prompts`, `slots`, `apiValues`                                                                        |
+| `catalog`      | plugin                      | `stationId`, `fields`: `{ id, label, slotId }` of each field of the station; sent again when the list changes (slots, game profile) |
+| `values`       | plugin, dock of the station | `stationId`, `values`: only the fields that changed                                                                                 |
+| `apiValues`    | dock of the station         | `stationId`, `values`: site values that changed (`null`: none)                                                                      |
+| `prompt`       | dock of the station         | `stationId`, `prompt`: input asked of the operator                                                                                  |
+| `promptClosed` | dock of the station         | `stationId`, `prompt`: request no longer needed                                                                                     |
+| `slots`        | dock of the station         | `stationId`, `slots`: match followed by each slot                                                                                   |
+| `stations`     | docks                       | `stations`: updated list                                                                                                            |
+| `sourceStatus` | docks                       | `sourceId`, `state`                                                                                                                 |
+| `login`        | docks                       | `sourceId`, `result`: `{ ok, message }` or `{ ok: false, reason, message }`; never the cookie                                       |
+| `ping`, `pong` | all                         | Keep-alive                                                                                                                          |
+| `error`        | all                         | `code`, `message`                                                                                                                   |
 
 A value (`values`, `snapshot`) has the shape `{ text, origin, updatedAt }`: `text` is the string
 to display, `origin` where it comes from (`api`, `manual`, `last_known`… see

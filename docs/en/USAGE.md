@@ -3,10 +3,9 @@
 🇫🇷 [Version française](../USAGE.md)
 
 This guide shows how to set up a tournament and drive the texts during the live show with the web
-dock. It describes the current state of the project (milestone M5): the server reads the pairing
-site and the dock shows and corrects the values. Sending the texts to OBS comes with the OBS
-plugin (milestone M7); the simple installation comes with
-milestone M9.
+dock. The server reads the pairing site, the dock shows and corrects the values, and the OBS
+plugin displays them in the scenes (see [§6](#6-show-the-texts-in-obs)). The simple installation
+comes with milestone M9.
 
 The player names in the screenshots are made up.
 
@@ -17,8 +16,9 @@ The player names in the screenshots are made up.
 3. [Add a Source](#3-add-a-source)
 4. [Create a station and its slots](#4-create-a-station-and-its-slots)
 5. [Drive the live show](#5-drive-the-live-show)
-6. [Profiles and Settings](#6-profiles-and-settings)
-7. [Troubleshooting](#7-troubleshooting)
+6. [Show the texts in OBS](#6-show-the-texts-in-obs)
+7. [Profiles and Settings](#7-profiles-and-settings)
+8. [Troubleshooting](#8-troubleshooting)
 
 ## 1. Start the server
 
@@ -46,7 +46,8 @@ Useful settings (environment variables, details in [`PROTOCOL.md`](PROTOCOL.md))
 ## 2. Open the dock
 
 - **In a browser**: open `http://127.0.0.1:8787/dock/`.
-- **In OBS**: **Docks → Custom Browser Docks**, name "Texte distant", URL above. The dock adapts to
+- **In OBS**: the plugin adds the dock by itself (see [§6](#6-show-the-texts-in-obs)); without
+  the plugin, **Docks → Custom Browser Docks**, name "Texte distant", URL above. The dock adapts to
   a narrow width (see [§5.6](#56-narrow-dock-in-obs)).
 
 The top bar leads to the **Live**, **Sources**, **Stations**, **Profiles** and **Settings** pages.
@@ -67,7 +68,7 @@ A **Source** is a tournament read from the pairing site. In **Sources**, click *
 3. **Overlay URL**: the address getpaird gives for the overlay of the tournament, of the form
    `https://getpaird.io/overlay/<token>/data`.
 4. **Session cookie**: usually left empty. If getpaird asks you to log in, save the Source then use
-   **Log in** (see [§7](#7-troubleshooting)).
+   **Log in** (see [§8](#8-troubleshooting)).
 5. **Intervals**: how often the site is polled during a round (500 ms) and outside rounds (5 s).
 6. **Game profile**: **Automatic** picks the profile from the game of the tournament (Magic in V1).
 7. **Save**, then **Test the connection**: the result shows at the bottom of the page.
@@ -85,9 +86,9 @@ Source and click **New station**.
 
 ![Stations page with the token and two slots](../images/en/stations.png)
 
-- **Station token**: shown only once. It will link the OBS plugin to the station (milestone M7):
-  copy it and keep it somewhere safe. **New token** creates another one and disconnects the old
-  one.
+- **Station token**: shown only once, with the server address and the station id. These three
+  values link the OBS plugin to the station (see [§6](#6-show-the-texts-in-obs)): copy them and
+  keep the token somewhere safe. **New token** creates another one and disconnects the old one.
 - **Slots (followed matches)**: each slot follows one match. **Add a slot**:
   - **Id** (A, B…) and **Display name** (e.g. "Feature match");
   - **Follow** a **Featured match** (1, 2 or 3, chosen by the organiser on getpaird) or a **Table
@@ -171,7 +172,19 @@ settings** shows the other columns. The dock follows the light or dark theme of 
 
 ![Narrow dock in dark theme](../images/en/direct-narrow.png)
 
-## 6. Profiles and Settings
+## 6. Show the texts in OBS
+
+The OBS plugin adds the **Texte distant** source. Installation and details:
+[`PLUGIN.md`](PLUGIN.md).
+
+1. Menu **Tools → Texte distant…**: enter the server address, the station id and the token, then
+   **Save and connect**. The status becomes "Connected" and the dock shows up in OBS.
+2. In a scene, **+ → Texte distant**: choose the **Field** ("Slot A · player 1 · name"…), a
+   **Fallback text** and the usual formatting of an OBS text.
+3. Every change made in the dock shows in OBS within a second. If the server stops, the texts
+   keep their last value and the plugin reconnects by itself.
+
+## 7. Profiles and Settings
 
 - **Profiles**: the loaded game profiles (recognised games, counters per player, field presets).
   Read-only in V1; see [`PROFILES.md`](PROFILES.md).
@@ -180,7 +193,7 @@ settings** shows the other columns. The dock follows the light or dark theme of 
 
 ![Settings page](../images/en/settings.png)
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Situation                       | What to do                                                                                                                                  |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,6 +203,8 @@ settings** shows the other columns. The dock follows the light or dark theme of 
 | "Target missing from the round" | The followed table does not exist in the round: choose another **Target**                                                                   |
 | The dock asks for a password    | It is the one of `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                              |
 | "Dock not found" page           | Run `pnpm build` then reload                                                                                                                |
+| OBS: "Refused by the server"    | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
+| OBS: empty field list           | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
 
-See also: [`DOCK.md`](DOCK.md) (how the dock works), [`SOURCES.md`](SOURCES.md) (Sources and
-login), [`FIELDS.md`](FIELDS.md) (fields and rules).
+See also: [`DOCK.md`](DOCK.md) (how the dock works), [`PLUGIN.md`](PLUGIN.md) (OBS plugin),
+[`SOURCES.md`](SOURCES.md) (Sources and login), [`FIELDS.md`](FIELDS.md) (fields and rules).

@@ -341,8 +341,12 @@ describe('StationManager — live values', () => {
     const { manager, config, value, id } = await running();
     const other = sourceSchema.parse({ id: 'other', name: 'Dimanche', providerId: 'x' });
     await config.saveSources([...config.sources, other]);
+    const announced: string[] = [];
+    manager.on('catalog', (stationId) => announced.push(stationId));
     await manager.update(id, { sourceId: 'other' });
     expect(value('slot.A.p1.name')).toMatchObject({ text: 'Joueur 1', origin: 'default' });
+    // Game not known yet on the new Source: the field list of the Magic profile is gone.
+    expect(announced).toEqual([id]);
     expect(manager.slotStatus(id)).toEqual([
       { slotId: 'A', pairingId: null, found: false, awaitingChoice: false },
     ]);
@@ -472,6 +476,26 @@ describe('StationManager — new rounds and prompts', () => {
       kind: 'requiredField',
       fieldId: 'slot.A.p1.archetype',
     });
+  });
+});
+
+describe('StationManager — field list', () => {
+  it('announces a new field list when the game profile changes', async () => {
+    const { manager, sources } = await setup();
+    const station = await manager.create({ name: 'Table stream', sourceId: SOURCE_ID });
+    const announced: string[] = [];
+    manager.on('catalog', (id) => announced.push(id));
+    manager.start();
+    expect(manager.profile(station.id).id).toBe('generic');
+    expect(manager.catalog(station.id).some((f) => f.id.endsWith('.life'))).toBe(false);
+
+    sources.push(fixture); // Magic: the profile with life and poison
+    expect(announced).toEqual([station.id]);
+    expect(manager.catalog(station.id, 'en').find((f) => f.id === 'slot.A.p1.life')?.label).toBe(
+      'Slot A · player 1 · life',
+    );
+    sources.push(fixture);
+    expect(announced).toEqual([station.id]);
   });
 });
 

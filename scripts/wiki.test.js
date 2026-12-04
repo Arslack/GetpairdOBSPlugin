@@ -18,6 +18,17 @@ describe('wiki pages', () => {
     );
   });
 
+  it('links the guides to each other', () => {
+    assert.equal(
+      fr('[plugin](PLUGIN.md#2-connexion-au-serveur)'),
+      '[plugin](Plugin-OBS#2-connexion-au-serveur)',
+    );
+    assert.equal(
+      toWikiPage('[guide](USAGE.md) [FR](../PLUGIN.md)', 'docs/en/PLUGIN.md', repo),
+      '[guide](User-guide) [FR](Plugin-OBS)',
+    );
+  });
+
   it('shows images from their raw file', () => {
     assert.equal(
       fr('![Direct](images/fr/direct.png)'),

@@ -346,6 +346,13 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - Paquets : installateur Windows, `.deb` pour Ubuntu 22.04/24.04 et Debian (OBS installé via PPA / paquet).
 - Robustesse : aucune exception ou blocage ne doit pouvoir faire planter ou geler OBS.
 
+**Réalisé en M7** (écarts au plan ci-dessus, soumis à l'utilisateur avec la PR ; voir `docs/PLUGIN.md` et `docs/ARCHITECTURE.md` §7) :
+- bibliothèque WebSocket **IXWebSocket** (+ nlohmann/json) ; licence du plugin GPL-2.0, comme OBS ;
+- **OBS ≥ 31.1** (le build Windows utilise OBS 31.1.1 de `buildspec.json`, le build Linux le PPA) au lieu de ≥ 30 ;
+- abonnement à **tous** les champs du poste (`subscribe: "all"`) ; la liste des champs arrive par le message `catalog` ; **pas de repli HTTP** : la reconnexion WebSocket garde les dernières valeurs ;
+- textes du plugin dans `obs-plugin/data/locale/{fr-FR,en-US}.ini` (format imposé par OBS, sans secret) ;
+- paquets : archive Windows et `.deb` Ubuntu 24.04 produits par la CI ; installateur Windows et Releases avec l'installation simplifiée (M9).
+
 ## 17. Installation, exécution, mises à jour
 
 - **Serveur Windows** : installateur (Inno Setup) avec option « lancer au démarrage de la session », raccourci pour ouvrir le dock.

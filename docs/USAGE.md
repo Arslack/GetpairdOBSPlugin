@@ -3,9 +3,9 @@
 🇬🇧 [English version](en/USAGE.md)
 
 Ce guide montre comment préparer un tournoi et piloter les textes pendant le direct avec le
-dock web. Il décrit l'état actuel du projet (jalon M5) : le serveur lit le site de pairing et
-le dock affiche et corrige les valeurs. L'envoi des textes à OBS arrive avec le plugin OBS (jalon
-M7) ; l'installation simplifiée arrive au jalon M9.
+dock web. Le serveur lit le site de pairing, le dock affiche et corrige les valeurs, et le plugin
+OBS les affiche dans les scènes (voir [§6](#6-afficher-les-textes-dans-obs)). L'installation
+simplifiée arrive au jalon M9.
 
 Les noms de joueurs des captures sont fictifs.
 
@@ -16,8 +16,9 @@ Les noms de joueurs des captures sont fictifs.
 3. [Ajouter une Source](#3-ajouter-une-source)
 4. [Créer un poste et ses slots](#4-créer-un-poste-et-ses-slots)
 5. [Piloter le direct](#5-piloter-le-direct)
-6. [Profils et Paramètres](#6-profils-et-paramètres)
-7. [En cas de problème](#7-en-cas-de-problème)
+6. [Afficher les textes dans OBS](#6-afficher-les-textes-dans-obs)
+7. [Profils et Paramètres](#7-profils-et-paramètres)
+8. [En cas de problème](#8-en-cas-de-problème)
 
 ## 1. Lancer le serveur
 
@@ -45,7 +46,8 @@ Réglages utiles (variables d'environnement, détail dans [`PROTOCOL.md`](PROTOC
 ## 2. Ouvrir le dock
 
 - **Dans un navigateur** : ouvrir `http://127.0.0.1:8787/dock/`.
-- **Dans OBS** : menu **Docks → Docks de navigateur personnalisés**, nom « Texte distant », URL
+- **Dans OBS** : le plugin ajoute le dock tout seul (voir [§6](#6-afficher-les-textes-dans-obs)) ;
+  sans plugin, menu **Docks → Docks de navigateur personnalisés**, nom « Texte distant », URL
   ci-dessus. Le dock s'adapte à une largeur étroite (voir [§5.6](#56-dock-étroit-dans-obs)).
 
 La barre du haut donne accès aux pages **Direct**, **Sources**, **Postes**, **Profils** et
@@ -67,7 +69,7 @@ Une **Source** est un tournoi lu sur le site de pairing. Dans **Sources**, cliqu
 3. **URL de l'overlay** : l'adresse donnée par getpaird pour l'overlay du tournoi, de la forme
    `https://getpaird.io/overlay/<jeton>/data`.
 4. **Cookie de session** : à laisser vide en général. Si getpaird demande d'être connecté,
-   enregistrer la Source puis utiliser **Se connecter** (voir [§7](#7-en-cas-de-problème)).
+   enregistrer la Source puis utiliser **Se connecter** (voir [§8](#8-en-cas-de-problème)).
 5. **Intervalles** : fréquence d'interrogation pendant une ronde (500 ms) et hors ronde (5 s).
 6. **Profil de jeu** : **Automatique** choisit le profil d'après le jeu du tournoi (Magic en V1).
 7. **Enregistrer**, puis **Tester la connexion** : le résultat s'affiche en bas de la page.
@@ -85,9 +87,10 @@ nom, choisir la Source et cliquer **Nouveau poste**.
 
 ![Page Postes avec le jeton et deux slots](images/fr/stations.png)
 
-- **Jeton du poste** : affiché une seule fois. Il servira à relier le plugin OBS au poste (jalon
-  M7) : le copier et le garder en lieu sûr. **Nouveau jeton** en crée un autre et déconnecte
-  l'ancien.
+- **Jeton du poste** : affiché une seule fois, avec l'adresse du serveur et l'identifiant du
+  poste. Ces trois valeurs relient le plugin OBS au poste (voir
+  [§6](#6-afficher-les-textes-dans-obs)) : les copier et garder le jeton en lieu sûr.
+  **Nouveau jeton** en crée un autre et déconnecte l'ancien.
 - **Slots (matchs suivis)** : chaque slot suit un match. **Ajouter un slot** :
   - **Identifiant** (A, B…) et **Nom affiché** (ex. « Match vedette ») ;
   - **Suivre** un **Match mis en avant** (1, 2 ou 3, choisi par l'organisateur sur getpaird) ou un
@@ -172,7 +175,20 @@ système.
 
 ![Dock étroit en thème sombre](images/fr/direct-narrow.png)
 
-## 6. Profils et Paramètres
+## 6. Afficher les textes dans OBS
+
+Le plugin OBS ajoute la source **Texte distant**. Installation et détails :
+[`PLUGIN.md`](PLUGIN.md).
+
+1. Menu **Outils → Texte distant…** : saisir l'adresse du serveur, l'identifiant du poste et le
+   jeton, puis **Enregistrer et connecter**. L'état passe à « Connecté » et le dock apparaît dans
+   OBS.
+2. Dans une scène, **+ → Texte distant** : choisir le **Champ** (« Slot A · joueur 1 · nom »…),
+   un **Texte de secours** et la mise en forme habituelle d'un texte OBS.
+3. Chaque modification faite dans le dock s'affiche dans OBS en moins d'une seconde. Si le
+   serveur s'arrête, les textes gardent leur dernière valeur et le plugin se reconnecte seul.
+
+## 7. Profils et Paramètres
 
 - **Profils** : les profils de jeu chargés (jeux reconnus, compteurs par joueur, réglages des
   champs). Lecture seule en V1 ; voir [`PROFILES.md`](PROFILES.md).
@@ -181,7 +197,7 @@ système.
 
 ![Page Paramètres](images/fr/settings.png)
 
-## 7. En cas de problème
+## 8. En cas de problème
 
 | Situation                           | Que faire                                                                                                                                             |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -191,6 +207,8 @@ système.
 | « Cible absente de la ronde »       | La table suivie n'existe pas dans la ronde : choisir une autre **Cible**                                                                              |
 | Le dock demande un mot de passe     | C'est celui de `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                                          |
 | Page « Dock introuvable »           | Lancer `pnpm build` puis recharger                                                                                                                    |
+| OBS : « Refusé par le serveur »     | Jeton faux ou remplacé : recopier l'identifiant et le jeton du poste dans **Outils → Texte distant…** (**Nouveau jeton** si le jeton est perdu)       |
+| OBS : liste des champs vide         | Vérifier l'état dans **Outils → Texte distant…**, puis **Actualiser la liste des champs** dans la source                                              |
 
-Voir aussi : [`DOCK.md`](DOCK.md) (fonctionnement du dock), [`SOURCES.md`](SOURCES.md) (Sources
-et connexion), [`FIELDS.md`](FIELDS.md) (champs et règles).
+Voir aussi : [`DOCK.md`](DOCK.md) (fonctionnement du dock), [`PLUGIN.md`](PLUGIN.md) (plugin OBS),
+[`SOURCES.md`](SOURCES.md) (Sources et connexion), [`FIELDS.md`](FIELDS.md) (champs et règles).

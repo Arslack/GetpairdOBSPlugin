@@ -56,6 +56,13 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   `?lang=` pour les libellés des champs, `TEXTE_DISTANT_DOCK_DIR`.
 - Guide d'utilisation du dock avec captures d'écran, en français et en anglais (`docs/USAGE.md`), mis en avant
   dans le README et publié dans le Wiki par le workflow `wiki.yml`.
+- Plugin OBS (Windows, Linux) : source « Texte distant » qui enveloppe la source texte d'OBS (champ du poste,
+  texte de secours, mise en forme habituelle), une connexion WebSocket par OBS (IXWebSocket) avec reconnexion
+  et refus définitifs signalés, menu **Outils → Texte distant…**, dock du serveur ajouté dans OBS, recherche de
+  mise à jour sur les Releases GitHub ; textes en français et en anglais ; workflow `obs-plugin.yml` (tests du
+  cœur, builds Windows et Ubuntu) ; guide `docs/PLUGIN.md`.
+- Protocole : `language` dans le `hello` et message `catalog` (liste des champs du poste, renvoyée quand elle
+  change) pour le plugin ; le dock montre l'adresse du serveur, l'identifiant du poste et le jeton à copier.
 
 ### Modifié
 

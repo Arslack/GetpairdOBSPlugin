@@ -14,8 +14,9 @@ table**. Il n'y a pas de suivi par joueur.
 - **À l'antenne** (`slot lock`) : les valeurs du slot sont figées telles qu'affichées.
 - Cible absente de la ronde (featured vide, table inconnue) : avertissement, et les champs du slot
   suivent leur règle de secours.
-- Le **jeton** du poste (pour le plugin OBS) est enregistré chiffré avec les secrets ;
-  `cli station token <poste>` l'affiche, `--new` le renouvelle.
+- Le **jeton** du poste (pour le plugin OBS, menu **Outils → Texte distant…**, voir
+  [`PLUGIN.md`](PLUGIN.md)) est enregistré chiffré avec les secrets ; `cli station token <poste>`
+  l'affiche, `--new` le renouvelle.
 
 ## Liste des champs
 

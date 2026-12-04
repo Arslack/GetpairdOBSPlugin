@@ -120,6 +120,10 @@ a {
   align-items: center;
   gap: 0.5rem;
 }
+.row.end {
+  justify-content: flex-end;
+}
+
 .row.spread {
   justify-content: space-between;
 }

@@ -64,3 +64,10 @@ En local :
 ```bash
 BRANCH=$(git branch --show-current) node scripts/check-conventions.js origin/main HEAD
 ```
+
+Le plugin OBS (`obs-plugin/`) a son propre workflow (`obs-plugin.yml` : tests du cœur, builds Windows et
+Ubuntu), lancé quand il change. Son code C++ suit le `.clang-format` d'OBS :
+
+```bash
+clang-format -i $(git ls-files 'obs-plugin/src/*.cpp' 'obs-plugin/src/*.hpp' 'obs-plugin/tests/*.cpp' | grep -v third-party)
+```

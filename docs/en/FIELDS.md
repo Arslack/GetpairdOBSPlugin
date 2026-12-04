@@ -14,8 +14,9 @@ number**. There is no tracking by player.
 - **On air** (`slot lock`): the slot values are frozen as displayed.
 - Target missing from the round (empty featured slot, unknown table): warning, and the slot
   fields follow their fallback rule.
-- The station **token** (for the OBS plugin) is stored encrypted with the secrets;
-  `cli station token <station>` shows it, `--new` renews it.
+- The station **token** (for the OBS plugin, menu **Tools → Texte distant…**, see
+  [`PLUGIN.md`](PLUGIN.md)) is stored encrypted with the secrets; `cli station token <station>`
+  shows it, `--new` renews it.
 
 ## Field list
 

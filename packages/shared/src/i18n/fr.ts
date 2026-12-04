@@ -414,7 +414,10 @@ Option : --data-dir <dossier>`,
       prompt: 'Demander la table à suivre',
       token: 'Jeton du poste',
       tokenOnce:
-        'Copiez ce jeton dans la source « Texte distant » du plugin OBS : il ne sera plus affiché.',
+        'Dans OBS, menu Outils → Texte distant… : saisissez ces trois valeurs. Le jeton ne sera plus affiché.',
+      serverUrl: 'Adresse du serveur',
+      stationId: 'Identifiant du poste',
+      tokenLabel: 'Jeton',
       regenerate: 'Nouveau jeton',
       regenerateConfirm:
         'Les plugins connectés avec l’ancien jeton seront déconnectés. Générer un nouveau jeton ?',

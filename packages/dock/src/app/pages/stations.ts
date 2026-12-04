@@ -38,6 +38,7 @@ interface SlotDraft {
 /** Token to copy into the OBS plugin, shown once. */
 interface ShownToken {
   station: string;
+  stationId: string;
   token: string;
 }
 
@@ -53,9 +54,16 @@ interface ShownToken {
       <section class="card banner tone-info">
         <h2>{{ t().stations.token }} — {{ shown.station }}</h2>
         <p>{{ t().stations.tokenOnce }}</p>
-        <div class="row">
-          <code class="token grow">{{ shown.token }}</code>
-          <button class="small" (click)="copy(shown.token)">{{ t().common.copy }}</button>
+        <dl class="facts">
+          @for (fact of facts(shown); track fact.label) {
+            <dt>{{ fact.label }}</dt>
+            <dd class="row">
+              <code class="token grow">{{ fact.value }}</code>
+              <button class="small" (click)="copy(fact.value)">{{ t().common.copy }}</button>
+            </dd>
+          }
+        </dl>
+        <div class="row end">
           <button class="small" (click)="token.set(null)">{{ t().common.close }}</button>
         </div>
       </section>
@@ -103,6 +111,12 @@ interface ShownToken {
             </select>
           </label>
         </div>
+
+        <p class="row">
+          <span class="muted">{{ t().stations.stationId }}</span>
+          <code>{{ station.id }}</code>
+          <button class="small" (click)="copy(station.id)">{{ t().common.copy }}</button>
+        </p>
 
         <h3>{{ t().stations.slots }}</h3>
         @for (slot of station.slots; track slot.id) {
@@ -213,6 +227,15 @@ export class Stations implements OnInit {
   protected readonly token = signal<ShownToken | null>(null);
   protected readonly slotDraft = signal<SlotDraft | null>(null);
   protected readonly defaults = computed(() => templatesFor({}, this.i18n.language()));
+  /** What the plugin needs, shown with the new token. */
+  protected facts(shown: ShownToken): { label: string; value: string }[] {
+    const { stations } = this.t();
+    return [
+      { label: stations.serverUrl, value: this.api.serverUrl },
+      { label: stations.stationId, value: shown.stationId },
+      { label: stations.tokenLabel, value: shown.token },
+    ];
+  }
   protected newName = '';
   protected newSource = '';
 
@@ -231,7 +254,11 @@ export class Stations implements OnInit {
     );
     if (created === undefined) return;
     this.newName = '';
-    this.token.set({ station: created.station.name, token: created.token });
+    this.token.set({
+      station: created.station.name,
+      stationId: created.station.id,
+      token: created.token,
+    });
   }
 
   protected update(station: Station, patch: { name?: string; sourceId?: string }): void {
@@ -249,7 +276,9 @@ export class Stations implements OnInit {
   protected async regenerate(station: Station): Promise<void> {
     if (!confirm(this.t().stations.regenerateConfirm)) return;
     const result = await this.notices.attempt(this.api.regenerateToken(station.id));
-    if (result !== undefined) this.token.set({ station: station.name, token: result.token });
+    if (result !== undefined) {
+      this.token.set({ station: station.name, stationId: station.id, token: result.token });
+    }
   }
 
   protected remove(station: Station): void {

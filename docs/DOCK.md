@@ -15,7 +15,8 @@ Pour une prise en main pas à pas avec captures, voir le [guide d'utilisation](U
    `packages/dock/dist/browser`).
 2. Lancer le serveur (voir [`PROTOCOL.md`](PROTOCOL.md) §1) : il affiche l'adresse du dock,
    `http://127.0.0.1:8787/dock/` par défaut.
-3. Dans OBS : menu **Docks → Docks de navigateur personnalisés**, nom « Texte distant », URL
+3. Dans OBS : le plugin ajoute le dock tout seul une fois connecté (voir [`PLUGIN.md`](PLUGIN.md)) ;
+   sans plugin, menu **Docks → Docks de navigateur personnalisés**, nom « Texte distant », URL
    ci-dessus.
 
 Si le dock n'a pas été construit, `/dock/` répond une page d'erreur qui l'indique.
@@ -26,13 +27,13 @@ navigateur jusqu'à « Fermer la session » (page Paramètres) ou l'arrêt du se
 
 ## 2. Les pages
 
-| Page           | Contenu                                                                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Direct**     | Choix du poste, état de la Source, champs du tournoi puis de chaque slot, cible de chaque slot, « À l'antenne », « Tout passer en manuel », demandes de saisie |
-| **Sources**    | Ajout et réglage des Sources (URL de l'overlay, cookie, rejeu, intervalles, profil de jeu), test de connexion, « Oublier la connexion »                        |
-| **Postes**     | Postes et leur Source, slots (featured 1/2/3 ou numéro de table, comportement à chaque ronde), modèles de ligne des listes, jeton du plugin OBS                |
-| **Profils**    | Profils de jeu chargés (lecture seule en V1)                                                                                                                   |
-| **Paramètres** | Langue du dock (français, anglais ou celle du navigateur), session, version du serveur                                                                         |
+| Page           | Contenu                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Direct**     | Choix du poste, état de la Source, champs du tournoi puis de chaque slot, cible de chaque slot, « À l'antenne », « Tout passer en manuel », demandes de saisie      |
+| **Sources**    | Ajout et réglage des Sources (URL de l'overlay, cookie, rejeu, intervalles, profil de jeu), test de connexion, « Oublier la connexion »                             |
+| **Postes**     | Postes et leur Source, slots (featured 1/2/3 ou numéro de table, comportement à chaque ronde), modèles de ligne des listes, identifiant et jeton pour le plugin OBS |
+| **Profils**    | Profils de jeu chargés (lecture seule en V1)                                                                                                                        |
+| **Paramètres** | Langue du dock (français, anglais ou celle du navigateur), session, version du serveur                                                                              |
 
 La pastille en haut à droite est verte quand le dock est connecté au serveur. Sinon, un bandeau
 l'indique et le dock se reconnecte tout seul (1 s, 2 s, 5 s puis toutes les 10 s).
@@ -60,9 +61,11 @@ dans une fenêtre ; **Plus tard** la range dans un bandeau qui permet d'y reveni
 
 ### Jeton de poste
 
-Le jeton d'un poste ne s'affiche qu'à sa création ou avec **Nouveau jeton** : le copier dans la
-source « Texte distant » du plugin OBS. Un nouveau jeton déconnecte les plugins qui utilisaient
-l'ancien.
+Le jeton d'un poste ne s'affiche qu'à sa création ou avec **Nouveau jeton**, avec l'adresse du
+serveur et l'identifiant du poste (ce dernier reste affiché sur la carte du poste). Les trois
+valeurs se saisissent dans OBS, menu **Outils → Texte distant…** (voir [`PLUGIN.md`](PLUGIN.md)).
+Un nouveau jeton déconnecte les plugins qui utilisaient l'ancien : OBS affiche « Refusé par le
+serveur » jusqu'à la saisie du nouveau.
 
 ## 3. Développement
 
