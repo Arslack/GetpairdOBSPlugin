@@ -43,8 +43,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install OBS and Qt
         run: |
-          sudo add-apt-repository --yes --no-update ppa:obsproject/obs-studio
-          # The PPA sometimes answers 503: retry, OBS of Ubuntu itself is too old.
+          # Launchpad and the PPA sometimes fail or answer 503: retry, OBS of Ubuntu itself is too old.
+          for attempt in 1 2 3 4 5; do
+            sudo add-apt-repository --yes --no-update ppa:obsproject/obs-studio && break
+            sleep 20
+          done
           for attempt in 1 2 3 4 5; do
             sudo apt-get update -qq -o Acquire::Retries=3
             apt-cache policy obs-studio | grep -q ppa.launchpadcontent.net && break
