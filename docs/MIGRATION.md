@@ -30,8 +30,9 @@ Dans le dock, page **Sources**, **Nouvelle Source** :
 Page **Postes** : un poste par OBS, sur cette Source ([`USAGE.md`](USAGE.md#4-créer-un-poste-et-ses-slots)).
 Pour retrouver les fichiers du script, créer les slots ainsi :
 
-- slot **A** : **Match mis en avant** n° `Slot` du `.ini` (2 par défaut) ; il remplace
-  `player1_*` et `player2_*` ;
+- slot **A** (créé avec le poste sur le match mis en avant n° 1) : le **modifier** pour suivre le
+  **Match mis en avant** n° `Slot` du `.ini` (2 par défaut) ; il remplace `player1_*` et
+  `player2_*` ;
 - slots **B**, **C**… : un par `slotN_*` utilisé (**Match mis en avant** N).
 
 Un slot peut aussi suivre un **numéro de table**, ce que le script ne savait pas faire.

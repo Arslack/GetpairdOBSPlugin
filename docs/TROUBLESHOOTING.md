@@ -41,7 +41,7 @@ n'y est jamais écrit.
 | « Nom de serveur refusé »                               | Ouvrir le dock par l'adresse IP du serveur, ou ajouter ce nom à `TEXTE_DISTANT_ALLOWED_HOSTS`                                                              |
 | « Fichier de données illisible »                        | Fichier abîmé ou modifié à la main dans le dossier de données : le corriger, ou le retirer pour repartir de zéro                                           |
 | « … vient d'une version plus récente de Texte distant » | Retour à une version plus ancienne : remettre la copie nommée par le message ([`INSTALL.md`](INSTALL.md#revenir-à-une-version-précédente))                 |
-| « Le serveur ne répond pas sur … » (raccourci du dock)  | Lancer **Texte distant (serveur)** (ou `systemctl --user start texte-distant`), puis recharger la page                                                     |
+| Page d'erreur du navigateur (raccourci du dock)         | Serveur arrêté : lancer **Texte distant (serveur)** (ou `systemctl --user start texte-distant`), puis recharger la page                                    |
 
 ## 2. Réseau et pare-feu
 
@@ -51,8 +51,8 @@ n'y est jamais écrit.
   mot de passe `TEXTE_DISTANT_DOCK_PASSWORD` (voir [`INSTALL.md`](INSTALL.md#3-réglages)), puis
   ouvrir le port du serveur (8787 par défaut) **sur le PC du serveur seulement** ; les PC d'OBS
   n'ont rien à ouvrir, ils se connectent au serveur.
-  - Windows : au premier démarrage, Windows demande d'autoriser Node.js : accepter pour les
-    **réseaux privés**. Sinon, dans PowerShell en administrateur :
+  - Windows : au premier démarrage, Windows demande d'autoriser Node.js (serveur installé) ou
+    `texte-distant.exe` (version portable) : accepter pour les **réseaux privés**. Sinon, dans PowerShell en administrateur :
     `New-NetFirewallRule -DisplayName "Texte distant" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private`
   - Ubuntu (si `ufw` est actif) : `sudo ufw allow 8787/tcp`
 - Les autres PC utilisent l'**adresse IP** du serveur (`http://192.168.1.20:8787`). Un nom

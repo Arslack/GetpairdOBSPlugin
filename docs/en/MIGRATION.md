@@ -30,8 +30,9 @@ In the dock, **Sources** page, **New Source**:
 **Stations** page: one station per OBS, on this Source ([`USAGE.md`](USAGE.md#4-create-a-station-and-its-slots)).
 To find the files of the script again, create the slots this way:
 
-- slot **A**: **Featured match** number `Slot` of the `.ini` (2 by default); it replaces
-  `player1_*` and `player2_*`;
+- slot **A** (created with the station on featured match 1): **edit** it to follow
+  **Featured match** number `Slot` of the `.ini` (2 by default); it replaces `player1_*` and
+  `player2_*`;
 - slots **B**, **C**…: one per `slotN_*` used (**Featured match** N).
 
 A slot can also follow a **table number**, which the script could not do.

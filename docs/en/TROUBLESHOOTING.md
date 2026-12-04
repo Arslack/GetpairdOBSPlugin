@@ -33,15 +33,15 @@ there.
 
 ### Server console
 
-| Message                                           | What to do                                                                                                                                      |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Port 8787 is already in use"                     | Another Texte distant server already runs (startup shortcut, service): close it, or choose another port ([`INSTALL.md`](INSTALL.md#3-settings)) |
-| "Invalid port in TEXTE_DISTANT_PORT"              | Fix `server.env` or the variable: a number between 1 and 65535                                                                                  |
-| "Warning: no dock password…"                      | Server open to the network without `TEXTE_DISTANT_DOCK_PASSWORD`: set one                                                                       |
-| "Server name refused"                             | Open the dock with the IP address of the server, or add this name to `TEXTE_DISTANT_ALLOWED_HOSTS`                                              |
-| "Unreadable data file"                            | File damaged or edited by hand in the data folder: fix it, or remove it to start from scratch                                                   |
-| "… comes from a newer version of Texte distant"   | Going back to an older version: put back the copy named by the message ([`INSTALL.md`](INSTALL.md#going-back-to-an-earlier-version))            |
-| "The server does not answer on …" (dock shortcut) | Start **Texte distant (server)** (or `systemctl --user start texte-distant`), then reload the page                                              |
+| Message                                         | What to do                                                                                                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Port 8787 is already in use"                   | Another Texte distant server already runs (startup shortcut, service): close it, or choose another port ([`INSTALL.md`](INSTALL.md#3-settings)) |
+| "Invalid port in TEXTE_DISTANT_PORT"            | Fix `server.env` or the variable: a number between 1 and 65535                                                                                  |
+| "Warning: no dock password…"                    | Server open to the network without `TEXTE_DISTANT_DOCK_PASSWORD`: set one                                                                       |
+| "Server name refused"                           | Open the dock with the IP address of the server, or add this name to `TEXTE_DISTANT_ALLOWED_HOSTS`                                              |
+| "Unreadable data file"                          | File damaged or edited by hand in the data folder: fix it, or remove it to start from scratch                                                   |
+| "… comes from a newer version of Texte distant" | Going back to an older version: put back the copy named by the message ([`INSTALL.md`](INSTALL.md#going-back-to-an-earlier-version))            |
+| Browser error page (dock shortcut)              | Server stopped: start **Texte distant (server)** (or `systemctl --user start texte-distant`), then reload the page                              |
 
 ## 2. Network and firewall
 
@@ -51,7 +51,8 @@ there.
   `TEXTE_DISTANT_DOCK_PASSWORD` password (see [`INSTALL.md`](INSTALL.md#3-settings)), then open
   the port of the server (8787 by default) **on the server PC only**; the OBS PCs have nothing to
   open, they connect to the server.
-  - Windows: on the first start, Windows asks to allow Node.js: accept for **private networks**.
+  - Windows: on the first start, Windows asks to allow Node.js (installed server) or
+    `texte-distant.exe` (portable version): accept for **private networks**.
     Otherwise, in PowerShell as administrator:
     `New-NetFirewallRule -DisplayName "Texte distant" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private`
   - Ubuntu (when `ufw` is active): `sudo ufw allow 8787/tcp`
