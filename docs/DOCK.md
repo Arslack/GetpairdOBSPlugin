@@ -11,10 +11,10 @@ Pour une prise en main pas à pas avec captures, voir le [guide d'utilisation](U
 
 ## 1. Ouvrir le dock
 
-1. Construire le projet une fois : `pnpm build` (le dock est produit dans
-   `packages/dock/dist/browser`).
-2. Lancer le serveur (voir [`PROTOCOL.md`](PROTOCOL.md) §1) : il affiche l'adresse du dock,
-   `http://127.0.0.1:8787/dock/` par défaut.
+1. Serveur installé ([`INSTALL.md`](INSTALL.md)) : raccourci **Texte distant (dock)**. Depuis les
+   sources : `pnpm build` une fois (le dock est produit dans `packages/dock/dist/browser`), puis
+   lancer le serveur (voir [`PROTOCOL.md`](PROTOCOL.md) §1).
+2. Le serveur affiche l'adresse du dock, `http://127.0.0.1:8787/dock/` par défaut.
 3. Dans OBS : le plugin ajoute le dock tout seul une fois connecté (voir [`PLUGIN.md`](PLUGIN.md)) ;
    sans plugin, menu **Docks → Docks de navigateur personnalisés**, nom « Texte distant », URL
    ci-dessus.

@@ -7,10 +7,11 @@ et où regarder pour modifier quelque chose. Les détails de chaque partie sont 
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
 [`PLAN.md`](../PLAN.md).
 
-> État : jalons M0 à M5, M7 et M8. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
+> État : V1 terminée (jalons M0 à M9). Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
 > sert le dock web (voir [`DOCK.md`](DOCK.md)), alimente le plugin OBS (voir [`PLUGIN.md`](PLUGIN.md))
 > et s'installe depuis les Releases (voir [`INSTALL.md`](INSTALL.md), §8 ci-dessous).
-> La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin.
+> La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin
+> (passage depuis l'ancien script : [`MIGRATION.md`](MIGRATION.md)).
 
 ## 1. Vue d'ensemble
 
@@ -73,7 +74,7 @@ d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript,
 | `index.ts`                 | `PROTOCOL_VERSION` et ré-export de tout ce qui précède                                                             |
 
 Chaque type est défini par un schéma zod (`fooSchema`) et son type TypeScript en est déduit
-(`z.infer`) : les fichiers JSON chargés et, plus tard, les messages reçus du dock sont validés
+(`z.infer`) : les fichiers JSON chargés et les messages reçus du dock et du plugin sont validés
 avec ces mêmes schémas.
 
 ### `packages/server/src`

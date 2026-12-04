@@ -6,10 +6,11 @@ Overview of the “Texte distant” code: who does what, how data flows, and whe
 change something. The details of each part are in the other documents of this folder (see
 [`README.md`](README.md)). The reference plan is [`PLAN.md`](../../PLAN.md) (French).
 
-> Status: milestones M0 to M5, M7 and M8. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
+> Status: V1 complete (milestones M0 to M9). The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
 > serves the web dock (see [`DOCK.md`](DOCK.md)), feeds the OBS plugin (see [`PLUGIN.md`](PLUGIN.md))
 > and is installed from the Releases (see [`INSTALL.md`](INSTALL.md), §8 below).
-> The `.txt` output planned for M6 is dropped: the texts only go through the plugin.
+> The `.txt` output planned for M6 is dropped: the texts only go through the plugin
+> (moving from the former script: [`MIGRATION.md`](MIGRATION.md)).
 
 ## 1. Overview
 
@@ -72,7 +73,7 @@ export condition points these imports to the `.ts` files: TypeScript, Vitest, `t
 | `index.ts`                 | `PROTOCOL_VERSION` and re-export of everything above                                                                 |
 
 Each type is defined by a zod schema (`fooSchema`) and its TypeScript type is inferred from it
-(`z.infer`): the JSON files loaded and, later, the messages received from the dock are validated
+(`z.infer`): the JSON files loaded and the messages received from the dock and the plugin are validated
 with these same schemas.
 
 ### `packages/server/src`

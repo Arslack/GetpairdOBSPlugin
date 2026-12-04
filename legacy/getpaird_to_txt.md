@@ -1,7 +1,8 @@
 # getpaird_to_txt (script historique)
 
-> Document d'origine du script, conservé comme référence. Le serveur « Texte distant » le remplace ;
-> sa sortie `.txt` de compatibilité (jalon M6) reprendra les mêmes noms de fichiers.
+> Document d'origine du script, conservé comme référence. Texte distant (serveur et plugin OBS) le
+> remplace : voir [`docs/MIGRATION.md`](../docs/MIGRATION.md) pour la correspondance entre ses
+> fichiers et les champs.
 
 Script PowerShell qui interroge en continu l'overlay **getpaird** d'un tournoi et écrit chaque information dans un fichier `.txt`, à utiliser comme source texte dans **OBS** (Texte GDI+ → « Lire depuis un fichier »).
 
