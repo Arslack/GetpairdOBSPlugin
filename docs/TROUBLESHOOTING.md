@@ -72,7 +72,9 @@ dossier ni le cookie ; le bouton **Se connecter** évite de le copier à la main
 ([`SOURCES.md`](SOURCES.md)).
 
 **Deux personnes modifient le dock en même temps : que se passe-t-il ?** Le serveur applique les
-modifications une par une, dans leur ordre d'arrivée, et les envoie à tous les docks ouverts.
+modifications une par une, dans leur ordre d'arrivée. Les postes, slots et champs se mettent à
+jour en direct dans tous les docks ouverts ; la page **Sources** montre les changements d'une
+autre personne après un rechargement.
 Deux modifications de réglages différents sont gardées toutes les deux (chaque réglage de champ,
 valeur saisie ou verrou ne change que ce qu'il touche). Pour un même réglage, la dernière
 enregistrée l'emporte, sans avertissement. Les formulaires **Modifier** d'une Source ou d'un

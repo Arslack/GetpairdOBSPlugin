@@ -122,7 +122,7 @@ cmake --preset windows-x64; cmake --build --preset windows-x64
 
 - [ ] Windows : l'installateur s'ouvre en français et en anglais, prévient si OBS est absent,
       propose de fermer un OBS ouvert ; le plugin se charge après relance ; la désinstallation
-      retire le dossier `texte-distant` ; une version plus ancienne s'installe par-dessus.
+      demande de fermer OBS s'il est ouvert et retire le dossier `texte-distant` ; une version plus ancienne s'installe par-dessus.
 - [ ] Le plugin se charge (journal), le menu **Outils → Texte distant…** s'ouvre en français et
       en anglais selon la langue d'OBS.
 - [ ] Réglages corrects → « Connecté » ; adresse fausse → « Déconnecté », puis « Connecté » dès

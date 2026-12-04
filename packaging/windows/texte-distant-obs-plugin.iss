@@ -53,6 +53,8 @@ fr.ObsTooOld=OBS Studio %1 est installé ; le plugin demande la version %2 ou pl
 en.ObsTooOld=OBS Studio %1 is installed; the plugin needs version %2 or newer: update OBS, otherwise it will not load the plugin.%n%nContinue?
 fr.Restart=Relancez OBS : la source « Texte distant » et le menu Outils → Texte distant… apparaissent.
 en.Restart=Restart OBS: the “Texte distant” source and the Tools → Texte distant… menu appear.
+fr.CloseObs=OBS Studio est ouvert et utilise le plugin : fermez OBS, puis cliquez sur OK.
+en.CloseObs=OBS Studio is open and uses the plugin: close OBS, then click OK.
 
 [InstallDelete]
 ; Files of an earlier version that this one no longer has.
@@ -67,7 +69,7 @@ Source: "..\..\obs-plugin\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 // Warns, without blocking, when OBS is missing or too old for the plugin.
 function InitializeSetup: Boolean;
 var
-  Folder, Exe, Needed: String;
+  Folder, Exe, Needed, Found: String;
   Major, Minor, Revision, Build: Word;
 begin
   Result := True;
@@ -80,12 +82,32 @@ begin
     Result := MsgBox(FmtMessage(CustomMessage('ObsMissing'), [Needed]), mbConfirmation, MB_YESNO) = IDYES
   else if GetVersionComponents(Exe, Major, Minor, Revision, Build) and
     ((Major < {#ObsMajor}) or ((Major = {#ObsMajor}) and (Minor < {#ObsMinor}))) then
-    Result := MsgBox(FmtMessage(CustomMessage('ObsTooOld'),
-      [IntToStr(Major) + '.' + IntToStr(Minor), Needed]), mbConfirmation, MB_YESNO) = IDYES;
+  begin
+    // A line of [Code] must not start with "[": Inno Setup would read a section tag.
+    Found := IntToStr(Major) + '.' + IntToStr(Minor);
+    Result := MsgBox(FmtMessage(CustomMessage('ObsTooOld'), [Found, Needed]), mbConfirmation, MB_YESNO) = IDYES;
+  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpFinished then
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('Restart');
+end;
+
+// OBS is running (it holds the DLL of the plugin).
+function ObsRunning: Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq obs64.exe" | find /I "obs64.exe"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+// The uninstaller does not close OBS (the installer does): ask for it, or the DLL would stay.
+function InitializeUninstall: Boolean;
+begin
+  Result := True;
+  while Result and not UninstallSilent and ObsRunning do
+    Result := MsgBox(CustomMessage('CloseObs'), mbInformation, MB_OKCANCEL) = IDOK;
 end;

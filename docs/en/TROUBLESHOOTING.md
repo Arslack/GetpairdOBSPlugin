@@ -70,7 +70,8 @@ back to the dock (`••••`) and never writes it in the console. Share neit
 cookie; the **Log in** button avoids copying it by hand ([`SOURCES.md`](SOURCES.md)).
 
 **Two people change the dock at the same time: what happens?** The server applies the changes one
-by one, in their order of arrival, and sends them to every open dock. Two changes of different
+by one, in their order of arrival. Stations, slots and fields update live in every open dock; the
+**Sources** page shows another person's changes after a reload. Two changes of different
 settings are both kept (each field setting, typed value or lock only changes what it touches).
 For the same setting, the last one saved wins, without warning. The **Edit** forms of a Source or
 a slot send the whole form: when two people edit the same Source at the same time, the last

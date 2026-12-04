@@ -119,8 +119,8 @@ cmake --preset windows-x64; cmake --build --preset windows-x64
 To do in a real OBS on Windows and on Linux before a release:
 
 - [ ] Windows: the installer opens in French and in English, warns when OBS is missing, offers
-      to close an open OBS; the plugin loads after a restart; uninstalling removes the
-      `texte-distant` folder; an older version installs over the current one.
+      to close an open OBS; the plugin loads after a restart; uninstalling asks to close OBS when
+      it is open and removes the `texte-distant` folder; an older version installs over the current one.
 - [ ] The plugin loads (log), the menu **Tools → Texte distant…** opens in French and in English
       depending on the OBS language.
 - [ ] Right settings → "Connected"; wrong address → "Disconnected", then "Connected" as soon as
