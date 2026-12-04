@@ -16,6 +16,7 @@ describe('readServerSettings', () => {
       port: DEFAULT_PORT,
       dockPassword: null,
       allowedHosts: [],
+      checkUpdates: true,
     });
   });
 
@@ -26,12 +27,23 @@ describe('readServerSettings', () => {
         TEXTE_DISTANT_PORT: '9000',
         TEXTE_DISTANT_DOCK_PASSWORD: 'pass',
         TEXTE_DISTANT_ALLOWED_HOSTS: ' PC-OBS, ',
+        TEXTE_DISTANT_UPDATE_CHECK: 'OFF',
       }),
-    ).toEqual({ host: '0.0.0.0', port: 9000, dockPassword: 'pass', allowedHosts: ['pc-obs'] });
+    ).toEqual({
+      host: '0.0.0.0',
+      port: 9000,
+      dockPassword: 'pass',
+      allowedHosts: ['pc-obs'],
+      checkUpdates: false,
+    });
   });
 
   it.each(['abc', '0', '70000', '80.5'])('rejects the port %s', (port) => {
     expect(() => readServerSettings({ TEXTE_DISTANT_PORT: port })).toThrow(SettingsError);
+  });
+
+  it('refuses an unknown update check setting', () => {
+    expect(() => readServerSettings({ TEXTE_DISTANT_UPDATE_CHECK: 'yes' })).toThrow(SettingsError);
   });
 
   it('tells a network address from this PC', () => {

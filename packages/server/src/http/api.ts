@@ -15,6 +15,7 @@ import {
   type ProfileView,
   type SourceView,
   type StationLiveState,
+  type ReleaseInfo,
   type TableInfo,
   type Source,
   type TournamentSnapshot,
@@ -33,6 +34,8 @@ export interface ApiDeps {
   profiles: readonly GameProfile[];
   auth: DockAuth;
   version: string;
+  /** Newer release on GitHub (`UpdateChecker`); absent: not checked. */
+  updates?: { readonly latest: ReleaseInfo | null };
 }
 
 interface IdParams {
@@ -109,7 +112,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   // --- Server ------------------------------------------------------------------------------
 
   app.get('/api/health', () => ({ status: 'ok' }));
-  app.get('/api/version', () => getVersionInfo(deps.version));
+  app.get('/api/version', () => getVersionInfo(deps.version, deps.updates?.latest ?? null));
 
   app.post('/api/login', (request) => {
     const { password } = parseBody(loginSchema, request.body);

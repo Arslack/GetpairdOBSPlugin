@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Texte distant (dock)
+Name[fr]=Texte distant (dock)
+Comment=Open the dock of the local Texte distant server
+Comment[fr]=Ouvrir le dock du serveur Texte distant local
+Exec=xdg-open http://127.0.0.1:8787/dock/
+Icon=applications-internet
+Terminal=false
+Categories=AudioVideo;Video;

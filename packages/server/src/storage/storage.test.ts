@@ -7,6 +7,7 @@ import { CONFIG_FILE, ConfigStore, migrateConfig } from './config-store.js';
 import { resolveDataDir } from './data-dir.js';
 import { StorageError, writeFileAtomic } from './files.js';
 import { KEY_FILE, SECRETS_FILE, SecretStore } from './secret-store.js';
+import { applySettings, readSettingsFile, SETTINGS_FILE } from './settings-file.js';
 import { STATE_FILE, StateStore, type StationState } from './state-store.js';
 
 let dir: string;
@@ -239,5 +240,28 @@ describe('ConfigStore — Sources and stations', () => {
     const store = await ConfigStore.open(dir);
     await store.saveSources([source('s1'), source('s2')]);
     expect(store.sources).toHaveLength(2);
+  });
+});
+
+describe('settings file', () => {
+  it('is optional', async () => {
+    expect(await readSettingsFile(dir)).toBeNull();
+  });
+
+  it('reads NAME=value lines, without the data folder', async () => {
+    await writeFile(
+      path.join(dir, SETTINGS_FILE),
+      '# comment\nTEXTE_DISTANT_PORT=9000\nTEXTE_DISTANT_DOCK_PASSWORD="a b"\nTEXTE_DISTANT_DATA_DIR=/x\n',
+    );
+    expect(await readSettingsFile(dir)).toEqual({
+      TEXTE_DISTANT_PORT: '9000',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'a b',
+    });
+  });
+
+  it('never replaces a variable already set', () => {
+    const env: NodeJS.ProcessEnv = { TEXTE_DISTANT_PORT: '8000' };
+    applySettings(env, { TEXTE_DISTANT_PORT: '9000', TEXTE_DISTANT_LANG: 'en' });
+    expect(env).toEqual({ TEXTE_DISTANT_PORT: '8000', TEXTE_DISTANT_LANG: 'en' });
   });
 });

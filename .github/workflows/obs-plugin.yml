@@ -1,6 +1,7 @@
 name: OBS plugin
 
-# Builds the OBS plugin (obs-plugin/) for Windows and Ubuntu and keeps the result as artifacts.
+# Builds the OBS plugin (obs-plugin/) for Windows and Ubuntu and keeps the result as artifacts;
+# also called by release.yml for a vX.Y.Z tag.
 on:
   push:
     branches: [main]
@@ -8,6 +9,7 @@ on:
   pull_request:
     paths: ['obs-plugin/**', '.github/workflows/obs-plugin.yml']
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

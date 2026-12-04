@@ -1,7 +1,8 @@
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { appFiles } from '../app-files.js';
 import { registerApi, type ApiDeps } from './api.js';
-import { DEFAULT_DOCK_DIR, registerDock } from './dock-files.js';
+import { registerDock } from './dock-files.js';
 import { registerErrorHandling } from './errors.js';
 import { registerOriginCheck } from './origin.js';
 import { WsHub } from './ws-hub.js';
@@ -28,7 +29,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerOriginCheck(app, deps.allowedHosts ?? []);
   registerApi(app, deps);
   app.get('/ws', { websocket: true }, (socket) => hub.attach(socket));
-  if (deps.dockDir !== null) await registerDock(app, deps.dockDir ?? DEFAULT_DOCK_DIR);
+  if (deps.dockDir !== null) await registerDock(app, deps.dockDir ?? appFiles().dockDir);
 
   hub.start();
   app.addHook('onClose', async () => hub.stop());

@@ -66,6 +66,31 @@ describe('App', () => {
     expect((await render(['de-DE'])).querySelector('nav')?.textContent).toContain('Postes');
   });
 
+  it('offers a newer release until it is ignored', async () => {
+    const release = { version: '1.3.0', url: 'https://github.com/x/releases/tag/v1.3.0' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.endsWith('/api/version')
+            ? { version: '1.2.0', protocolVersion: PROTOCOL_VERSION, update: release }
+            : [],
+        ),
+      ),
+    );
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/settings');
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.update')?.textContent).toContain('1.3.0');
+    expect(page.querySelector('.update a')?.getAttribute('href')).toBe(release.url);
+
+    page.querySelector<HTMLButtonElement>('.update button')?.click();
+    await fixture.whenStable();
+    expect(page.querySelector('.update')).toBeNull();
+    expect(localStorage.getItem('td.ignoredUpdate')).toBe('1.3.0');
+  });
+
   it('shows only the form on the login page', async () => {
     const page = await render(['fr-FR'], '/login');
     expect(page.querySelector('nav')).toBeNull();

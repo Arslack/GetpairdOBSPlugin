@@ -7,6 +7,9 @@ describe('getVersionInfo', () => {
     expect(getVersionInfo('1.2.3')).toEqual({
       version: '1.2.3',
       protocolVersion: PROTOCOL_VERSION,
+      update: null,
     });
+    const update = { version: '1.3.0', url: 'https://github.com/x' };
+    expect(getVersionInfo('1.2.3', update).update).toBe(update);
   });
 });

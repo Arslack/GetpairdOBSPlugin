@@ -211,6 +211,12 @@ Option: --data-dir <folder>`,
     dockAt: (url) => `Dock: ${url}`,
     dockMissing: (dir) =>
       `Dock not found (${dir}): run “pnpm build”, or give its folder with TEXTE_DISTANT_DOCK_DIR.`,
+    dataDir: (dir) => `Data: ${dir}`,
+    settingsFile: (file) => `Settings read from ${file}`,
+    settingsFileUnreadable: (file, detail) => `Settings file unreadable (${file}): ${detail}`,
+    invalidUpdateCheck: (value) =>
+      `Unknown value in TEXTE_DISTANT_UPDATE_CHECK: “${value}” (possible values: on, off).`,
+    updateAvailable: (version, url) => `New version ${version} available: ${url}`,
   },
   api: {
     notFound: 'Unknown address.',
@@ -247,6 +253,11 @@ Option: --data-dir <folder>`,
     connection: {
       online: 'Connected to the server',
       offline: 'Server unreachable: trying again…',
+    },
+    update: {
+      available: (version) => `New version ${version} of the server available.`,
+      download: 'Download',
+      ignore: 'Ignore this version',
     },
     common: {
       save: 'Save',

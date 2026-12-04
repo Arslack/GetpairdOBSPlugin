@@ -11,6 +11,16 @@ import type { Station } from './stations.js';
 export interface VersionInfo {
   version: string;
   protocolVersion: number;
+  /** Newer release found on GitHub; `null`: none, or not checked (yet). */
+  update: ReleaseInfo | null;
+}
+
+/** A release of the project on GitHub. */
+export interface ReleaseInfo {
+  /** `1.2.0` (tag without its `v`). */
+  version: string;
+  /** Page of the release, with its downloads. */
+  url: string;
 }
 
 /** Body of every error answer. */

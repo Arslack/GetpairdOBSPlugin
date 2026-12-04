@@ -157,6 +157,7 @@ describe('REST API', () => {
     expect((await app.inject('/api/version')).json()).toEqual({
       version: '1.2.3',
       protocolVersion: PROTOCOL_VERSION,
+      update: null,
     });
   });
 

@@ -1,16 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { msg } from '@texte-distant/shared';
 import type { FastifyInstance } from 'fastify';
 import { NOT_FOUND } from '../util.js';
 import { errorBody } from './errors.js';
-
-/** Build of the Angular dock (`packages/dock/dist/browser`), from `src/http` or `dist/http`. */
-export const DEFAULT_DOCK_DIR = fileURLToPath(
-  new URL('../../../dock/dist/browser/', import.meta.url),
-);
 
 /**
  * Serves the dock on `/dock/` (PLAN.md §15): its files, and `index.html` for the other
