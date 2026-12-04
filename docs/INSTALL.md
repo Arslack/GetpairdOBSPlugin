@@ -147,3 +147,22 @@ Sous Windows, l'installateur se construit avec Inno Setup 6 :
 `iscc /DAppVersion=X.Y.Z packaging\windows\texte-distant.iss`. Voir
 [`packaging/README.md`](../packaging/README.md) et, pour publier une version,
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#publier-une-version).
+
+## 6. Vérification manuelle
+
+À faire sur un vrai Windows et un vrai Ubuntu avant une version (la CI construit les paquets et
+lance chaque forme avec `--version`, mais ne les installe pas) :
+
+- [ ] Windows : l'installateur s'ouvre en français et en anglais, s'installe sans droits
+      d'administrateur ; **Texte distant (serveur)** démarre, **Texte distant (dock)** ouvre le
+      dock.
+- [ ] Windows : avec **Lancer le serveur à l'ouverture de la session**, le serveur tourne après
+      une reconnexion (fenêtre réduite) ; la désinstallation l'arrête et garde
+      `%APPDATA%\TexteDistant`.
+- [ ] Windows : une nouvelle version s'installe par-dessus l'ancienne, serveur lancé ou non.
+- [ ] Ubuntu : `sudo apt install ./….deb`, `systemctl --user enable --now texte-distant`, dock
+      joignable ; **Se connecter** ouvre la fenêtre du navigateur sur le bureau.
+- [ ] Portables (`.zip`, `.tar.gz`) : l'exécutable démarre et sert le dock.
+- [ ] `server.env` : un port changé est pris en compte au redémarrage et affiché dans la console.
+- [ ] Release plus récente publiée : le bandeau du dock apparaît, **Ignorer cette version** le
+      masque.

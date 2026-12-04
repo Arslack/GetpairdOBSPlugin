@@ -6,8 +6,9 @@ Overview of the “Texte distant” code: who does what, how data flows, and whe
 change something. The details of each part are in the other documents of this folder (see
 [`README.md`](README.md)). The reference plan is [`PLAN.md`](../../PLAN.md) (French).
 
-> Status: milestones M0 to M5 and M7. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
-> serves the web dock (see [`DOCK.md`](DOCK.md)) and feeds the OBS plugin (see [`PLUGIN.md`](PLUGIN.md)).
+> Status: milestones M0 to M5, M7 and M8. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
+> serves the web dock (see [`DOCK.md`](DOCK.md)), feeds the OBS plugin (see [`PLUGIN.md`](PLUGIN.md))
+> and is installed from the Releases (see [`INSTALL.md`](INSTALL.md), §8 below).
 > The `.txt` output planned for M6 is dropped: the texts only go through the plugin.
 
 ## 1. Overview
@@ -26,7 +27,8 @@ change something. The details of each part are in the other documents of this fo
  │                     (Chrome/Edge)                       ▼                          │
  │                                           values that change (event)               │
  │                                                         │                          │
- │  Storage: config.json · secrets.json (encrypted) · state.json · profiles/*.json    │
+ │  Storage: config.json · secrets.json (encrypted) · state.json · server.env         │
+ │           profiles/*.json                                                          │
  └─────────────────────────────────────────────────────────┼──────────────────────────┘
                                                            ▼
                     http/: REST API (/api) + WebSocket (/ws) · `cli` command
@@ -204,7 +206,11 @@ Any getpaird JSON field not planned for stays reachable without code through `ra
   mode (`cli add "Rehearsal" fixtures/getpaird/round-active-life.json`).
 - **Not covered automatically**: login with the real browser → manual checklist in
   [`SOURCES.md`](SOURCES.md).
-- `pnpm check` (format, lint, types, tests, build) runs in GitHub Actions CI on every pull request.
+- `pnpm check` (format, lint, types, tests, build) runs in GitHub Actions CI on every pull request;
+  `obs-plugin.yml` builds the plugin, `release.yml` the server packages (Windows and Linux, each
+  form is started with `--version`) and publishes the Release on a tag.
+- **Not covered automatically**: the Windows installer and the systemd service installed for
+  real → checklist in [`INSTALL.md`](INSTALL.md#6-manual-check).
 
 ## 7. OBS plugin
 

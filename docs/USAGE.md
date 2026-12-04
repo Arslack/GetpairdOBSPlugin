@@ -212,7 +212,8 @@ Le plugin OBS ajoute la source **Texte distant**. Installation et détails :
 | Source **Instable** ou **En panne** | **Tester la connexion** dans Sources ; vérifier l'URL. Pendant la panne, les champs suivent leur règle **Si absente** et le timer continue de tourner |
 | « Cible absente de la ronde »       | La table suivie n'existe pas dans la ronde : choisir une autre **Cible**                                                                              |
 | Le dock demande un mot de passe     | C'est celui de `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                                          |
-| Page « Dock introuvable »           | Lancer `pnpm build` puis recharger                                                                                                                    |
+| Page « Dock introuvable »           | Depuis les sources : lancer `pnpm build` puis recharger ; serveur installé : réinstaller (dossier `dock` manquant)                                    |
+| Bandeau « Nouvelle version »        | **Télécharger** puis installer par-dessus l'ancienne version, plugin OBS compris (voir [`INSTALL.md`](INSTALL.md#4-mises-à-jour))                     |
 | OBS : « Refusé par le serveur »     | Jeton faux ou remplacé : recopier l'identifiant et le jeton du poste dans **Outils → Texte distant…** (**Nouveau jeton** si le jeton est perdu)       |
 | OBS : liste des champs vide         | Vérifier l'état dans **Outils → Texte distant…**, puis **Actualiser la liste des champs** dans la source                                              |
 

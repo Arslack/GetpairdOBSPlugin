@@ -38,8 +38,8 @@ Contraintes :
 | Stockage | fichiers JSON dans un dossier de données (écriture atomique : fichier temporaire + rename). Pas de base de données en V1 |
 | Secrets (cookies, clés API) | fichier `secrets.json` séparé, chiffré (AES-256-GCM, clé locale générée au premier lancement), droits 600 sous Linux. Jamais loggés. V2 : trousseau du système |
 | Plugin OBS | C++17, base **`obs-plugintemplate`** officiel, Qt 6, libobs, OBS ≥ 30 |
-| Livraison serveur | bundle esbuild → exécutable (Node SEA ou runtime Node embarqué) ; installateur Windows (Inno Setup) ; `.deb` + service systemd ; image Docker pour le mode en ligne |
-| Livraison plugin | installateur Windows et `.deb` produits par la CI du template |
+| Livraison serveur | bundle esbuild → exécutable unique (Node SEA, archives portables) **et** runtime Node embarqué (installateur Windows Inno Setup, `.deb` + service systemd utilisateur) ; image Docker pour le mode en ligne en V2 (voir §17) |
+| Livraison plugin | archive Windows et `.deb` produits par la CI du template, publiés dans la même Release que le serveur ; installateur Windows en M9 |
 | CI/CD | GitHub Actions : lint, tests, build, Releases GitHub sur tag `vX.Y.Z` |
 | Langue | code, identifiants et commentaires en **anglais** ; interface et docs en **français et anglais** (langue choisie par réglage ou langue du système, français par défaut) |
 
@@ -83,7 +83,7 @@ Principes :
 ├─ profiles/               profils de jeu (mtg.json en V1)
 ├─ obs-plugin/             plugin C++ (issu de obs-plugintemplate)
 ├─ fixtures/               JSON getpaird anonymisés pour les tests et le mode rejeu
-├─ packaging/              Inno Setup, .deb, systemd, Dockerfile, Caddyfile d'exemple
+├─ packaging/              build-server.js (bundle, SEA), Inno Setup, .deb + systemd (Docker en V2)
 ├─ docs/                   ARCHITECTURE.md, PROVIDERS.md, PROFILES.md, PROTOCOL.md
 └─ legacy/                 getpaird_to_txt.ps1 (référence de comportement, SANS le .ini)
 ```
@@ -351,13 +351,13 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **OBS ≥ 31.1** (le build Windows utilise OBS 31.1.1 de `buildspec.json`, le build Linux le PPA) au lieu de ≥ 30 ;
 - abonnement à **tous** les champs du poste (`subscribe: "all"`) ; la liste des champs arrive par le message `catalog` ; **pas de repli HTTP** : la reconnexion WebSocket garde les dernières valeurs ;
 - textes du plugin dans `obs-plugin/data/locale/{fr-FR,en-US}.ini` (format imposé par OBS, sans secret) ;
-- paquets : archive Windows et `.deb` Ubuntu 24.04 produits par la CI ; installateur Windows et Releases avec l'installation simplifiée (M9).
+- paquets : archive Windows et `.deb` Ubuntu 24.04 produits par la CI, publiés dans les Releases depuis M8 ; installateur Windows du plugin en M9.
 
 ## 17. Installation, exécution, mises à jour
 
 - **Serveur Windows** : installateur (Inno Setup) avec option « lancer au démarrage de la session », raccourci pour ouvrir le dock.
 - **Serveur Linux** : `.deb` avec service systemd (`texte-distant.service`), dossier de données dans `/var/lib/…` ou `~/.local/share/…`.
-- **Serveur en ligne** : image Docker + exemple `docker-compose.yml` et `Caddyfile` (HTTPS automatique).
+- **Serveur en ligne** (V2) : image Docker + exemple `docker-compose.yml` et `Caddyfile` (HTTPS automatique).
 - Configuration : port, dossier de données, mode (`local` / `online`) via fichier ou variables d'environnement.
 - **Mises à jour** : le serveur interroge les Releases GitHub et affiche un bandeau dans le dock (V1 : téléchargement manuel ; V2 : mise à jour en un clic).
 - Versionnement **SemVer**, `CHANGELOG.md`, un tag `vX.Y.Z` déclenche le build et la publication de tous les artefacts.
@@ -396,7 +396,7 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - ~~**M6** — Sortie `.txt` de compatibilité.~~ Abandonné (§14) : on passe directement au plugin.
 - **M7** — Plugin OBS : réglages, source `remote_text`, WS, dock automatique, compatibilité, builds Windows/Linux.
 - **M8** — Packaging serveur (Windows, `.deb` ; Docker reporté en V2), vérification des mises à jour, Releases.
-- **M9** — `README.md` complet + `docs/`.
+- **M9** — `README.md` complet + `docs/`, installateur Windows du plugin.
 
 **V2** — mode en ligne (comptes, HTTPS, image Docker), mises à jour en un clic, éditeur de profils dans le dock, secrets dans le trousseau du système.
 **V3** — autres providers (sites de pairing), autres profils TCG, overlays HTML (source navigateur par champ / par slot).
@@ -404,7 +404,7 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 ## 21. Contenu attendu du `README.md`
 
 1. Présentation et schéma simple.
-2. Installation du serveur (Windows, Linux, Docker).
+2. Installation du serveur (Windows, Linux ; Docker en V2) : voir `docs/INSTALL.md`.
 3. Installation du plugin OBS (Windows, Debian/Ubuntu).
 4. Premier démarrage : créer une Source getpaird (URL de l'overlay, **comment récupérer le cookie** dans le navigateur et pourquoi il doit rester privé), tester la connexion.
 5. Créer un poste et ses slots, configurer le plugin dans OBS (URL, poste, jeton).

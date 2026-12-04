@@ -51,6 +51,8 @@ Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour l
 - `packages/dock` — dock web **Angular** (standalone, signals, `OnPush`, préfixe de sélecteur `td-`).
 - `obs-plugin` — plugin OBS C++17 (obs-plugintemplate, Qt 6, IXWebSocket) ; logique testable dans `src/core`
   (tests : `cmake -S obs-plugin/tests -B build_tests`), formatage `clang-format` (`.clang-format` d'OBS).
+- `packaging/` — livraison du serveur (`build-server.js` : bundle esbuild + Node SEA ; Inno Setup ; `.deb`),
+  publiée par `.github/workflows/release.yml` sur un tag `vX.Y.Z` (version : `scripts/release-version.js`).
 - `profiles/`, `fixtures/`, `packaging/`, `docs/`, `obs-plugin/`, `legacy/` — voir le README de chaque dossier.
 
 Les paquets internes exposent leurs sources via la condition d'export `source`
@@ -65,6 +67,7 @@ pnpm check              # format:check + lint + typecheck + test + build (comme 
 pnpm test               # tests de tous les paquets
 pnpm format             # Prettier
 pnpm --filter @texte-distant/dock start   # dock en mode dev (ng serve)
+node packaging/build-server.js            # paquets du serveur (après pnpm build), voir packaging/README.md
 ```
 
 ## Règles de code

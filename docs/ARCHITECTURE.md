@@ -7,8 +7,9 @@ et où regarder pour modifier quelque chose. Les détails de chaque partie sont 
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
 [`PLAN.md`](../PLAN.md).
 
-> État : jalons M0 à M5 et M7. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
-> sert le dock web (voir [`DOCK.md`](DOCK.md)) et alimente le plugin OBS (voir [`PLUGIN.md`](PLUGIN.md)).
+> État : jalons M0 à M5, M7 et M8. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
+> sert le dock web (voir [`DOCK.md`](DOCK.md)), alimente le plugin OBS (voir [`PLUGIN.md`](PLUGIN.md))
+> et s'installe depuis les Releases (voir [`INSTALL.md`](INSTALL.md), §8 ci-dessous).
 > La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin.
 
 ## 1. Vue d'ensemble
@@ -27,7 +28,8 @@ documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence 
  │                         (Chrome/Edge)                     ▼                          │
  │                                              valeurs qui changent (événement)        │
  │                                                           │                          │
- │  Stockage : config.json · secrets.json (chiffré) · state.json · profiles/*.json      │
+ │  Stockage : config.json · secrets.json (chiffré) · state.json · server.env           │
+ │             profiles/*.json                                                          │
  └───────────────────────────────────────────────────────────┼──────────────────────────┘
                                                              ▼
                       http/ : API REST (/api) + WebSocket (/ws) · commande `cli`
@@ -208,7 +210,10 @@ Tout champ du JSON getpaird non prévu reste accessible sans code via `raw:<chem
 - **Non couvert automatiquement** : la connexion par le vrai navigateur → checklist manuelle dans
   [`SOURCES.md`](SOURCES.md).
 - `pnpm check` (format, lint, types, tests, build) est lancé par la CI GitHub Actions sur chaque
-  pull request.
+  pull request ; `obs-plugin.yml` construit le plugin, `release.yml` les paquets du serveur
+  (Windows et Linux, chaque forme est lancée avec `--version`) et publie la Release sur un tag.
+- **Non couvert automatiquement** : l'installateur Windows et le service systemd installés pour de
+  vrai → checklist dans [`INSTALL.md`](INSTALL.md#6-vérification-manuelle).
 
 ## 7. Plugin OBS
 

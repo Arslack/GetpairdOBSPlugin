@@ -76,7 +76,9 @@ la même page ; sinon voir [`DOCK.md`](DOCK.md).
 
 Avec **Chercher une nouvelle version au démarrage d'OBS** (coché par défaut), le plugin interroge
 la dernière Release GitHub du projet. Si elle est plus récente : **Télécharger** (page de la
-Release), **Ignorer cette version** ou **Plus tard**. Les préversions ne sont pas proposées.
+Release), **Ignorer cette version** ou **Plus tard**. Les préversions ne sont pas proposées. Le
+serveur et le plugin partagent le même numéro de version : les mettre à jour ensemble (voir
+[`INSTALL.md`](INSTALL.md#4-mises-à-jour)).
 
 ## 6. Fonctionnement
 

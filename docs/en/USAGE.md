@@ -208,7 +208,8 @@ The OBS plugin adds the **Texte distant** source. Installation and details:
 | Source **Unstable** or **Down** | **Test the connection** in Sources; check the URL. During the outage, fields follow their **When missing** rule and the timer keeps running |
 | "Target missing from the round" | The followed table does not exist in the round: choose another **Target**                                                                   |
 | The dock asks for a password    | It is the one of `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                              |
-| "Dock not found" page           | Run `pnpm build` then reload                                                                                                                |
+| "Dock not found" page           | From the sources: run `pnpm build` then reload; installed server: install again (missing `dock` folder)                                     |
+| "New version" banner            | **Download** then install over the old version, OBS plugin included (see [`INSTALL.md`](INSTALL.md#4-updates))                              |
 | OBS: "Refused by the server"    | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
 | OBS: empty field list           | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
 

@@ -76,7 +76,8 @@ the same page; otherwise see [`DOCK.md`](DOCK.md).
 
 With **Look for a new version when OBS starts** (checked by default), the plugin asks GitHub for
 the latest Release of the project. If it is newer: **Download** (page of the Release), **Ignore
-this version** or **Later**. Pre-releases are not offered.
+this version** or **Later**. Pre-releases are not offered. The server and the plugin share the
+same version number: update them together (see [`INSTALL.md`](INSTALL.md#4-updates)).
 
 ## 6. How it works
 
