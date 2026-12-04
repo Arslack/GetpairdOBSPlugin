@@ -1,13 +1,19 @@
 name: OBS plugin
 
-# Builds the OBS plugin (obs-plugin/) for Windows and Ubuntu and keeps the result as artifacts;
-# also called by release.yml for a vX.Y.Z tag.
+# Builds the OBS plugin (obs-plugin/) for Windows (files and installer) and Ubuntu and keeps the
+# result as artifacts; also called by release.yml for a vX.Y.Z tag.
 on:
   push:
     branches: [main]
-    paths: ['obs-plugin/**', '.github/workflows/obs-plugin.yml']
+    paths:
+      - 'obs-plugin/**'
+      - 'packaging/windows/texte-distant-obs-plugin.iss'
+      - '.github/workflows/obs-plugin.yml'
   pull_request:
-    paths: ['obs-plugin/**', '.github/workflows/obs-plugin.yml']
+    paths:
+      - 'obs-plugin/**'
+      - 'packaging/windows/texte-distant-obs-plugin.iss'
+      - '.github/workflows/obs-plugin.yml'
   workflow_dispatch:
   workflow_call:
 
@@ -78,4 +84,17 @@ jobs:
         with:
           name: texte-distant-windows-x64
           path: obs-plugin/release
+          if-no-files-found: error
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $version = (Get-Content buildspec.json | ConvertFrom-Json).version
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          & $iscc /Qp "/DAppVersion=$version" ..\packaging\windows\texte-distant-obs-plugin.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: texte-distant-windows-x64-setup
+          path: release/*-setup.exe
           if-no-files-found: error

@@ -103,6 +103,7 @@ jobs:
           mkdir assets
           mv artifacts/server-*/* assets/
           (cd artifacts/texte-distant-windows-x64 && zip -qr "../../assets/texte-distant-obs-plugin-$version-windows-x64.zip" .)
+          mv "artifacts/texte-distant-windows-x64-setup/texte-distant-obs-plugin-$version-windows-x64-setup.exe" assets/
           plugin_deb=(artifacts/texte-distant-ubuntu-x86_64/texte-distant-*.deb)
           test "${#plugin_deb[@]}" -eq 1
           mv "${plugin_deb[0]}" "assets/texte-distant-obs-plugin-$version-ubuntu-x86_64.deb"
