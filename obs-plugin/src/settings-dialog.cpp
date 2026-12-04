@@ -2,7 +2,7 @@
 
 #include "connection.hpp"
 #include "global-settings.hpp"
-#include "ui-text.hpp"
+#include "ui.hpp"
 
 #include <obs-frontend-api.h>
 
@@ -16,7 +16,6 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
-#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -47,6 +46,8 @@ QString statusText(const ConnectionStatus &status)
 }
 
 QPointer<QDialog> openDialog;
+/** Status line of the open dialog, updated by `showConnectionStatus`. */
+QPointer<QLabel> statusLabel;
 
 } // namespace
 
@@ -75,6 +76,7 @@ void openSettingsDialog(std::function<void(const PluginSettings &)> apply)
 	auto *checkUpdates = new QCheckBox(uiText("Settings.CheckUpdates"));
 	checkUpdates->setChecked(settings.checkUpdates);
 	auto *status = new QLabel();
+	statusLabel = status;
 	status->setWordWrap(true);
 	status->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
@@ -101,39 +103,41 @@ void openSettingsDialog(std::function<void(const PluginSettings &)> apply)
 
 	const auto read = [=]() {
 		PluginSettings result = loadPluginSettings();
-		result.connection.serverUrl = serverUrl->text().trimmed().toStdString();
-		result.connection.stationId = stationId->text().trimmed().toStdString();
-		result.connection.token = token->text().trimmed().toStdString();
+		result.connection = {serverUrl->text().toStdString(), stationId->text().toStdString(),
+				     token->text().toStdString()};
 		result.showDock = showDock->isChecked();
 		result.checkUpdates = checkUpdates->isChecked();
 		return result;
 	};
-	const auto refresh = [=]() {
-		const bool valid = serverUrl->text().trimmed().isEmpty() ||
-				   websocketUrl(serverUrl->text().toStdString()).has_value();
-		status->setText(valid ? statusText(Connection::instance().status()) : uiText("Status.BadUrl"));
-		openDock->setEnabled(dockUrl(serverUrl->text().toStdString()).has_value());
+	// The status comes from the connection (`showConnectionStatus`); a wrong address is shown at once.
+	const auto checkUrl = [=]() {
+		const bool valid = dockUrl(serverUrl->text().toStdString()).has_value();
+		openDock->setEnabled(valid);
+		status->setText(valid || serverUrl->text().trimmed().isEmpty()
+					? statusText(Connection::instance().status())
+					: uiText("Status.BadUrl"));
 	};
 
 	QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
 	QObject::connect(save, &QPushButton::clicked, dialog, [=]() {
-		const PluginSettings result = read();
-		if (!savePluginSettings(result))
+		if (!savePluginSettings(read()))
 			QMessageBox::warning(dialog, uiText("Settings.Title"), uiText("Settings.SaveFailed"));
-		apply(result);
-		refresh();
+		apply(loadPluginSettings()); // as saved: trimmed
 	});
 	QObject::connect(openDock, &QPushButton::clicked, dialog, [=]() {
 		if (const auto url = dockUrl(serverUrl->text().toStdString()))
 			QDesktopServices::openUrl(QUrl(QString::fromStdString(*url)));
 	});
-	QObject::connect(serverUrl, &QLineEdit::textChanged, dialog, refresh);
+	QObject::connect(serverUrl, &QLineEdit::textChanged, dialog, checkUrl);
 
-	auto *timer = new QTimer(dialog);
-	QObject::connect(timer, &QTimer::timeout, dialog, refresh);
-	timer->start(500);
-	refresh();
+	checkUrl();
 	dialog->show();
+}
+
+void showConnectionStatus(const ConnectionStatus &status)
+{
+	if (statusLabel)
+		statusLabel->setText(statusText(status));
 }
 
 } // namespace texte_distant

@@ -110,9 +110,12 @@ export class Api {
 
   profiles = () => this.request<ProfileView[]>('GET', 'profiles');
 
+  /** Address of the server, the folder above the dock (`…/dock/` → `…`): shown for the plugin. */
+  readonly serverUrl = new URL('..', this.document.baseURI).href.replace(/\/$/, '');
+
   /** Address of the server API, next to the dock (`/dock/` → `/api/`). */
   private url(path: string): string {
-    return new URL(`../api/${path}`, this.document.baseURI).href;
+    return `${this.serverUrl}/api/${path}`;
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {

@@ -68,7 +68,7 @@ export interface StationManagerEvents {
   /** A prompt is no longer needed (answered, value back from the site, slot or match gone). */
   promptClosed: [stationId: string, prompt: StationPrompt];
   slots: [stationId: string, slots: SlotStatus[]];
-  /** The game profile of the station changed: its field list may have too (plugins). */
+  /** The field list of the station changed (slots, game profile): sent to its plugins. */
   catalog: [stationId: string];
   /** New token: connections opened with the old one must be closed. */
   token: [stationId: string];
@@ -105,8 +105,9 @@ interface Runtime {
   lists: { key: readonly unknown[]; values: Map<string, string | null> } | null;
   /** A slot state was changed outside `followSlots` (end of a "choose the table" wait). */
   slotsTouched: boolean;
-  /** Profile of the last computation, to announce a new field list (`catalog` event). */
-  catalogProfileId: string | null;
+  /** Field list of the last computation (server language) and its JSON, for the `catalog` event. */
+  catalog: readonly FieldInfo[] | null;
+  catalogKey: string;
 }
 
 const TOKEN_KEY = (stationId: string) => `station:${stationId}`;
@@ -414,11 +415,6 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const snapshot = sources.getSnapshot(station.sourceId);
     const status = sources.getState(station.sourceId)?.status;
     const profile = this.profileFor(station);
-    if (rt.catalogProfileId !== profile.id) {
-      const first = rt.catalogProfileId === null;
-      rt.catalogProfileId = profile.id;
-      if (!first) this.emit('catalog', station.id);
-    }
     const now = this.now();
     const nowIso = now.toISOString();
     const { pairings, changed: slotsChanged } = this.followSlots(station, rt, snapshot);
@@ -441,6 +437,14 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
     const apiValues = new Map<string, string | null>();
     const apiChanged: Record<string, string | null> = {};
     const catalog = this.catalogFor(profile, station);
+    // A new array when the station or the profile changes; labels follow the same inputs in
+    // every language, so comparing the server's language is enough.
+    if (catalog !== rt.catalog) {
+      const key = JSON.stringify(catalog);
+      if (rt.catalog !== null && key !== rt.catalogKey) this.emit('catalog', station.id);
+      rt.catalog = catalog;
+      rt.catalogKey = key;
+    }
     for (const { id, slotId } of catalog) {
       const slot = slotId === null ? undefined : station.slots.find((s) => s.id === slotId);
       const last = rt.values.get(id) ?? null;
@@ -629,7 +633,8 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
         prompts: new Map(),
         lists: null,
         slotsTouched: false,
-        catalogProfileId: null,
+        catalog: null,
+        catalogKey: '',
       };
       this.runtimes.set(stationId, rt);
     }

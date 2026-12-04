@@ -11,45 +11,37 @@ namespace {
 
 constexpr const char *kDockId = "texte-distant-dock";
 
-QCef *browser()
+/** Browser panel of obs-browser, or null without it. */
+QCef *initBrowser()
 {
-	static QCef *cef = nullptr;
-	static bool tried = false;
-	if (!tried) {
-		tried = true;
-		cef = obs_browser_init_panel();
-		if (cef && !cef->init_browser()) {
-			delete cef;
-			cef = nullptr;
-		}
-		if (cef)
-			cef->wait_for_browser_init();
-		else
-			obs_log(LOG_INFO, "OBS browser panel not available: no dock");
+	QCef *cef = obs_browser_init_panel();
+	if (cef && !cef->init_browser()) {
+		delete cef;
+		cef = nullptr;
 	}
+	if (cef)
+		cef->wait_for_browser_init();
+	else
+		obs_log(LOG_INFO, "OBS browser panel not available: no dock");
 	return cef;
 }
 
 /** Address shown in the dock, empty when there is none. */
-std::string &shownUrl()
-{
-	static std::string url;
-	return url;
-}
+std::string shownUrl;
 
 } // namespace
 
 bool showBrowserDock(const std::string &url)
 {
-	if (url == shownUrl())
+	if (url == shownUrl)
 		return true;
-	if (!shownUrl().empty()) {
+	if (!shownUrl.empty()) {
 		obs_frontend_remove_dock(kDockId);
-		shownUrl().clear();
+		shownUrl.clear();
 	}
 	if (url.empty())
 		return true;
-	QCef *cef = browser();
+	static QCef *const cef = initBrowser();
 	if (!cef)
 		return false;
 	QWidget *widget = cef->create_widget(nullptr, url);
@@ -61,7 +53,7 @@ bool showBrowserDock(const std::string &url)
 		delete widget;
 		return false;
 	}
-	shownUrl() = url;
+	shownUrl = url;
 	return true;
 }
 

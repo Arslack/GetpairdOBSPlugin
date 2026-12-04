@@ -18,37 +18,49 @@ std::string configPath()
 	return result;
 }
 
-std::string getString(obs_data_t *data, const char *key)
+/** The values as they are used: without the spaces of a copy and paste. */
+ConnectionSettings trimmed(const ConnectionSettings &connection)
 {
-	const char *value = obs_data_get_string(data, key);
-	return value ? value : "";
+	return {trim(connection.serverUrl), trim(connection.stationId), trim(connection.token)};
+}
+
+PluginSettings readFile()
+{
+	PluginSettings settings;
+	const std::string path = configPath();
+	obs_data_t *data = path.empty() ? nullptr : obs_data_create_from_json_file_safe(path.c_str(), "bak");
+	if (!data)
+		return settings; // first start
+	obs_data_set_default_bool(data, "show_dock", true);
+	obs_data_set_default_bool(data, "check_updates", true);
+	settings.connection = trimmed({obs_data_get_string(data, "server_url"), obs_data_get_string(data, "station_id"),
+				       obs_data_get_string(data, "token")});
+	settings.showDock = obs_data_get_bool(data, "show_dock");
+	settings.checkUpdates = obs_data_get_bool(data, "check_updates");
+	settings.ignoredVersion = obs_data_get_string(data, "ignored_version");
+	obs_data_release(data);
+	return settings;
+}
+
+/** Read once, then kept in step with each save (UI thread only). */
+PluginSettings &cache()
+{
+	static PluginSettings settings = readFile();
+	return settings;
 }
 
 } // namespace
 
 PluginSettings loadPluginSettings()
 {
-	PluginSettings settings;
-	const std::string path = configPath();
-	if (path.empty())
-		return settings;
-	obs_data_t *data = obs_data_create_from_json_file_safe(path.c_str(), "bak");
-	if (!data)
-		return settings; // first start
-	obs_data_set_default_bool(data, "show_dock", true);
-	obs_data_set_default_bool(data, "check_updates", true);
-	settings.connection.serverUrl = getString(data, "server_url");
-	settings.connection.stationId = getString(data, "station_id");
-	settings.connection.token = getString(data, "token");
-	settings.showDock = obs_data_get_bool(data, "show_dock");
-	settings.checkUpdates = obs_data_get_bool(data, "check_updates");
-	settings.ignoredVersion = getString(data, "ignored_version");
-	obs_data_release(data);
-	return settings;
+	return cache();
 }
 
-bool savePluginSettings(const PluginSettings &settings)
+bool savePluginSettings(const PluginSettings &given)
 {
+	PluginSettings settings = given;
+	settings.connection = trimmed(given.connection);
+	cache() = settings;
 	char *dir = obs_module_config_path("");
 	const bool dirReady = dir && os_mkdirs(dir) != MKDIR_ERROR;
 	bfree(dir);
@@ -58,10 +70,10 @@ bool savePluginSettings(const PluginSettings &settings)
 		return false;
 	}
 	obs_data_t *data = obs_data_create();
-	obs_data_set_string(data, "server_url", trim(settings.connection.serverUrl).c_str());
-	obs_data_set_string(data, "station_id", trim(settings.connection.stationId).c_str());
+	obs_data_set_string(data, "server_url", settings.connection.serverUrl.c_str());
+	obs_data_set_string(data, "station_id", settings.connection.stationId.c_str());
 	// The token is a secret: kept like OBS keeps stream keys, never logged.
-	obs_data_set_string(data, "token", trim(settings.connection.token).c_str());
+	obs_data_set_string(data, "token", settings.connection.token.c_str());
 	obs_data_set_bool(data, "show_dock", settings.showDock);
 	obs_data_set_bool(data, "check_updates", settings.checkUpdates);
 	obs_data_set_string(data, "ignored_version", settings.ignoredVersion.c_str());

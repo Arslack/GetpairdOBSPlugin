@@ -20,7 +20,7 @@ namespace texte_distant {
 class FieldStore {
 public:
 	/** Full state of the station (`snapshot`): fields missing from it are removed. */
-	void replaceValues(const std::map<std::string, std::string> &values);
+	void replaceValues(std::map<std::string, std::string> values);
 	/** Only the fields that changed (`values`). */
 	void mergeValues(const std::map<std::string, std::string> &values);
 	void setCatalog(std::vector<CatalogEntry> catalog);
@@ -32,14 +32,12 @@ public:
 
 	/** Changes on each update of the values: a source only reads them again when it moved. */
 	std::uint64_t valuesVersion() const { return valuesVersion_.load(std::memory_order_acquire); }
-	std::uint64_t catalogVersion() const { return catalogVersion_.load(std::memory_order_acquire); }
 
 private:
 	mutable std::mutex mutex_;
 	std::map<std::string, std::string> values_;
 	std::vector<CatalogEntry> catalog_;
 	std::atomic<std::uint64_t> valuesVersion_{0};
-	std::atomic<std::uint64_t> catalogVersion_{0};
 };
 
 } // namespace texte_distant

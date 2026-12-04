@@ -6,6 +6,7 @@ import {
   PROTOCOL_ERRORS,
   PROTOCOL_VERSION,
   type ClientRole,
+  type FieldInfo,
   type FieldValue,
   type HelloMessage,
   type Language,
@@ -36,8 +37,6 @@ interface Client {
   fields: ReadonlySet<string> | null;
   /** Language of the field labels sent to a plugin (`undefined`: the server's). */
   language: Language | undefined;
-  /** Last field list sent to a plugin, to send it again only when it changes. */
-  catalog: string | null;
   /** Sent something since the last ping. */
   alive: boolean;
 }
@@ -82,14 +81,20 @@ export class WsHub {
       for (const client of this.clients) {
         if (client.stationId !== null && !list.some((s) => s.id === client.stationId)) {
           this.fail(client, 'STATION_NOT_FOUND', msg.stations.notFound(client.stationId));
-        } else {
-          this.sendCatalog(client);
         }
       }
     });
     this.listen(stations, 'catalog', (stationId) => {
+      // Built once per language, whatever the number of plugins on the station.
+      const lists = new Map<Language | undefined, string>();
       for (const client of this.clients) {
-        if (client.stationId === stationId) this.sendCatalog(client);
+        if (client.role !== 'plugin' || client.stationId !== stationId) continue;
+        let data = lists.get(client.language);
+        if (data === undefined) {
+          data = catalogMessage(stationId, stations.catalog(stationId, client.language));
+          lists.set(client.language, data);
+        }
+        client.socket.send(data);
       }
     });
     this.listen(stations, 'token', (stationId) => {
@@ -135,7 +140,6 @@ export class WsHub {
       session: null,
       fields: null,
       language: undefined,
-      catalog: null,
       alive: true,
     };
     this.clients.add(client);
@@ -231,18 +235,10 @@ export class WsHub {
             }
           : {}),
       });
-      this.sendCatalog(client);
+      if (client.role === 'plugin') {
+        client.socket.send(catalogMessage(stationId, stations.catalog(stationId, client.language)));
+      }
     }
-  }
-
-  /** Field list of a plugin's station, when it differs from the last one sent. */
-  private sendCatalog(client: Client): void {
-    if (client.role !== 'plugin' || client.stationId === null) return;
-    const fields = this.deps.stations.catalog(client.stationId, client.language);
-    const key = JSON.stringify(fields);
-    if (key === client.catalog) return;
-    client.catalog = key;
-    send(client, { type: 'catalog', stationId: client.stationId, fields });
   }
 
   private toDocks(message: ServerMessage, stationId?: string): void {
@@ -282,6 +278,12 @@ export class WsHub {
 
 function send(client: Client, message: ServerMessage): void {
   client.socket.send(JSON.stringify(message));
+}
+
+/** `catalog` message of a station, serialised. */
+function catalogMessage(stationId: string, fields: FieldInfo[]): string {
+  const message: ServerMessage = { type: 'catalog', stationId, fields };
+  return JSON.stringify(message);
 }
 
 /** The values a client asked for. */

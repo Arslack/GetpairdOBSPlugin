@@ -13,6 +13,8 @@ namespace {
 constexpr uint32_t kMinRetryMs = 1000;
 constexpr uint32_t kMaxRetryMs = 10000;
 
+using State = ConnectionStatus::State;
+
 } // namespace
 
 Connection &Connection::instance()
@@ -29,22 +31,17 @@ void Connection::configure(const ConnectionSettings &settings, const std::string
 			return;
 	}
 	stop();
-	const bool otherStation = trim(settings.stationId) != trim(settings_.stationId) ||
-				  normalizeServerUrl(settings.serverUrl) != normalizeServerUrl(settings_.serverUrl);
+	bool otherStation;
 	{
 		std::lock_guard lock(mutex_);
+		otherStation = settings.stationId != settings_.stationId ||
+			       normalizeServerUrl(settings.serverUrl) != normalizeServerUrl(settings_.serverUrl);
 		settings_ = settings;
 		language_ = language;
 	}
 	// Values of another station must not stay on screen; a new token keeps them.
 	if (otherStation)
 		store_.clear();
-	start();
-}
-
-void Connection::reconnect()
-{
-	stop();
 	start();
 }
 
@@ -69,7 +66,7 @@ void Connection::start()
 	}
 	const auto url = websocketUrl(settings.serverUrl);
 	if (!isComplete(settings) || !url) {
-		setStatus(ConnectionStatus::State::NotConfigured);
+		setStatus({State::NotConfigured});
 		return;
 	}
 	auto socket = std::make_unique<ix::WebSocket>();
@@ -92,7 +89,7 @@ void Connection::start()
 				onClose(message->closeInfo.code, message->closeInfo.reason);
 				break;
 			case ix::WebSocketMessageType::Error:
-				setStatus(ConnectionStatus::State::Disconnected, message->errorInfo.reason);
+				setStatus({State::Disconnected, message->errorInfo.reason});
 				break;
 			default:
 				break;
@@ -103,8 +100,8 @@ void Connection::start()
 			obs_log(LOG_WARNING, "message ignored");
 		}
 	});
-	setStatus(ConnectionStatus::State::Connecting);
-	obs_log(LOG_INFO, "connecting to %s (station %s)", url->c_str(), trim(settings.stationId).c_str());
+	setStatus({State::Connecting});
+	obs_log(LOG_INFO, "connecting to %s (station %s)", url->c_str(), settings.stationId.c_str());
 	// Kept before starting: the network thread sends the hello through `socket_`.
 	ix::WebSocket *started = socket.get();
 	{
@@ -120,83 +117,83 @@ ConnectionStatus Connection::status() const
 	return status_;
 }
 
-void Connection::setOnRejected(std::function<void(const ConnectionStatus &)> callback)
+void Connection::setOnStatusChanged(std::function<void(const ConnectionStatus &)> callback)
 {
 	std::lock_guard lock(mutex_);
-	onRejected_ = std::move(callback);
+	onStatusChanged_ = std::move(callback);
 }
 
-void Connection::setStatus(ConnectionStatus::State state, std::string detail, std::string errorCode)
+void Connection::setStatus(ConnectionStatus status)
 {
-	std::function<void(const ConnectionStatus &)> onRejected;
-	ConnectionStatus status;
+	std::function<void(const ConnectionStatus &)> notify;
 	{
 		std::lock_guard lock(mutex_);
 		// A refusal stays shown until new settings: the close that follows it does not hide it.
-		if (status_.state == ConnectionStatus::State::Rejected &&
-		    (state == ConnectionStatus::State::Disconnected || state == ConnectionStatus::State::Rejected))
+		if (status_.state == State::Rejected &&
+		    (status.state == State::Disconnected || status.state == State::Rejected))
 			return;
-		const bool newlyRejected = state == ConnectionStatus::State::Rejected &&
-					   status_.state != ConnectionStatus::State::Rejected;
-		status_.state = state;
-		status_.detail = std::move(detail);
-		status_.errorCode = std::move(errorCode);
-		if (state != ConnectionStatus::State::Connected)
-			status_.serverVersion.clear();
-		status = status_;
-		if (newlyRejected)
-			onRejected = onRejected_;
+		status_ = status;
+		notify = onStatusChanged_;
 	}
-	if (onRejected)
-		onRejected(status);
+	if (notify)
+		notify(status);
+}
+
+void Connection::reject(std::string detail, std::string errorCode)
+{
+	{
+		std::lock_guard lock(mutex_);
+		if (socket_)
+			socket_->disableAutomaticReconnection();
+	}
+	setStatus({State::Rejected, std::move(detail), std::move(errorCode)});
+}
+
+void Connection::send(const std::string &text)
+{
+	std::lock_guard lock(mutex_);
+	if (socket_)
+		socket_->sendText(text);
 }
 
 void Connection::onOpen()
 {
-	std::lock_guard lock(mutex_);
-	if (socket_)
-		socket_->sendText(helloMessage(settings_, language_));
+	ConnectionSettings settings;
+	std::string language;
+	{
+		std::lock_guard lock(mutex_);
+		settings = settings_;
+		language = language_;
+	}
+	send(helloMessage(settings, language));
 }
 
 void Connection::onText(const std::string &text)
 {
-	const ServerMessage message = parseServerMessage(text);
+	ServerMessage message = parseServerMessage(text);
 	switch (message.type) {
 	case ServerMessage::Type::Welcome:
-		setStatus(ConnectionStatus::State::Connected);
-		{
-			std::lock_guard lock(mutex_);
-			status_.serverVersion = message.serverVersion;
-		}
+		setStatus({State::Connected, {}, {}, message.serverVersion});
 		obs_log(LOG_INFO, "connected to server %s", message.serverVersion.c_str());
 		break;
 	case ServerMessage::Type::Snapshot:
-		store_.replaceValues(message.values);
+		store_.replaceValues(std::move(message.values));
 		break;
 	case ServerMessage::Type::Values:
 		store_.mergeValues(message.values);
 		break;
 	case ServerMessage::Type::Catalog:
-		store_.setCatalog(message.catalog);
+		store_.setCatalog(std::move(message.catalog));
 		break;
-	case ServerMessage::Type::Ping: {
-		std::lock_guard lock(mutex_);
-		if (socket_)
-			socket_->sendText(pongMessage());
+	case ServerMessage::Type::Ping:
+		send(pongMessage());
 		break;
-	}
 	case ServerMessage::Type::Error:
 		obs_log(LOG_WARNING, "server error %s: %s", message.errorCode.c_str(), message.errorMessage.c_str());
-		if (isFinalError(message.errorCode)) {
-			{
-				std::lock_guard lock(mutex_);
-				if (socket_)
-					socket_->disableAutomaticReconnection();
-			}
-			setStatus(ConnectionStatus::State::Rejected, message.errorMessage, message.errorCode);
-		} else {
-			setStatus(ConnectionStatus::State::Disconnected, message.errorMessage, message.errorCode);
-		}
+		if (isFinalError(message.errorCode))
+			reject(message.errorMessage, message.errorCode);
+		else
+			setStatus({State::Disconnected, message.errorMessage, message.errorCode});
 		break;
 	default:
 		break;
@@ -205,16 +202,10 @@ void Connection::onText(const std::string &text)
 
 void Connection::onClose(int code, const std::string &reason)
 {
-	if (isFinalCloseCode(code)) {
-		{
-			std::lock_guard lock(mutex_);
-			if (socket_)
-				socket_->disableAutomaticReconnection();
-		}
-		setStatus(ConnectionStatus::State::Rejected, reason, reason);
-		return;
-	}
-	setStatus(ConnectionStatus::State::Disconnected, reason);
+	if (isFinalCloseCode(code))
+		reject(reason, std::to_string(code));
+	else
+		setStatus({State::Disconnected, reason});
 }
 
 } // namespace texte_distant

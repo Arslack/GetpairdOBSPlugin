@@ -109,14 +109,20 @@ const char *getName(void *)
 	return obs_module_text("RemoteText");
 }
 
+/** Reads our settings; returns those of the text source (to release). */
+obs_data_t *readSettings(RemoteText &source, obs_data_t *settings)
+{
+	source.field = obs_data_get_string(settings, kField);
+	source.fallback = obs_data_get_string(settings, kFallback);
+	source.shown = currentText(source);
+	return textSettings(settings, source.shown);
+}
+
 void *create(obs_data_t *settings, obs_source_t *self)
 {
 	auto *source = new RemoteText();
 	source->self = self;
-	source->field = obs_data_get_string(settings, kField);
-	source->fallback = obs_data_get_string(settings, kFallback);
-	source->shown = currentText(*source);
-	obs_data_t *data = textSettings(settings, source->shown);
+	obs_data_t *data = readSettings(*source, settings);
 	source->text = obs_source_create_private(kTextSourceId, "texte-distant-text", data);
 	obs_data_release(data);
 	if (!source->text)
@@ -134,14 +140,10 @@ void destroy(void *data)
 void update(void *data, obs_data_t *settings)
 {
 	auto *source = static_cast<RemoteText *>(data);
-	source->field = obs_data_get_string(settings, kField);
-	source->fallback = obs_data_get_string(settings, kFallback);
-	source->shown = currentText(*source);
-	if (source->text) {
-		obs_data_t *text = textSettings(settings, source->shown);
+	obs_data_t *text = readSettings(*source, settings);
+	if (source->text)
 		obs_source_update(source->text, text);
-		obs_data_release(text);
-	}
+	obs_data_release(text);
 }
 
 void getDefaults(obs_data_t *settings)

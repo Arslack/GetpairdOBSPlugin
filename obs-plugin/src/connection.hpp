@@ -30,7 +30,7 @@ struct ConnectionStatus {
 	State state = State::NotConfigured;
 	/** Reason given by the server or the network, in its language. */
 	std::string detail;
-	/** Error code of the server (`AUTH_FAILED`…), empty otherwise. */
+	/** Error code (`AUTH_FAILED`…) or close code of a refusal, empty otherwise. */
 	std::string errorCode;
 	std::string serverVersion;
 };
@@ -47,21 +47,22 @@ public:
 
 	/** New settings: reconnects only if they changed. `language`: labels of the field list. */
 	void configure(const ConnectionSettings &settings, const std::string &language);
-	/** Connects again now, even after a refusal (button of the settings dialog). */
-	void reconnect();
-	/** Closes the connection (end of OBS). */
+	/** Closes the connection (end of OBS). Never called from the network thread. */
 	void stop();
 
 	FieldStore &store() { return store_; }
 	ConnectionStatus status() const;
 
-	/** Called on the network thread when the server refuses the connection for good. */
-	void setOnRejected(std::function<void(const ConnectionStatus &)> callback);
+	/** Called on the network thread at each change of the status (a refusal only once). */
+	void setOnStatusChanged(std::function<void(const ConnectionStatus &)> callback);
 
 private:
 	Connection() = default;
 	void start();
-	void setStatus(ConnectionStatus::State state, std::string detail = {}, std::string errorCode = {});
+	void setStatus(ConnectionStatus status);
+	/** Refused for good: no more attempts until new settings. */
+	void reject(std::string detail, std::string errorCode);
+	void send(const std::string &text);
 	void onOpen();
 	void onText(const std::string &text);
 	void onClose(int code, const std::string &reason);
@@ -70,7 +71,7 @@ private:
 	ConnectionSettings settings_;
 	std::string language_ = "en";
 	ConnectionStatus status_;
-	std::function<void(const ConnectionStatus &)> onRejected_;
+	std::function<void(const ConnectionStatus &)> onStatusChanged_;
 	std::unique_ptr<ix::WebSocket> socket_;
 	FieldStore store_;
 };

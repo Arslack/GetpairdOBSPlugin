@@ -5,6 +5,7 @@
 
 namespace texte_distant {
 
+struct ConnectionStatus;
 struct PluginSettings;
 
 /**
@@ -12,5 +13,8 @@ struct PluginSettings;
  * reconnects and shows or hides the dock. UI thread only.
  */
 void openSettingsDialog(std::function<void(const PluginSettings &)> apply);
+
+/** Shows a new connection status in the dialog, if it is open. UI thread only. */
+void showConnectionStatus(const ConnectionStatus &status);
 
 } // namespace texte_distant

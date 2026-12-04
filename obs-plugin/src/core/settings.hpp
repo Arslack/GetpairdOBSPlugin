@@ -17,7 +17,6 @@ struct ConnectionSettings {
 	{
 		return serverUrl == other.serverUrl && stationId == other.stationId && token == other.token;
 	}
-	bool operator!=(const ConnectionSettings &other) const { return !(*this == other); }
 };
 
 /** The three values are given (after trimming). */

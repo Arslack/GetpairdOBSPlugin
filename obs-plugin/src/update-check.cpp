@@ -2,7 +2,7 @@
 
 #include "core/version.hpp"
 #include "global-settings.hpp"
-#include "ui-text.hpp"
+#include "ui.hpp"
 
 #include <ixwebsocket/IXHttpClient.h>
 #include <obs-frontend-api.h>
@@ -67,24 +67,16 @@ void check(std::string ignoredVersion)
 	if (!tag || !isNewerVersion(*tag, PLUGIN_VERSION) || *tag == ignoredVersion)
 		return;
 	obs_log(LOG_INFO, "release %s available", tag->c_str());
-	auto *copy = new std::string(*tag);
-	obs_queue_task(
-		OBS_TASK_UI,
-		[](void *data) {
-			auto *found = static_cast<std::string *>(data);
-			offer(*found);
-			delete found;
-		},
-		copy, false);
+	runOnUi([found = *tag] { offer(found); });
 }
 
 } // namespace
 
-void startUpdateCheck()
+void startUpdateCheck(const std::string &ignoredVersion)
 {
 	if (worker.joinable())
 		return;
-	worker = std::thread(check, loadPluginSettings().ignoredVersion);
+	worker = std::thread(check, ignoredVersion);
 }
 
 void stopUpdateCheck()

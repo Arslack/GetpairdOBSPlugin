@@ -8,6 +8,13 @@ using json = nlohmann::json;
 
 namespace {
 
+/** Final refusals of the server: error code and the close code that follows it. */
+struct Refusal {
+	std::string_view code;
+	int closeCode;
+};
+constexpr Refusal kRefusals[] = {{"AUTH_FAILED", 4401}, {"TOKEN_CHANGED", 4409}, {"PROTOCOL_VERSION", 4426}};
+
 std::string stringOr(const json &object, const char *key, std::string fallback = {})
 {
 	const auto it = object.find(key);
@@ -37,7 +44,7 @@ std::vector<CatalogEntry> readCatalog(const json &message)
 	for (const auto &field : *it) {
 		if (!field.is_object())
 			continue;
-		CatalogEntry entry{stringOr(field, "id"), stringOr(field, "label"), stringOr(field, "slotId")};
+		CatalogEntry entry{stringOr(field, "id"), stringOr(field, "label")};
 		if (entry.id.empty())
 			continue;
 		if (entry.label.empty())
@@ -55,8 +62,8 @@ std::string helloMessage(const ConnectionSettings &settings, const std::string &
 		{"type", "hello"},
 		{"role", "plugin"},
 		{"protocolVersion", kProtocolVersion},
-		{"stationId", trim(settings.stationId)},
-		{"token", trim(settings.token)},
+		{"stationId", settings.stationId},
+		{"token", settings.token},
 		{"subscribe", "all"},
 		{"language", language},
 	};
@@ -79,9 +86,6 @@ ServerMessage parseServerMessage(std::string_view text)
 	if (type == "welcome") {
 		message.type = ServerMessage::Type::Welcome;
 		message.serverVersion = stringOr(data, "serverVersion");
-		const auto version = data.find("protocolVersion");
-		if (version != data.end() && version->is_number_integer())
-			message.protocolVersion = version->get<int>();
 	} else if (type == "snapshot" || type == "values") {
 		message.type = type == "snapshot" ? ServerMessage::Type::Snapshot : ServerMessage::Type::Values;
 		message.values = readValues(data);
@@ -90,8 +94,6 @@ ServerMessage parseServerMessage(std::string_view text)
 		message.catalog = readCatalog(data);
 	} else if (type == "ping") {
 		message.type = ServerMessage::Type::Ping;
-	} else if (type == "pong") {
-		message.type = ServerMessage::Type::Pong;
 	} else if (type == "error") {
 		message.type = ServerMessage::Type::Error;
 		message.errorCode = stringOr(data, "code");
@@ -104,12 +106,18 @@ ServerMessage parseServerMessage(std::string_view text)
 
 bool isFinalError(std::string_view code)
 {
-	return code == "AUTH_FAILED" || code == "TOKEN_CHANGED" || code == "PROTOCOL_VERSION";
+	for (const Refusal &refusal : kRefusals)
+		if (refusal.code == code)
+			return true;
+	return false;
 }
 
 bool isFinalCloseCode(int code)
 {
-	return code == 4401 || code == 4409 || code == 4426;
+	for (const Refusal &refusal : kRefusals)
+		if (refusal.closeCode == code)
+			return true;
+	return false;
 }
 
 std::string languageForLocale(std::string_view locale)

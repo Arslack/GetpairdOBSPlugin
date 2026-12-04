@@ -54,7 +54,7 @@ target_sources(
     src/remote-text-source.hpp
     src/settings-dialog.cpp
     src/settings-dialog.hpp
-    src/ui-text.hpp
+    src/ui.hpp
     src/update-check.cpp
     src/update-check.hpp
 )

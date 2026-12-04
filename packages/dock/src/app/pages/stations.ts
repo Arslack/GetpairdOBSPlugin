@@ -6,7 +6,6 @@ import {
   signal,
   type OnInit,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   FEATURED_SLOTS,
@@ -56,24 +55,15 @@ interface ShownToken {
         <h2>{{ t().stations.token }} — {{ shown.station }}</h2>
         <p>{{ t().stations.tokenOnce }}</p>
         <dl class="facts">
-          <dt>{{ t().stations.serverUrl }}</dt>
-          <dd class="row">
-            <code class="token grow">{{ serverUrl }}</code>
-            <button class="small" (click)="copy(serverUrl)">{{ t().common.copy }}</button>
-          </dd>
-          <dt>{{ t().stations.stationId }}</dt>
-          <dd class="row">
-            <code class="token grow">{{ shown.stationId }}</code>
-            <button class="small" (click)="copy(shown.stationId)">{{ t().common.copy }}</button>
-          </dd>
-          <dt>{{ t().stations.tokenLabel }}</dt>
-          <dd class="row">
-            <code class="token grow">{{ shown.token }}</code>
-            <button class="small" (click)="copy(shown.token)">{{ t().common.copy }}</button>
-          </dd>
+          @for (fact of facts(shown); track fact.label) {
+            <dt>{{ fact.label }}</dt>
+            <dd class="row">
+              <code class="token grow">{{ fact.value }}</code>
+              <button class="small" (click)="copy(fact.value)">{{ t().common.copy }}</button>
+            </dd>
+          }
         </dl>
-        <div class="row spread">
-          <span></span>
+        <div class="row end">
           <button class="small" (click)="token.set(null)">{{ t().common.close }}</button>
         </div>
       </section>
@@ -238,7 +228,15 @@ export class Stations implements OnInit {
   protected readonly slotDraft = signal<SlotDraft | null>(null);
   protected readonly defaults = computed(() => templatesFor({}, this.i18n.language()));
   /** Address of the server as this browser reaches it (`/dock/` → `/`). */
-  protected readonly serverUrl = new URL('..', inject(DOCUMENT).baseURI).href.replace(/\/$/, '');
+  /** What the plugin needs, shown with the new token. */
+  protected facts(shown: ShownToken): { label: string; value: string }[] {
+    const { stations } = this.t();
+    return [
+      { label: stations.serverUrl, value: this.api.serverUrl },
+      { label: stations.stationId, value: shown.stationId },
+      { label: stations.tokenLabel, value: shown.token },
+    ];
+  }
   protected newName = '';
   protected newSource = '';
 

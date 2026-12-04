@@ -17,8 +17,9 @@ struct PluginSettings {
 	std::string ignoredVersion;
 };
 
+/** Settings of the module config, read on the first call (UI thread only). */
 PluginSettings loadPluginSettings();
-/** Returns false if the file could not be written (logged). */
+/** Trims the connection values and keeps them; false if the file could not be written (logged). */
 bool savePluginSettings(const PluginSettings &settings);
 
 } // namespace texte_distant

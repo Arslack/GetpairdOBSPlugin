@@ -24,7 +24,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include "global-settings.hpp"
 #include "remote-text-source.hpp"
 #include "settings-dialog.hpp"
-#include "ui-text.hpp"
+#include "ui.hpp"
 #include "update-check.hpp"
 
 #include <ixwebsocket/IXNetSystem.h>
@@ -75,24 +75,25 @@ void applySettings(const PluginSettings &settings)
 /** The server refused the connection for good: tells the user once, without blocking OBS. */
 void warnRejected(const ConnectionStatus &status)
 {
-	auto *detail = new std::string(status.detail);
-	obs_queue_task(
-		OBS_TASK_UI,
-		[](void *data) {
-			auto *reason = static_cast<std::string *>(data);
-			if (frontendReady) {
-				auto *window = static_cast<QWidget *>(obs_frontend_get_main_window());
-				auto *box =
-					new QMessageBox(QMessageBox::Warning, uiText("Rejected.Title"),
-							uiText("Rejected.Text").arg(QString::fromStdString(*reason)),
-							QMessageBox::Ok, window);
-				box->setAttribute(Qt::WA_DeleteOnClose);
-				box->setModal(false);
-				box->show();
-			}
-			delete reason;
-		},
-		detail, false);
+	auto *window = static_cast<QWidget *>(obs_frontend_get_main_window());
+	auto *box = new QMessageBox(QMessageBox::Warning, uiText("Rejected.Title"),
+				    uiText("Rejected.Text").arg(QString::fromStdString(status.detail)), QMessageBox::Ok,
+				    window);
+	box->setAttribute(Qt::WA_DeleteOnClose);
+	box->setModal(false);
+	box->show();
+}
+
+/** Network thread → UI thread: settings dialog, and a message on a refusal. */
+void onStatusChanged(const ConnectionStatus &status)
+{
+	runOnUi([status] {
+		if (!frontendReady)
+			return;
+		showConnectionStatus(status);
+		if (status.state == ConnectionStatus::State::Rejected)
+			warnRejected(status);
+	});
 }
 
 void openSettings(void *)
@@ -112,12 +113,12 @@ void onFrontendEvent(obs_frontend_event event, void *)
 		    status.state == ConnectionStatus::State::Rejected)
 			warnRejected(status);
 		if (settings.checkUpdates)
-			startUpdateCheck();
+			startUpdateCheck(settings.ignoredVersion);
 		break;
 	}
 	case OBS_FRONTEND_EVENT_EXIT:
 		frontendReady = false;
-		Connection::instance().setOnRejected(nullptr);
+		Connection::instance().setOnStatusChanged(nullptr);
 		stopUpdateCheck();
 		break;
 	default:
@@ -134,7 +135,7 @@ bool obs_module_load(void)
 	using namespace texte_distant;
 	ix::initNetSystem();
 	registerRemoteTextSource();
-	Connection::instance().setOnRejected(warnRejected);
+	Connection::instance().setOnStatusChanged(onStatusChanged);
 	// Connects at once: the values are there when the scenes are loaded.
 	applySettings(loadPluginSettings());
 	obs_frontend_add_tools_menu_item(obs_module_text("Menu.Settings"), openSettings, nullptr);
