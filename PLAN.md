@@ -362,6 +362,13 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **Mises à jour** : le serveur interroge les Releases GitHub et affiche un bandeau dans le dock (V1 : téléchargement manuel ; V2 : mise à jour en un clic).
 - Versionnement **SemVer**, `CHANGELOG.md`, un tag `vX.Y.Z` déclenche le build et la publication de tous les artefacts.
 
+**Réalisé en M8** (écarts au plan ci-dessus, validés par l'utilisateur ; voir `docs/INSTALL.md` et `docs/ARCHITECTURE.md` §8) :
+- serveur livré sous **deux formes** à chaque version : runtime Node embarqué + bundle esbuild (installateur Windows Inno Setup, `.deb`) et exécutable unique Node SEA (archives portables `.zip` / `.tar.gz`) ;
+- **Docker** (image, `docker-compose.yml`, `Caddyfile`) et mode `online` **reportés en V2** ; pas de réglage `mode` en V1 ;
+- `.deb` : service systemd **utilisateur** lié à la session de bureau (fenêtre « Se connecter » visible), données dans `~/.local/share/texte-distant` ;
+- configuration : variables d'environnement ou fichier `server.env` dans le dossier de données ; `TEXTE_DISTANT_UPDATE_CHECK=off` coupe la recherche de mise à jour ;
+- installateur Windows du **plugin** reporté en **M9** ; le plugin est publié dans la même Release (`.zip` et `.deb`).
+
 ## 18. Sécurité
 
 - Mode `local` : jeton par poste (requis pour les plugins), accès au dock optionnellement protégé par un mot de passe.
@@ -388,10 +395,10 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **M5** — Dock web (Direct, Sources, Postes, pop-ups, état, bouton « Se connecter » et alerte « reconnexion nécessaire »).
 - ~~**M6** — Sortie `.txt` de compatibilité.~~ Abandonné (§14) : on passe directement au plugin.
 - **M7** — Plugin OBS : réglages, source `remote_text`, WS, dock automatique, compatibilité, builds Windows/Linux.
-- **M8** — Packaging serveur (Windows, `.deb`, Docker), vérification des mises à jour, Releases.
+- **M8** — Packaging serveur (Windows, `.deb` ; Docker reporté en V2), vérification des mises à jour, Releases.
 - **M9** — `README.md` complet + `docs/`.
 
-**V2** — mode en ligne (comptes, HTTPS), mises à jour en un clic, éditeur de profils dans le dock, secrets dans le trousseau du système.
+**V2** — mode en ligne (comptes, HTTPS, image Docker), mises à jour en un clic, éditeur de profils dans le dock, secrets dans le trousseau du système.
 **V3** — autres providers (sites de pairing), autres profils TCG, overlays HTML (source navigateur par champ / par slot).
 
 ## 21. Contenu attendu du `README.md`
@@ -415,4 +422,4 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - Fréquence d'interrogation acceptable par getpaird (conditions d'utilisation, limitation de débit).
 - Disponibilité du panneau navigateur (obs-browser / CEF) pour les plugins tiers sur les builds Windows et Linux (PPA) d'OBS.
 - Bibliothèque WebSocket pour le plugin (section 16).
-- Méthode de packaging du serveur en exécutable unique (Node SEA vs runtime embarqué).
+- ~~Méthode de packaging du serveur en exécutable unique (Node SEA vs runtime embarqué).~~ Les deux (M8).

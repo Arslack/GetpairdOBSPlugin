@@ -71,3 +71,18 @@ Ubuntu), lancé quand il change. Son code C++ suit le `.clang-format` d'OBS :
 ```bash
 clang-format -i $(git ls-files 'obs-plugin/src/*.cpp' 'obs-plugin/src/*.hpp' 'obs-plugin/tests/*.cpp' | grep -v third-party)
 ```
+
+## Publier une version
+
+Une version ([SemVer](https://semver.org/lang/fr/)) vaut pour le serveur, le dock et le plugin OBS.
+
+1. Sur une branche (`feature/<jalon>-…`), fixer la version : `node scripts/release-version.js set X.Y.Z`
+   (les `package.json`, `obs-plugin/buildspec.json`, et la section `[Unreleased]` de `CHANGELOG.md` devient
+   `[X.Y.Z] - date`). Pull request, fusion.
+2. Sur `main` à jour : `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. Le workflow `release.yml` vérifie que le tag correspond aux versions et au CHANGELOG, construit le
+   serveur (installateur Windows, `.deb`, exécutables portables), le plugin (`obs-plugin.yml`) et publie
+   la Release avec les notes du CHANGELOG et `SHA256SUMS.txt`.
+
+Le serveur et le plugin proposent alors la mise à jour (voir [`docs/INSTALL.md`](docs/INSTALL.md#4-mises-à-jour)).
+Avant de publier : la vérification manuelle de [`docs/PLUGIN.md`](docs/PLUGIN.md#8-vérification-manuelle).

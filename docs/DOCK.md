@@ -38,6 +38,10 @@ navigateur jusqu'à « Fermer la session » (page Paramètres) ou l'arrêt du se
 La pastille en haut à droite est verte quand le dock est connecté au serveur. Sinon, un bandeau
 l'indique et le dock se reconnecte tout seul (1 s, 2 s, 5 s puis toutes les 10 s).
 
+Quand le serveur a trouvé une version plus récente sur GitHub, un bandeau propose
+**Télécharger** (page de la Release) ou **Ignorer cette version** (retenu par ce navigateur) ;
+voir [`INSTALL.md`](INSTALL.md#4-mises-à-jour).
+
 ### Page Direct
 
 Chaque ligne d'un champ montre :

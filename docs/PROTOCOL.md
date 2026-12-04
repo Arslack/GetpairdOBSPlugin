@@ -12,6 +12,10 @@ pnpm --filter @texte-distant/server dev     # depuis les sources
 pnpm --filter @texte-distant/server start   # après pnpm build
 ```
 
+Serveur installé (installateur, `.deb`, portable) : voir [`INSTALL.md`](INSTALL.md). Les variables
+peuvent aussi être écrites dans `server.env`, dans le dossier de données (une variable déjà définie
+l'emporte sur le fichier).
+
 | Variable                      | Défaut                          | Rôle                                                                                                                             |
 | ----------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `TEXTE_DISTANT_HOST`          | `127.0.0.1`                     | Adresse d'écoute ; `0.0.0.0` ouvre le serveur aux autres PC du réseau                                                            |
@@ -21,6 +25,7 @@ pnpm --filter @texte-distant/server start   # après pnpm build
 | `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                                                                               |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
 | `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`    | Dossier du dock construit, servi sur `/dock/`                                                                                    |
+| `TEXTE_DISTANT_UPDATE_CHECK`  | `on`                            | `off` : ne pas chercher de nouvelle version sur GitHub                                                                           |
 
 Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le
 signale au démarrage : n'importe qui sur le réseau local pourrait alors changer les textes.
@@ -57,7 +62,7 @@ Sans `TEXTE_DISTANT_DOCK_PASSWORD`, rien n'est demandé. Avec, toutes les routes
 | Méthode et chemin  | Réponse                                                       |
 | ------------------ | ------------------------------------------------------------- |
 | `GET /api/health`  | `{ "status": "ok" }`                                          |
-| `GET /api/version` | `{ "version": "…", "protocolVersion": 1 }`                    |
+| `GET /api/version` | `{ "version": "…", "protocolVersion": 1, "update": null }`    |
 | `POST /api/login`  | `{ "token" }` ; 400 `NO_PASSWORD` sans mot de passe configuré |
 | `POST /api/logout` | 204                                                           |
 

@@ -88,11 +88,13 @@ with these same schemas.
 | `fields/catalog.ts`           | Field list of a station and parsing of an id (`slot.A.p1.life` → slot, player, field)                                                                                                                                                                             |
 | `fields/extract.ts`           | Reads the raw value of a field in the snapshot, renders the line templates, reads `raw:<path>` (pure)                                                                                                                                                             |
 | `fields/resolve.ts`           | **Resolver**: settings inheritance, then choice of the displayed value and its origin (pure)                                                                                                                                                                      |
-| `storage/`                    | `data-dir.ts` (data folder), `files.ts` (atomic write, write queue), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (last values)                                                                                                           |
+| `storage/`                    | `data-dir.ts` (data folder), `settings-file.ts` (`server.env`), `files.ts` (atomic write, write queue), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (last values)                                                                        |
 | `cli/`                        | Command-line commands: `main.ts` (Sources), `stations.ts` (stations, slots, fields), `inspect.ts` (test a URL or a JSON)                                                                                                                                          |
 | `language.ts`                 | Language chosen at start-up (`TEXTE_DISTANT_LANG`, else the system language)                                                                                                                                                                                      |
+| `updates.ts`                  | Looks for a new version in the GitHub Releases (at start, then twice a day), shown by `GET /api/version`                                                                                                                                                          |
+| `app-files.ts`                | Version and folders of the dock and the profiles: in the repository, or next to the program once packaged                                                                                                                                                         |
 | `http/`                       | `app.ts` (Fastify), `api.ts` (REST routes), `ws-hub.ts` (WebSocket: `hello`, sending the changes, ping), `dock-auth.ts` (dock password), `dock-files.ts` (dock files), `settings.ts` (address, port), `errors.ts` (JSON errors); see [`PROTOCOL.md`](PROTOCOL.md) |
-| `index.ts`                    | Server entry point: opens the storage, starts the managers, then listens (`127.0.0.1:8787` by default)                                                                                                                                                            |
+| `index.ts`                    | Server entry point: reads `server.env`, opens the storage, starts the managers, then listens (`127.0.0.1:8787` by default)                                                                                                                                        |
 
 ## 3. Journey of a value
 
@@ -233,8 +235,35 @@ Differences from the plan (§16): the plugin receives all the values of the stat
 (`subscribe: "all"`, a few dozen fields) instead of those of the existing sources only, and has no
 HTTP polling fallback: the WebSocket reconnection keeps the last values.
 
-## 8. Coming next
+## 8. Server delivery
 
-| Milestone | Addition to the architecture                                     |
-| --------- | ---------------------------------------------------------------- |
-| M8        | Server packaging (executable, Windows installer, `.deb`, Docker) |
+`packaging/build-server.js` bundles the server and its dependencies (Fastify, zod, `shared`) into
+a single CommonJS file with esbuild, then makes two forms of it:
+
+- **Embedded Node runtime** (`release/server/app`): `node(.exe)` + `texte-distant.cjs` + `dock/`
+  - `profiles/`. It is the content of the Windows installer (Inno Setup,
+    `packaging/windows/texte-distant.iss`) and of the `.deb` (`packaging/linux/`, systemd user
+    service).
+- **Single executable** (`release/server/portable`): the Node binary with the bundle injected
+  ([single executable application](https://nodejs.org/api/single-executable-applications.html)),
+  for the portable archives.
+
+The bundle gets its version and its folder from an esbuild banner (`TEXTE_DISTANT_BUNDLE`);
+`app-files.ts` derives the `dock/` and `profiles/` folders from it. There is no native module: the
+same script serves on Windows and on Linux, each on its own system (CI `release.yml`).
+
+A `vX.Y.Z` tag starts `release.yml`: check of the versions and of the CHANGELOG
+(`scripts/release-version.js`), server packages, plugin (`obs-plugin.yml` reused), then
+publication of the Release. The server (`updates.ts`) and the plugin read the latest Release to
+offer the update.
+
+Departures from the plan (§17): no Docker image nor `online` mode in V1 (moved to V2); the `.deb`
+installs a **user** service (the getpaird login window must open on the desktop) with the data in
+`~/.local/share/texte-distant`.
+
+## 9. Coming next
+
+| Milestone | Addition to the architecture                                  |
+| --------- | ------------------------------------------------------------- |
+| M9        | Windows installer of the plugin, full documentation           |
+| V2        | Online mode (accounts, HTTPS), Docker image, one-click update |

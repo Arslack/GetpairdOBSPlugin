@@ -12,10 +12,15 @@ The system is made of:
 2. a **web dock** to choose the followed tables and correct values by hand;
 3. an **OBS plugin** that adds a “Texte distant” (remote text) source.
 
-> 🚧 Work in progress (milestones M0 to M5 and M7: reading getpaird, Sources, stations and fields,
-> server with REST API and WebSocket, web dock, `cli` command, OBS plugin). The full plan is in [`PLAN.md`](PLAN.md) (French).
-> The simple installation will come with milestone M9; the technical documentation is in
-> [`docs/en/`](docs/en/README.md).
+> 🚧 Work in progress (milestones M0 to M5, M7 and M8: reading getpaird, Sources, stations and fields,
+> server with REST API and WebSocket, web dock, `cli` command, OBS plugin, packages and Releases). The full
+> plan is in [`PLAN.md`](PLAN.md) (French). The technical documentation is in [`docs/en/`](docs/en/README.md).
+
+## 📦 Installation
+
+The server and the OBS plugin are downloaded from the [Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases):
+Windows installer or `.deb` for the server, see [`docs/en/INSTALL.md`](docs/en/INSTALL.md); plugin, see
+[`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#1-installation).
 
 ## 📖 User guide
 

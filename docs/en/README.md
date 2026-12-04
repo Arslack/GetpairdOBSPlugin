@@ -4,6 +4,7 @@
 
 | Document                             | Contents                                                                             |
 | ------------------------------------ | ------------------------------------------------------------------------------------ |
+| [`INSTALL.md`](INSTALL.md)           | Installing the server (Windows, Linux), `server.env` settings, updates               |
 | [`USAGE.md`](USAGE.md)               | User guide with screenshots: Sources, stations, slots, driving the show              |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Code overview: packages, modules, journey of a value, design choices                 |
 | [`PROVIDERS.md`](PROVIDERS.md)       | Reading a pairing site (getpaird) and adding a new site                              |
@@ -14,7 +15,7 @@
 | [`DOCK.md`](DOCK.md)                 | Web dock: opening it in OBS, pages, password, development                            |
 | [`PLUGIN.md`](PLUGIN.md)             | OBS plugin: installation, connecting to the server, "Texte distant" source, building |
 
-The [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki) copies `USAGE.md` and `PLUGIN.md` at each update of `main`
+The [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki) copies `INSTALL.md`, `USAGE.md` and `PLUGIN.md` at each update of `main`
 (workflow `.github/workflows/wiki.yml`): edit `docs/`, never the Wiki itself.
 
 See also: [`PLAN.md`](../../PLAN.md) (project plan, in French), [`CLAUDE.md`](../../CLAUDE.md)

@@ -36,6 +36,10 @@ browser until "Close the session" (Settings page) or until the server stops.
 The dot at the top right is green while the dock is connected to the server. Otherwise a banner
 says so and the dock reconnects by itself (1 s, 2 s, 5 s, then every 10 s).
 
+When the server found a newer version on GitHub, a banner offers **Download** (page of the
+Release) or **Ignore this version** (remembered by this browser); see
+[`INSTALL.md`](INSTALL.md#4-updates).
+
 ### Live page
 
 Each field row shows:

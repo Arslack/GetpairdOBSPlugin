@@ -4,8 +4,8 @@
 
 Ce guide montre comment préparer un tournoi et piloter les textes pendant le direct avec le
 dock web. Le serveur lit le site de pairing, le dock affiche et corrige les valeurs, et le plugin
-OBS les affiche dans les scènes (voir [§6](#6-afficher-les-textes-dans-obs)). L'installation
-simplifiée arrive au jalon M9.
+OBS les affiche dans les scènes (voir [§6](#6-afficher-les-textes-dans-obs)). L'installation est
+décrite dans [`INSTALL.md`](INSTALL.md).
 
 Les noms de joueurs des captures sont fictifs.
 
@@ -22,7 +22,12 @@ Les noms de joueurs des captures sont fictifs.
 
 ## 1. Lancer le serveur
 
-Prérequis : Node.js 22 ou plus récent et pnpm 10 (`corepack enable`). Depuis le dossier du projet :
+Serveur installé (voir [`INSTALL.md`](INSTALL.md)) : menu Démarrer **Texte distant (serveur)**
+sous Windows (ou lancement automatique à l'ouverture de la session), `systemctl --user start
+texte-distant` sous Linux.
+
+Depuis les sources : Node.js 22 ou plus récent et pnpm 10 (`corepack enable`), puis dans le
+dossier du projet :
 
 ```bash
 pnpm install
@@ -34,7 +39,8 @@ Le serveur affiche l'adresse du dock : `http://127.0.0.1:8787/dock/`. Il garde s
 dans un dossier de données (voir [`SOURCES.md`](SOURCES.md#dossier-de-données)) : Sources, postes
 et réglages sont conservés d'un lancement à l'autre.
 
-Réglages utiles (variables d'environnement, détail dans [`PROTOCOL.md`](PROTOCOL.md)) :
+Réglages utiles (variables d'environnement ou fichier `server.env`, détail dans
+[`INSTALL.md`](INSTALL.md#3-réglages)) :
 
 | Variable                      | Effet                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------- |

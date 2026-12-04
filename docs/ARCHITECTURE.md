@@ -89,11 +89,13 @@ avec ces mêmes schémas.
 | `fields/catalog.ts`           | Liste des champs d'un poste et décodage d'un identifiant (`slot.A.p1.life` → slot, joueur, champ)                                                                                                                                                                                    |
 | `fields/extract.ts`           | Lit la valeur brute d'un champ dans le snapshot, rend les modèles de ligne, lit `raw:<chemin>` (pur)                                                                                                                                                                                 |
 | `fields/resolve.ts`           | **Résolveur** : héritage des réglages puis choix de la valeur affichée et de son origine (pur)                                                                                                                                                                                       |
-| `storage/`                    | `data-dir.ts` (dossier de données), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                                                        |
+| `storage/`                    | `data-dir.ts` (dossier de données), `settings-file.ts` (`server.env`), `files.ts` (écriture atomique, file d'écriture), `config-store.ts`, `secret-store.ts` (AES-256-GCM), `state-store.ts` (dernières valeurs)                                                                     |
 | `cli/`                        | Commandes en ligne de commande : `main.ts` (Sources), `stations.ts` (postes, slots, champs), `inspect.ts` (tester une URL ou un JSON)                                                                                                                                                |
 | `language.ts`                 | Choix de la langue au démarrage (`TEXTE_DISTANT_LANG`, sinon langue du système)                                                                                                                                                                                                      |
+| `updates.ts`                  | Recherche d'une nouvelle version dans les Releases GitHub (au démarrage puis deux fois par jour), montrée par `GET /api/version`                                                                                                                                                     |
+| `app-files.ts`                | Version et dossiers du dock et des profils : dans le dépôt, ou à côté du programme une fois empaqueté                                                                                                                                                                                |
 | `http/`                       | `app.ts` (Fastify), `api.ts` (routes REST), `ws-hub.ts` (WebSocket : `hello`, envoi des changements, ping), `dock-auth.ts` (mot de passe du dock), `dock-files.ts` (fichiers du dock), `settings.ts` (adresse, port), `errors.ts` (erreurs JSON) ; voir [`PROTOCOL.md`](PROTOCOL.md) |
-| `index.ts`                    | Point d'entrée du serveur : ouvre le stockage, démarre les managers puis écoute (`127.0.0.1:8787` par défaut)                                                                                                                                                                        |
+| `index.ts`                    | Point d'entrée du serveur : lit `server.env`, ouvre le stockage, démarre les managers puis écoute (`127.0.0.1:8787` par défaut)                                                                                                                                                      |
 
 ## 3. Le parcours d'une valeur
 
@@ -238,8 +240,35 @@ aussi le client HTTP de la vérification de mise à jour. TLS : mbedTLS d'obs-de
 dizaines de champs) plutôt que celles des seules sources existantes, et n'a pas de repli en
 interrogation HTTP : la reconnexion WebSocket garde les dernières valeurs.
 
-## 8. À venir
+## 8. Livraison du serveur
 
-| Jalon | Ajout dans l'architecture                                               |
-| ----- | ----------------------------------------------------------------------- |
-| M8    | Packaging du serveur (exécutable, installateur Windows, `.deb`, Docker) |
+`packaging/build-server.js` regroupe le serveur et ses dépendances (Fastify, zod, `shared`) en un
+seul fichier CommonJS avec esbuild, puis en fait deux formes :
+
+- **Runtime Node embarqué** (`release/server/app`) : `node(.exe)` + `texte-distant.cjs` + `dock/`
+  - `profiles/`. C'est le contenu de l'installateur Windows (Inno Setup,
+    `packaging/windows/texte-distant.iss`) et du `.deb` (`packaging/linux/`, service systemd
+    utilisateur).
+- **Exécutable unique** (`release/server/portable`) : le binaire Node avec le bundle injecté
+  ([single executable application](https://nodejs.org/api/single-executable-applications.html)),
+  pour les archives portables.
+
+Le bundle reçoit sa version et son dossier par une bannière esbuild (`TEXTE_DISTANT_BUNDLE`) ;
+`app-files.ts` en déduit les dossiers `dock/` et `profiles/`. Il n'y a pas de module natif : le
+même script sert sous Windows et sous Linux, chacun sur son système (CI `release.yml`).
+
+Un tag `vX.Y.Z` lance `release.yml` : vérification des versions et du CHANGELOG
+(`scripts/release-version.js`), paquets du serveur, plugin (`obs-plugin.yml` réutilisé), puis
+publication de la Release. Le serveur (`updates.ts`) et le plugin lisent la dernière Release pour
+proposer la mise à jour.
+
+Écarts au plan (§17) : pas d'image Docker ni de mode `online` en V1 (reportés en V2) ; le
+`.deb` installe un service **utilisateur** (la fenêtre de connexion à getpaird doit s'ouvrir sur
+le bureau) avec les données dans `~/.local/share/texte-distant`.
+
+## 9. À venir
+
+| Jalon | Ajout dans l'architecture                                            |
+| ----- | -------------------------------------------------------------------- |
+| M9    | Installateur Windows du plugin, documentation complète               |
+| V2    | Mode en ligne (comptes, HTTPS), image Docker, mise à jour en un clic |

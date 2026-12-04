@@ -1,0 +1,149 @@
+# Installation du serveur
+
+🇬🇧 [English version](en/INSTALL.md)
+
+Le serveur lit le site de pairing et sert le dock ; il tourne sur un PC du réseau (souvent celui
+d'OBS). Les fichiers sont publiés dans les
+[Releases GitHub](https://github.com/Arslack/GetpairdOBSPlugin/releases) du projet, avec le plugin
+OBS (voir [`PLUGIN.md`](PLUGIN.md)). Le serveur et le plugin d'une même Release vont ensemble.
+
+Deux formes par système, au choix :
+
+| Fichier de la Release                              | Forme                                                                        |
+| -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `texte-distant-server-X.Y.Z-windows-x64-setup.exe` | **installateur Windows** : raccourcis, lancement à l'ouverture de la session |
+| `texte-distant-server_X.Y.Z_amd64.deb`             | **paquet Ubuntu/Debian** : commande `texte-distant`, service systemd         |
+| `texte-distant-server-X.Y.Z-windows-x64.zip`       | **portable Windows** : un exécutable `texte-distant.exe`, sans installation  |
+| `texte-distant-server-X.Y.Z-linux-x64.tar.gz`      | **portable Linux** : un exécutable `texte-distant`, sans installation        |
+
+Les deux formes contiennent Node.js : rien d'autre à installer. Pour **Se connecter** à getpaird
+(voir [`SOURCES.md`](SOURCES.md)), Chrome, Edge ou Chromium doit être installé.
+`SHA256SUMS.txt` donne l'empreinte de chaque fichier.
+
+## 1. Windows
+
+### Installateur
+
+1. Lancer `texte-distant-server-X.Y.Z-windows-x64-setup.exe`. Windows peut prévenir que
+   l'éditeur est inconnu (fichier non signé) : **Informations complémentaires → Exécuter quand
+   même**.
+2. Il s'installe pour l'utilisateur courant, sans droits d'administrateur
+   (`%LOCALAPPDATA%\Programs\Texte distant`).
+3. Options : **Lancer le serveur à l'ouverture de la session Windows** (cochée), icônes sur le
+   bureau.
+4. Le menu Démarrer contient **Texte distant (serveur)** et **Texte distant (dock)**, qui ouvre
+   `http://127.0.0.1:8787/dock/` dans le navigateur.
+
+Le serveur tourne dans une fenêtre de console réduite : la fermer arrête le serveur. Ouvert au
+réseau (`TEXTE_DISTANT_HOST=0.0.0.0`, voir [§3](#3-réglages)), il fait demander par Windows
+d'autoriser Node.js : accepter pour les réseaux privés.
+
+Désinstaller : **Paramètres → Applications → Texte distant**. Le dossier de données
+(`%APPDATA%\TexteDistant`) est gardé.
+
+### Portable
+
+Décompresser le `.zip` et lancer `texte-distant\texte-distant.exe`. Garder les dossiers `dock` et
+`profiles` à côté de l'exécutable.
+
+## 2. Linux (Ubuntu 24.04, Debian 12)
+
+### Paquet `.deb`
+
+```bash
+sudo apt install ./texte-distant-server_X.Y.Z_amd64.deb
+systemctl --user enable --now texte-distant
+```
+
+Le service est un **service utilisateur** systemd : il démarre avec la session de bureau, pour
+que la fenêtre **Se connecter** s'ouvre à l'écran. Les données sont dans
+`~/.local/share/texte-distant`. Le menu des applications contient **Texte distant (dock)**.
+
+```bash
+systemctl --user status texte-distant      # état
+journalctl --user -u texte-distant -f      # journal
+systemctl --user disable --now texte-distant
+```
+
+Sans service : la commande `texte-distant` lance le serveur dans le terminal.
+
+### Portable
+
+```bash
+tar -xzf texte-distant-server-X.Y.Z-linux-x64.tar.gz
+./texte-distant/texte-distant
+```
+
+## 3. Réglages
+
+Le serveur lit les variables d'environnement, ou à défaut le fichier **`server.env`** de son
+dossier de données (une ligne `NOM=valeur` par réglage, `#` pour un commentaire). Au démarrage,
+il affiche son dossier de données et, s'il existe, le fichier de réglages lu.
+
+| Système | Dossier de données                                                 |
+| ------- | ------------------------------------------------------------------ |
+| Windows | `%APPDATA%\TexteDistant`                                           |
+| Linux   | `~/.local/share/texte-distant` (ou `$XDG_DATA_HOME/texte-distant`) |
+| macOS   | `~/Library/Application Support/TexteDistant`                       |
+
+Exemple de `server.env` :
+
+```ini
+# Serveur joignable depuis les autres PC du réseau, dock protégé
+TEXTE_DISTANT_HOST=0.0.0.0
+TEXTE_DISTANT_DOCK_PASSWORD=un-mot-de-passe
+TEXTE_DISTANT_PORT=8787
+```
+
+| Réglage                       | Effet                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `TEXTE_DISTANT_PORT`          | port (8787 par défaut)                                                         |
+| `TEXTE_DISTANT_HOST`          | adresse d'écoute : `127.0.0.1` (ce PC, par défaut) ou `0.0.0.0` (réseau local) |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | mot de passe du dock (conseillé dès que le serveur est ouvert au réseau)       |
+| `TEXTE_DISTANT_ALLOWED_HOSTS` | noms de serveur acceptés en plus des adresses IP (`pc-obs,regie.local`)        |
+| `TEXTE_DISTANT_LANG`          | `fr` ou `en` : langue du serveur                                               |
+| `TEXTE_DISTANT_BROWSER`       | navigateur de la fenêtre **Se connecter** (chemin de Chrome, Edge ou Chromium) |
+| `TEXTE_DISTANT_UPDATE_CHECK`  | `on` (par défaut) ou `off` : recherche d'une nouvelle version                  |
+| `TEXTE_DISTANT_DATA_DIR`      | autre dossier de données (variable d'environnement seulement)                  |
+
+> 🔒 `server.env` peut contenir le mot de passe du dock : il reste dans le dossier de données,
+> jamais dans le dépôt. Cookies et jetons sont dans `secrets.json`, chiffré.
+
+Après une modification, relancer le serveur (`systemctl --user restart texte-distant` sous
+Linux, fermer puis relancer **Texte distant (serveur)** sous Windows). Si le port change, le
+raccourci **Texte distant (dock)** ouvre toujours le port 8787 : utiliser la nouvelle adresse.
+
+## 4. Mises à jour
+
+Au démarrage puis deux fois par jour, le serveur regarde la dernière Release GitHub (les
+préversions sont ignorées). Si elle est plus récente, la console l'indique et le dock affiche un
+bandeau : **Télécharger** ouvre la page de la Release, **Ignorer cette version** masque le
+bandeau dans ce navigateur. La mise à jour reste manuelle : installer la nouvelle version
+par-dessus l'ancienne (installateur, `sudo apt install ./….deb`, ou remplacer le dossier
+portable) ; les données sont gardées. Mettre à jour le plugin OBS en même temps.
+
+Sans accès à Internet, la recherche échoue sans bruit ; `TEXTE_DISTANT_UPDATE_CHECK=off` la
+désactive.
+
+## 5. Depuis les sources
+
+Pour développer, ou sur un autre système : Node.js 22 et pnpm 10 (`corepack enable`).
+
+```bash
+pnpm install
+pnpm build
+pnpm --filter @texte-distant/server start
+```
+
+Construire les paquets du système courant (dossier `release/`) :
+
+```bash
+pnpm build
+node packaging/build-server.js      # release/server/app et release/server/portable
+packaging/linux/build-deb.sh        # Linux : release/texte-distant-server_X.Y.Z_amd64.deb
+```
+
+Sous Windows, l'installateur se construit avec Inno Setup 6 :
+`iscc /DAppVersion=X.Y.Z packaging\windows\texte-distant.iss`. Voir
+[`packaging/README.md`](../packaging/README.md) et, pour publier une version,
+[`CONTRIBUTING.md`](../CONTRIBUTING.md#publier-une-version).

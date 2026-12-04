@@ -12,12 +12,13 @@
 
 Can be changed with the `TEXTE_DISTANT_DATA_DIR` variable (or `--data-dir` for the `cli` command).
 
-| File                         | Contents                                                     |
-| ---------------------------- | ------------------------------------------------------------ |
-| `config.json`                | Sources (name, type, URL, intervals), without any secret     |
-| `secrets.json`               | Cookies of the Sources, **encrypted** (AES-256-GCM)          |
-| `secret.key`                 | Encryption key, generated on first start (mode 600 on Linux) |
-| `browser-profiles/<source>/` | Profile of the login browser (holds the getpaird session)    |
+| File                         | Contents                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `config.json`                | Sources (name, type, URL, intervals), without any secret                     |
+| `secrets.json`               | Cookies of the Sources, **encrypted** (AES-256-GCM)                          |
+| `secret.key`                 | Encryption key, generated on first start (mode 600 on Linux)                 |
+| `browser-profiles/<source>/` | Profile of the login browser (holds the getpaird session)                    |
+| `server.env`                 | Settings of the server, optional (see [`INSTALL.md`](INSTALL.md#3-settings)) |
 
 ⚠️ `secret.key`, `secrets.json` and `browser-profiles/` give access to the getpaird account:
 never share them. Without `secret.key`, `secrets.json` cannot be read.
