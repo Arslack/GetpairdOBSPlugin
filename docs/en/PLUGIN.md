@@ -16,15 +16,16 @@ Requirements: **OBS 31.1 or newer**, Windows 10/11 64-bit or Ubuntu 24.04 (OBS i
 [official PPA](https://launchpad.net/~obsproject/+archive/ubuntu/obs-studio)). The OBS Flatpak is
 not supported.
 
-The packages are built by the CI (workflow **OBS plugin**, artifacts `texte-distant-windows-x64`
-and `texte-distant-ubuntu-x86_64`); GitHub Releases will come with the simple installation
-(milestone M9).
+The packages are in the [GitHub Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases),
+with the server of the same version (see [`INSTALL.md`](INSTALL.md)):
+`texte-distant-obs-plugin-X.Y.Z-windows-x64.zip` and `texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`.
+A Windows installer of the plugin will come with milestone M9.
 
 - **Windows**: close OBS, copy the `texte-distant` folder of the archive into
   `C:\ProgramData\obs-studio\plugins\` (giving
   `C:\ProgramData\obs-studio\plugins\texte-distant\bin\64bit\texte-distant.dll`), start OBS again.
-- **Ubuntu**: `sudo apt install ./texte-distant-<version>-x86_64-linux-gnu.deb`, then start OBS
-  again.
+- **Ubuntu**: `sudo apt install ./texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`, then start
+  OBS again.
 
 The OBS log (**Help → Log Files**) contains `[texte-distant] plugin loaded`.
 
@@ -75,7 +76,8 @@ the same page; otherwise see [`DOCK.md`](DOCK.md).
 
 With **Look for a new version when OBS starts** (checked by default), the plugin asks GitHub for
 the latest Release of the project. If it is newer: **Download** (page of the Release), **Ignore
-this version** or **Later**. Pre-releases are not offered.
+this version** or **Later**. Pre-releases are not offered. The server and the plugin share the
+same version number: update them together (see [`INSTALL.md`](INSTALL.md#4-updates)).
 
 ## 6. How it works
 

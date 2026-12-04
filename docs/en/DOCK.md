@@ -31,10 +31,14 @@ browser until "Close the session" (Settings page) or until the server stops.
 | **Sources**  | Adding and setting up Sources (overlay URL, cookie, replay, intervals, game profile), connection test, "Forget the login"                        |
 | **Stations** | Stations and their Source, slots (featured 1/2/3 or table number, behaviour at each round), list line templates, id and token for the OBS plugin |
 | **Profiles** | Loaded game profiles (read only in V1)                                                                                                           |
-| **Settings** | Dock language (French, English or the browser's), session, server version                                                                        |
+| **Settings** | Dock language (French, English or the browser's), session, server port (applied on restart), server version                                      |
 
 The dot at the top right is green while the dock is connected to the server. Otherwise a banner
 says so and the dock reconnects by itself (1 s, 2 s, 5 s, then every 10 s).
+
+When the server found a newer version on GitHub, a banner offers **Download** (page of the
+Release) or **Ignore this version** (remembered by this browser); see
+[`INSTALL.md`](INSTALL.md#4-updates).
 
 ### Live page
 

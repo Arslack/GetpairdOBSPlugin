@@ -57,7 +57,8 @@ Exemple : `feat(color-rules) : M4 : lock default color rules`
 
 ## Contrôle automatique
 
-Le job CI `conventions` vérifie, sur chaque pull request, le nom de la branche, le titre de la PR et
+Le workflow `conventions.yml` (job `conventions`) vérifie, sur chaque pull request et à chaque
+changement de son titre, le nom de la branche, le titre de la PR et
 chaque commit (hors commits de fusion), avec [`scripts/check-conventions.js`](scripts/check-conventions.js).
 En local :
 
@@ -71,3 +72,22 @@ Ubuntu), lancé quand il change. Son code C++ suit le `.clang-format` d'OBS :
 ```bash
 clang-format -i $(git ls-files 'obs-plugin/src/*.cpp' 'obs-plugin/src/*.hpp' 'obs-plugin/tests/*.cpp' | grep -v third-party)
 ```
+
+## Publier une version
+
+Une version ([SemVer](https://semver.org/lang/fr/)) vaut pour le serveur, le dock et le plugin OBS.
+
+1. Sur une branche (`feature/<jalon>-…`), fixer la version : `node scripts/release-version.js set X.Y.Z`
+   (les `package.json`, `obs-plugin/buildspec.json`, et la section `[Unreleased]` de `CHANGELOG.md` devient
+   `[X.Y.Z] - date`). Pull request, fusion.
+2. Sur `main` à jour : `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. Le workflow `release.yml` vérifie que le tag correspond aux versions et au CHANGELOG, construit le
+   serveur (installateur Windows, `.deb`, exécutables portables), le plugin (`obs-plugin.yml`) et publie
+   la Release avec les notes du CHANGELOG et `SHA256SUMS.txt`.
+
+Le serveur et le plugin proposent alors la mise à jour (voir [`docs/INSTALL.md`](docs/INSTALL.md#4-mises-à-jour)).
+Avant de publier : la vérification manuelle de [`docs/PLUGIN.md`](docs/PLUGIN.md#8-vérification-manuelle).
+
+Une Release publiée n'est jamais remplacée ni supprimée : ses fichiers servent à revenir en
+arrière (voir [`docs/INSTALL.md`](docs/INSTALL.md#revenir-à-une-version-précédente)). Une version
+défectueuse se corrige par une nouvelle version (`X.Y.Z+1`), pas en déplaçant le tag.

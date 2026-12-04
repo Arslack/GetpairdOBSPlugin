@@ -1,0 +1,17 @@
+# User service of the Texte distant server: started with the desktop session, so that the
+# "Se connecter" window (browser login) opens on the user's screen.
+#   systemctl --user enable --now texte-distant
+# Data and settings (server.env): ~/.local/share/texte-distant
+[Unit]
+Description=Texte distant server
+Documentation=https://github.com/Arslack/GetpairdOBSPlugin
+PartOf=graphical-session.target
+After=graphical-session.target network-online.target
+
+[Service]
+ExecStart=/usr/bin/texte-distant
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

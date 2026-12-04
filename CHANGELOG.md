@@ -63,10 +63,26 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   cœur, builds Windows et Ubuntu) ; guide `docs/PLUGIN.md`.
 - Protocole : `language` dans le `hello` et message `catalog` (liste des champs du poste, renvoyée quand elle
   change) pour le plugin ; le dock montre l'adresse du serveur, l'identifiant du poste et le jeton à copier.
+- Paquets du serveur : installateur Windows (Inno Setup, lancement à l'ouverture de la session, choix du port,
+  raccourci vers le dock), `.deb` avec service systemd utilisateur, exécutables portables (Node SEA) pour Windows et Linux ;
+  Node.js inclus. Guide `docs/INSTALL.md`.
+- Réglages du serveur dans `server.env` (dossier de données) en plus des variables d'environnement ;
+  `--version`.
+- Port du serveur modifiable dans l'installateur Windows et dans la page **Paramètres** du dock
+  (`GET`/`PUT /api/settings/server`, écrit dans `server.env`) ; les raccourcis **Texte distant (dock)**
+  suivent le port (`texte-distant --open-dock`).
+- Retour à une version précédente : chaque Release garde ses paquets ; `config.json` est copié
+  (`config.vN.json`) avant une migration, et une version plus ancienne refuse un fichier trop récent en
+  nommant la copie à remettre.
+- Recherche d'une nouvelle version sur les Releases GitHub (`TEXTE_DISTANT_UPDATE_CHECK`), indiquée par
+  `GET /api/version` (`update`) et par un bandeau dans le dock (**Télécharger**, **Ignorer cette version**).
+- Workflow `release.yml` : un tag `vX.Y.Z` construit le serveur et le plugin et publie la Release ;
+  `scripts/release-version.js` (`set`, `check`, `notes`).
 
 ### Modifié
 
 - Jalon M6 (sortie `.txt` de compatibilité) abandonné : les textes iront dans OBS uniquement par le plugin.
+- Image Docker et mode en ligne reportés en V2 ; installateur Windows du plugin au jalon M9.
 - `PATCH …/fields/:field` ne change que les réglages donnés (une clé à `null` est retirée) au lieu de remplacer
   tout le niveau.
 

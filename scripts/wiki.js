@@ -7,6 +7,8 @@ import path from 'node:path';
 
 /** Guide files of the repository and the wiki page each one becomes. */
 export const WIKI_PAGES = [
+  { source: 'docs/INSTALL.md', page: 'Installation' },
+  { source: 'docs/en/INSTALL.md', page: 'Installing' },
   { source: 'docs/USAGE.md', page: 'Guide-utilisation' },
   { source: 'docs/en/USAGE.md', page: 'User-guide' },
   { source: 'docs/PLUGIN.md', page: 'Plugin-OBS' },
@@ -16,11 +18,11 @@ export const WIKI_PAGES = [
 /** Home page of the wiki: one link per language. */
 export const WIKI_HOME = `# Texte distant
 
-- 🇫🇷 [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS)
-- 🇬🇧 [User guide](User-guide) · [OBS plugin](OBS-plugin)
+- 🇫🇷 [Installation](Installation) · [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS)
+- 🇬🇧 [Installing](Installing) · [User guide](User-guide) · [OBS plugin](OBS-plugin)
 
-Ces pages sont générées depuis \`docs/USAGE.md\` et \`docs/PLUGIN.md\` : modifiez le dépôt, pas le wiki.
-These pages are generated from \`docs/en/USAGE.md\` and \`docs/en/PLUGIN.md\`: edit the repository, not the wiki.
+Ces pages sont générées depuis \`docs/\` : modifiez le dépôt, pas le wiki.
+These pages are generated from \`docs/en/\`: edit the repository, not the wiki.
 `;
 
 /**

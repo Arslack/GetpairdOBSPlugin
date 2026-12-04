@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts the Texte distant server with the Node runtime shipped in the package.
+exec /usr/lib/texte-distant/node /usr/lib/texte-distant/texte-distant.cjs "$@"

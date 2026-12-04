@@ -22,6 +22,7 @@ import { SourceManager } from '../sources/source-manager.js';
 import { FakeInstance } from '../sources/test-helpers.js';
 import { StationManager } from '../stations/station-manager.js';
 import { ConfigStore } from '../storage/config-store.js';
+import { ServerSettingsFile } from '../storage/settings-file.js';
 import { SecretStore } from '../storage/secret-store.js';
 import { StateStore } from '../storage/state-store.js';
 import { buildApp } from './app.js';
@@ -68,6 +69,7 @@ async function setup(password: string | null = null, dockDir: string | null = nu
     profiles,
     auth: new DockAuth(password),
     version: '1.2.3',
+    serverSettings: new ServerSettingsFile(dir, 8787, false),
     dockDir,
   });
   await app.ready();
@@ -157,7 +159,30 @@ describe('REST API', () => {
     expect((await app.inject('/api/version')).json()).toEqual({
       version: '1.2.3',
       protocolVersion: PROTOCOL_VERSION,
+      update: null,
     });
+  });
+
+  it('reads and saves the port of the next start', async () => {
+    await setup();
+    expect((await app.inject('/api/settings/server')).json()).toMatchObject({
+      port: 8787,
+      savedPort: null,
+    });
+    const saved = await app.inject({
+      method: 'PUT',
+      url: '/api/settings/server',
+      payload: { port: 9000 },
+    });
+    expect(saved.json()).toMatchObject({ port: 8787, savedPort: 9000 });
+    for (const port of [0, 65_536, 80.5, '9000']) {
+      const reply = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/server',
+        payload: { port },
+      });
+      expect(reply.statusCode).toBe(400);
+    }
   });
 
   it('answers 404 with a JSON error for unknown routes and ids', async () => {
@@ -321,6 +346,7 @@ describe('REST API', () => {
       const session = (await login('pass')).json<{ token: string }>().token;
       const headers = { authorization: `Bearer ${session}` };
       expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
+      expect((await app.inject('/api/settings/server')).statusCode).toBe(401);
 
       await app.inject({ method: 'POST', url: '/api/logout', headers });
       expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(401);

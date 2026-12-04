@@ -4,8 +4,8 @@
 
 This guide shows how to set up a tournament and drive the texts during the live show with the web
 dock. The server reads the pairing site, the dock shows and corrects the values, and the OBS
-plugin displays them in the scenes (see [§6](#6-show-the-texts-in-obs)). The simple installation
-comes with milestone M9.
+plugin displays them in the scenes (see [§6](#6-show-the-texts-in-obs)). The installation is
+described in [`INSTALL.md`](INSTALL.md).
 
 The player names in the screenshots are made up.
 
@@ -22,7 +22,12 @@ The player names in the screenshots are made up.
 
 ## 1. Start the server
 
-Requirements: Node.js 22 or newer and pnpm 10 (`corepack enable`). From the project folder:
+Installed server (see [`INSTALL.md`](INSTALL.md)): Start menu **Texte distant (server)** on
+Windows (or automatic start when the session opens), `systemctl --user start texte-distant` on
+Linux.
+
+From the sources: Node.js 22 or newer and pnpm 10 (`corepack enable`), then in the project
+folder:
 
 ```bash
 pnpm install
@@ -34,7 +39,8 @@ The server prints the dock address: `http://127.0.0.1:8787/dock/`. It keeps its 
 data folder (see [`SOURCES.md`](SOURCES.md#data-folder)): Sources, stations and settings are kept
 from one run to the next.
 
-Useful settings (environment variables, details in [`PROTOCOL.md`](PROTOCOL.md)):
+Useful settings (environment variables or `server.env` file, details in
+[`INSTALL.md`](INSTALL.md#3-settings)):
 
 | Variable                      | Effect                                                                  |
 | ----------------------------- | ----------------------------------------------------------------------- |
@@ -202,7 +208,8 @@ The OBS plugin adds the **Texte distant** source. Installation and details:
 | Source **Unstable** or **Down** | **Test the connection** in Sources; check the URL. During the outage, fields follow their **When missing** rule and the timer keeps running |
 | "Target missing from the round" | The followed table does not exist in the round: choose another **Target**                                                                   |
 | The dock asks for a password    | It is the one of `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                              |
-| "Dock not found" page           | Run `pnpm build` then reload                                                                                                                |
+| "Dock not found" page           | From the sources: run `pnpm build` then reload; installed server: install again (missing `dock` folder)                                     |
+| "New version" banner            | **Download** then install over the old version, OBS plugin included (see [`INSTALL.md`](INSTALL.md#4-updates))                              |
 | OBS: "Refused by the server"    | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
 | OBS: empty field list           | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
 

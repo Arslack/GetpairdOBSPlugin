@@ -11,6 +11,28 @@ import type { Station } from './stations.js';
 export interface VersionInfo {
   version: string;
   protocolVersion: number;
+  /** Newer release found on GitHub; `null`: none, or not checked (yet). */
+  update: ReleaseInfo | null;
+}
+
+/** A release of the project on GitHub. */
+export interface ReleaseInfo {
+  /** `1.2.0` (tag without its `v`). */
+  version: string;
+  /** Page of the release, with its downloads. */
+  url: string;
+}
+
+/** `GET`/`PUT /api/settings/server`: settings of the server kept in `server.env`. */
+export interface ServerSettingsView {
+  /** Port the server listens on now. */
+  port: number;
+  /** Port written in `server.env`, used at the next start; `null`: none. */
+  savedPort: number | null;
+  /** Path of `server.env`. */
+  file: string;
+  /** `TEXTE_DISTANT_PORT` is set in the environment: it wins over the file. */
+  portFromEnvironment: boolean;
 }
 
 /** Body of every error answer. */

@@ -16,14 +16,15 @@ Prérequis : **OBS 31.1 ou plus récent**, Windows 10/11 64 bits ou Ubuntu 24.04
 [PPA officiel](https://launchpad.net/~obsproject/+archive/ubuntu/obs-studio)). Le Flatpak d'OBS
 n'est pas pris en charge.
 
-Les paquets sont produits par la CI (workflow **OBS plugin**, artefacts `texte-distant-windows-x64`
-et `texte-distant-ubuntu-x86_64`) ; des Releases GitHub arriveront avec l'installation simplifiée
-(jalon M9).
+Les paquets sont dans les [Releases GitHub](https://github.com/Arslack/GetpairdOBSPlugin/releases),
+avec le serveur de la même version (voir [`INSTALL.md`](INSTALL.md)) :
+`texte-distant-obs-plugin-X.Y.Z-windows-x64.zip` et `texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`.
+Un installateur Windows du plugin arrivera au jalon M9.
 
 - **Windows** : fermer OBS, copier le dossier `texte-distant` de l'archive dans
   `C:\ProgramData\obs-studio\plugins\` (on obtient
   `C:\ProgramData\obs-studio\plugins\texte-distant\bin\64bit\texte-distant.dll`), relancer OBS.
-- **Ubuntu** : `sudo apt install ./texte-distant-<version>-x86_64-linux-gnu.deb`, puis relancer OBS.
+- **Ubuntu** : `sudo apt install ./texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`, puis relancer OBS.
 
 Le journal d'OBS (**Aide → Fichiers journaux**) contient `[texte-distant] plugin loaded`.
 
@@ -75,7 +76,9 @@ la même page ; sinon voir [`DOCK.md`](DOCK.md).
 
 Avec **Chercher une nouvelle version au démarrage d'OBS** (coché par défaut), le plugin interroge
 la dernière Release GitHub du projet. Si elle est plus récente : **Télécharger** (page de la
-Release), **Ignorer cette version** ou **Plus tard**. Les préversions ne sont pas proposées.
+Release), **Ignorer cette version** ou **Plus tard**. Les préversions ne sont pas proposées. Le
+serveur et le plugin partagent le même numéro de version : les mettre à jour ensemble (voir
+[`INSTALL.md`](INSTALL.md#4-mises-à-jour)).
 
 ## 6. Fonctionnement
 

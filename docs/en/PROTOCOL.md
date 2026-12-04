@@ -12,6 +12,9 @@ pnpm --filter @texte-distant/server dev     # from the sources
 pnpm --filter @texte-distant/server start   # after pnpm build
 ```
 
+Installed server (installer, `.deb`, portable): see [`INSTALL.md`](INSTALL.md). The variables can
+also be written in `server.env`, in the data folder (a variable already set wins over the file).
+
 | Variable                      | Default                        | Role                                                                                                            |
 | ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `TEXTE_DISTANT_HOST`          | `127.0.0.1`                    | Listening address; `0.0.0.0` opens the server to the other PCs on the network                                   |
@@ -20,7 +23,8 @@ pnpm --filter @texte-distant/server start   # after pnpm build
 | `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
 | `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
-| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`   | Folder of the built dock, served on `/dock/`                                                                    |
+| `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`   | Folder of the built dock, served on `/dock/` (installed server: `dock` folder next to the program)              |
+| `TEXTE_DISTANT_UPDATE_CHECK`  | `on`                           | `off`: do not look for a new version on GitHub                                                                  |
 
 By default, only this PC can reach the server. When it is open to the network without a password,
 the server says so at startup: anyone on the local network could then change the texts.
@@ -54,12 +58,17 @@ Without `TEXTE_DISTANT_DOCK_PASSWORD`, nothing is asked. With it, every route ex
 
 ### Server
 
-| Method and path    | Answer                                                   |
-| ------------------ | -------------------------------------------------------- |
-| `GET /api/health`  | `{ "status": "ok" }`                                     |
-| `GET /api/version` | `{ "version": "…", "protocolVersion": 1 }`               |
-| `POST /api/login`  | `{ "token" }`; 400 `NO_PASSWORD` when no password is set |
-| `POST /api/logout` | 204                                                      |
+| Method and path    | Answer                                                     |
+| ------------------ | ---------------------------------------------------------- |
+| `GET /api/health`  | `{ "status": "ok" }`                                       |
+| `GET /api/version` | `{ "version": "…", "protocolVersion": 1, "update": null }` |
+| `POST /api/login`  | `{ "token" }`; 400 `NO_PASSWORD` when no password is set   |
+| `POST /api/logout` | 204                                                        |
+
+`GET /api/settings/server` → `{ "port", "savedPort", "file", "portFromEnvironment" }`: running
+port, port saved in `server.env` (`null` when none), path of the file, and whether an environment
+variable sets the port. `PUT /api/settings/server` `{ "port": 1…65535 }` saves it for the next
+start and gives the same answer.
 
 ### Sources
 

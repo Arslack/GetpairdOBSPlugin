@@ -4,8 +4,8 @@
 
 Ce guide montre comment préparer un tournoi et piloter les textes pendant le direct avec le
 dock web. Le serveur lit le site de pairing, le dock affiche et corrige les valeurs, et le plugin
-OBS les affiche dans les scènes (voir [§6](#6-afficher-les-textes-dans-obs)). L'installation
-simplifiée arrive au jalon M9.
+OBS les affiche dans les scènes (voir [§6](#6-afficher-les-textes-dans-obs)). L'installation est
+décrite dans [`INSTALL.md`](INSTALL.md).
 
 Les noms de joueurs des captures sont fictifs.
 
@@ -22,7 +22,12 @@ Les noms de joueurs des captures sont fictifs.
 
 ## 1. Lancer le serveur
 
-Prérequis : Node.js 22 ou plus récent et pnpm 10 (`corepack enable`). Depuis le dossier du projet :
+Serveur installé (voir [`INSTALL.md`](INSTALL.md)) : menu Démarrer **Texte distant (serveur)**
+sous Windows (ou lancement automatique à l'ouverture de la session), `systemctl --user start
+texte-distant` sous Linux.
+
+Depuis les sources : Node.js 22 ou plus récent et pnpm 10 (`corepack enable`), puis dans le
+dossier du projet :
 
 ```bash
 pnpm install
@@ -34,7 +39,8 @@ Le serveur affiche l'adresse du dock : `http://127.0.0.1:8787/dock/`. Il garde s
 dans un dossier de données (voir [`SOURCES.md`](SOURCES.md#dossier-de-données)) : Sources, postes
 et réglages sont conservés d'un lancement à l'autre.
 
-Réglages utiles (variables d'environnement, détail dans [`PROTOCOL.md`](PROTOCOL.md)) :
+Réglages utiles (variables d'environnement ou fichier `server.env`, détail dans
+[`INSTALL.md`](INSTALL.md#3-réglages)) :
 
 | Variable                      | Effet                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------- |
@@ -206,7 +212,8 @@ Le plugin OBS ajoute la source **Texte distant**. Installation et détails :
 | Source **Instable** ou **En panne** | **Tester la connexion** dans Sources ; vérifier l'URL. Pendant la panne, les champs suivent leur règle **Si absente** et le timer continue de tourner |
 | « Cible absente de la ronde »       | La table suivie n'existe pas dans la ronde : choisir une autre **Cible**                                                                              |
 | Le dock demande un mot de passe     | C'est celui de `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                                          |
-| Page « Dock introuvable »           | Lancer `pnpm build` puis recharger                                                                                                                    |
+| Page « Dock introuvable »           | Depuis les sources : lancer `pnpm build` puis recharger ; serveur installé : réinstaller (dossier `dock` manquant)                                    |
+| Bandeau « Nouvelle version »        | **Télécharger** puis installer par-dessus l'ancienne version, plugin OBS compris (voir [`INSTALL.md`](INSTALL.md#4-mises-à-jour))                     |
 | OBS : « Refusé par le serveur »     | Jeton faux ou remplacé : recopier l'identifiant et le jeton du poste dans **Outils → Texte distant…** (**Nouveau jeton** si le jeton est perdu)       |
 | OBS : liste des champs vide         | Vérifier l'état dans **Outils → Texte distant…**, puis **Actualiser la liste des champs** dans la source                                              |
 

@@ -7,6 +7,7 @@ import { I18n } from './core/i18n';
 import { Live } from './core/live';
 import { Notices } from './core/notices';
 import { SourceList } from './core/sources';
+import { Updates } from './core/updates';
 
 /** Shell of the dock: navigation, connection state and notices around the pages. */
 @Component({
@@ -36,6 +37,15 @@ import { SourceList } from './core/sources';
       } @else if (!live.connected()) {
         <p class="banner tone-warn">{{ t().connection.offline }}</p>
       }
+      @if (updates.offered(); as release) {
+        <div class="banner tone-info row spread update">
+          <span>{{ t().update.available(release.version) }}</span>
+          <span class="row">
+            <a [href]="release.url" target="_blank" rel="noopener">{{ t().update.download }}</a>
+            <button (click)="updates.ignore(release.version)">{{ t().update.ignore }}</button>
+          </span>
+        </div>
+      }
     }
     <main>
       <router-outlet />
@@ -53,6 +63,7 @@ export class App {
   protected readonly t = inject(I18n).t;
   protected readonly live = inject(Live);
   protected readonly notices = inject(Notices);
+  protected readonly updates = inject(Updates);
   private readonly router = inject(Router);
   private readonly sources = inject(SourceList);
   protected readonly onLogin = toSignal(

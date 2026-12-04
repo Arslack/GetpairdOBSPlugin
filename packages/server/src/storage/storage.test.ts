@@ -3,10 +3,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATES } from '@texte-distant/shared';
-import { CONFIG_FILE, ConfigStore, migrateConfig } from './config-store.js';
+import { CONFIG_FILE, ConfigStore, configCopyFile, migrateConfig } from './config-store.js';
 import { resolveDataDir } from './data-dir.js';
 import { StorageError, writeFileAtomic } from './files.js';
 import { KEY_FILE, SECRETS_FILE, SecretStore } from './secret-store.js';
+import {
+  applySettings,
+  readSettingsFile,
+  ServerSettingsFile,
+  SETTINGS_FILE,
+  withSetting,
+} from './settings-file.js';
 import { STATE_FILE, StateStore, type StationState } from './state-store.js';
 
 let dir: string;
@@ -222,6 +229,25 @@ describe('ConfigStore — Sources and stations', () => {
     });
   });
 
+  it('keeps the file of an older version, to go back to it', async () => {
+    const v1 = JSON.stringify({ version: 1, sources: [source('s1')], stations: [] });
+    await writeFile(path.join(dir, CONFIG_FILE), v1);
+    const store = await ConfigStore.open(dir);
+    await store.saveSources([source('s1'), source('s2')]);
+    expect(await readFile(path.join(dir, configCopyFile(1)), 'utf8')).toBe(v1);
+    // Opened again: the copy of the first migration stays.
+    await writeFile(path.join(dir, CONFIG_FILE), JSON.stringify({ version: 1, stations: [] }));
+    await ConfigStore.open(dir);
+    expect(await readFile(path.join(dir, configCopyFile(1)), 'utf8')).toBe(v1);
+  });
+
+  it('refuses the file of a newer version and tells which copy to put back', async () => {
+    await writeFile(path.join(dir, CONFIG_FILE), JSON.stringify({ version: 99, stations: [] }));
+    const opening = ConfigStore.open(dir);
+    await expect(opening).rejects.toThrow(StorageError);
+    await expect(opening).rejects.toThrow(configCopyFile(2));
+  });
+
   it('keeps the previous settings when config.json cannot be written', async () => {
     const store = await ConfigStore.open(dir);
     await store.saveSources([source('s1')]);
@@ -239,5 +265,82 @@ describe('ConfigStore — Sources and stations', () => {
     const store = await ConfigStore.open(dir);
     await store.saveSources([source('s1'), source('s2')]);
     expect(store.sources).toHaveLength(2);
+  });
+});
+
+describe('settings file', () => {
+  it('is optional', async () => {
+    expect(await readSettingsFile(dir)).toBeNull();
+  });
+
+  it('reads its own NAME=value lines, without the data folder', async () => {
+    await writeFile(
+      path.join(dir, SETTINGS_FILE),
+      '# comment\nTEXTE_DISTANT_PORT=9000\nTEXTE_DISTANT_DOCK_PASSWORD="a b"\nTEXTE_DISTANT_DATA_DIR=/x\nNODE_TLS_REJECT_UNAUTHORIZED=0\n',
+    );
+    expect(await readSettingsFile(dir)).toEqual({
+      TEXTE_DISTANT_PORT: '9000',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'a b',
+    });
+  });
+
+  it('reads a file saved with a BOM (Notepad, Windows installer)', async () => {
+    await writeFile(path.join(dir, SETTINGS_FILE), '\uFEFFTEXTE_DISTANT_PORT=9000\r\n');
+    expect(await readSettingsFile(dir)).toEqual({ TEXTE_DISTANT_PORT: '9000' });
+  });
+
+  it('changes one setting and keeps the rest as written', () => {
+    expect(withSetting('', 'TEXTE_DISTANT_PORT', '9000')).toBe('TEXTE_DISTANT_PORT=9000\n');
+    expect(withSetting('# port\r\nTEXTE_DISTANT_LANG=en', 'TEXTE_DISTANT_PORT', '9000')).toBe(
+      '# port\nTEXTE_DISTANT_LANG=en\nTEXTE_DISTANT_PORT=9000\n',
+    );
+    expect(
+      withSetting(
+        'TEXTE_DISTANT_PORT=1\n# TEXTE_DISTANT_PORT=2\n TEXTE_DISTANT_PORT = 3\nTEXTE_DISTANT_PORTS=4\n',
+        'TEXTE_DISTANT_PORT',
+        '9000',
+      ),
+    ).toBe(
+      'TEXTE_DISTANT_PORT=1\n# TEXTE_DISTANT_PORT=2\nTEXTE_DISTANT_PORT=9000\nTEXTE_DISTANT_PORTS=4\n',
+    );
+  });
+
+  it('saves the port of the next start, read back by the server', async () => {
+    const settings = new ServerSettingsFile(dir, 8787, false);
+    expect(await settings.view()).toEqual({
+      port: 8787,
+      savedPort: null,
+      file: path.join(dir, SETTINGS_FILE),
+      portFromEnvironment: false,
+    });
+    await writeFile(path.join(dir, SETTINGS_FILE), '# mine\nTEXTE_DISTANT_LANG=en\n');
+    expect(await settings.setPort(9000)).toMatchObject({ port: 8787, savedPort: 9000 });
+    expect(await readFile(path.join(dir, SETTINGS_FILE), 'utf8')).toBe(
+      '# mine\nTEXTE_DISTANT_LANG=en\nTEXTE_DISTANT_PORT=9000\n',
+    );
+    expect(await readSettingsFile(dir)).toMatchObject({ TEXTE_DISTANT_PORT: '9000' });
+  });
+
+  it('shows no saved port for an invalid value', async () => {
+    await writeFile(path.join(dir, SETTINGS_FILE), 'TEXTE_DISTANT_PORT=\n');
+    expect((await new ServerSettingsFile(dir, 8787, true).view()).savedPort).toBeNull();
+  });
+
+  it('never replaces a variable already set', () => {
+    const env: NodeJS.ProcessEnv = { TEXTE_DISTANT_PORT: '8000', TEXTE_DISTANT_DOCK_PASSWORD: '' };
+    const values = {
+      TEXTE_DISTANT_PORT: '9000',
+      TEXTE_DISTANT_LANG: 'en',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'secret',
+    };
+    expect(applySettings(env, values)).toEqual([
+      'TEXTE_DISTANT_LANG',
+      'TEXTE_DISTANT_DOCK_PASSWORD',
+    ]);
+    expect(env).toEqual({
+      TEXTE_DISTANT_PORT: '8000',
+      TEXTE_DISTANT_LANG: 'en',
+      TEXTE_DISTANT_DOCK_PASSWORD: 'secret',
+    });
   });
 });

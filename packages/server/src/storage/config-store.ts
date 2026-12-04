@@ -12,6 +12,11 @@ import * as z from 'zod';
 import { errorDetail, isJsonObject, NOT_FOUND } from '../util.js';
 import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
 
+/** Copy of a `config.json` of an older version, kept before its migration (going back). */
+export function configCopyFile(version: number): string {
+  return `config.v${version}.json`;
+}
+
 export const CONFIG_FILE = 'config.json';
 
 /** Version 2: a station template equal to a built-in one is no longer saved (it follows the language). */
@@ -40,10 +45,27 @@ export class ConfigStore {
       return new ConfigStore(file, { version: CONFIG_VERSION, sources: [], stations: [] });
     }
 
+    let raw: unknown;
     try {
-      const raw: unknown = JSON.parse(content.toString('utf8'));
-      return new ConfigStore(file, configFileSchema.parse(migrateConfig(raw)));
+      raw = JSON.parse(content.toString('utf8'));
     } catch (error) {
+      throw new StorageError(msg.storage.unreadable(file, errorDetail(error)), { cause: error });
+    }
+    const version = isJsonObject(raw) ? raw['version'] : undefined;
+    if (typeof version === 'number' && version > CONFIG_VERSION) {
+      const copy = path.join(dataDir, configCopyFile(CONFIG_VERSION));
+      throw new StorageError(msg.storage.newerConfig(file, copy));
+    }
+    try {
+      const store = new ConfigStore(file, configFileSchema.parse(migrateConfig(raw)));
+      // An older server can be put back with the file it knew (the next save writes the new one).
+      if (typeof version === 'number' && version < CONFIG_VERSION) {
+        const copy = path.join(dataDir, configCopyFile(version));
+        if ((await readFileIfExists(copy)) === undefined) await writeFileAtomic(copy, content);
+      }
+      return store;
+    } catch (error) {
+      if (error instanceof StorageError) throw error;
       throw new StorageError(msg.storage.unreadable(file, errorDetail(error)), { cause: error });
     }
   }

@@ -12,6 +12,7 @@ import type {
   Station,
   StationTemplates,
   TableInfo,
+  ServerSettingsView,
   VersionInfo,
 } from '@texte-distant/shared';
 import { I18n } from './i18n';
@@ -55,6 +56,9 @@ export class Api {
   // --- Server ------------------------------------------------------------------------------
 
   version = () => this.request<VersionInfo>('GET', 'version');
+  serverSettings = () => this.request<ServerSettingsView>('GET', 'settings/server');
+  setServerPort = (port: number) =>
+    this.request<ServerSettingsView>('PUT', 'settings/server', { port });
   login = (password: string) => this.request<{ token: string }>('POST', 'login', { password });
   logout = () => this.request<undefined>('POST', 'logout');
 

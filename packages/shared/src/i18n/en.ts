@@ -44,6 +44,8 @@ export const en: Messages = {
       `Encryption key missing (${keyFile}) while ${file} exists: put back the original “secret.key” file, or delete ${file} to start again without secrets (cookies and tokens to enter again).`,
     invalidKey: (file) => `Invalid encryption key (${file}): it must be 32 bytes long.`,
     stateIgnored: (file, detail) => `Last values ignored: ${file} is unreadable (${detail}).`,
+    newerConfig: (file, copy) =>
+      `${file} comes from a newer version of Texte distant: install it again, or replace this file with ${copy} (copy kept before the update).`,
   },
   profiles: {
     invalidId: 'Invalid profile id: lowercase letters, digits and hyphens only.',
@@ -211,6 +213,13 @@ Option: --data-dir <folder>`,
     dockAt: (url) => `Dock: ${url}`,
     dockMissing: (dir) =>
       `Dock not found (${dir}): run “pnpm build”, or give its folder with TEXTE_DISTANT_DOCK_DIR.`,
+    dataDir: (dir) => `Data: ${dir}`,
+    notAnswering: (url) =>
+      `The server does not answer on ${url}: start “Texte distant (server)”, then reload the page.`,
+    settingsFile: (file) => `Settings read from ${file}`,
+    invalidUpdateCheck: (value) =>
+      `Unknown value in TEXTE_DISTANT_UPDATE_CHECK: “${value}” (possible values: on, off).`,
+    updateAvailable: (version, url) => `New version ${version} available: ${url}`,
   },
   api: {
     notFound: 'Unknown address.',
@@ -247,6 +256,11 @@ Option: --data-dir <folder>`,
     connection: {
       online: 'Connected to the server',
       offline: 'Server unreachable: trying again…',
+    },
+    update: {
+      available: (version) => `New version ${version} of the server available.`,
+      download: 'Download',
+      ignore: 'Ignore this version',
     },
     common: {
       save: 'Save',
@@ -421,6 +435,14 @@ Option: --data-dir <folder>`,
       protected: 'Dock protected by a password.',
       open: 'No password: the dock is open to anyone who can reach the server.',
       logout: 'Close the session',
+      server: 'Server',
+      port: 'Port',
+      portRunning: (port) => `The server listens on port ${port}.`,
+      portSaved: (port) =>
+        `Port ${port} saved: restart the server to apply it, then open the dock at the new address and change the server address in the OBS plugin of each PC.`,
+      portFromEnvironment:
+        'The TEXTE_DISTANT_PORT environment variable sets the port: this setting only applies once it is removed.',
+      settingsFile: (file) => `Settings file: ${file}`,
     },
   },
 };

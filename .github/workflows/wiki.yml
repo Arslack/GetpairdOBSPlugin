@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths:
+      - docs/INSTALL.md
+      - docs/en/INSTALL.md
       - docs/USAGE.md
       - docs/en/USAGE.md
       - docs/PLUGIN.md

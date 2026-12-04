@@ -1,0 +1,115 @@
+name: Release
+
+# A vX.Y.Z tag builds every artifact (server for Windows and Linux, OBS plugin) and publishes
+# the GitHub Release (PLAN.md §17). On pull requests touching the packaging, the server
+# packages are built and kept as artifacts, nothing is published. A Release is never replaced
+# (`gh release create` refuses a published tag): each one keeps its files, to go back to it.
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - 'packages/server/**'
+      - 'packages/shared/**'
+      - 'packages/dock/**'
+      - 'profiles/**'
+      - 'scripts/release-version.js'
+      - 'scripts/version.js'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the tag against the versions
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/release-version.js check "$GITHUB_REF_NAME"
+      - run: echo "VERSION=$(node -p "require('./packages/server/package.json').version")" >> "$GITHUB_ENV"
+      - run: pnpm --filter @texte-distant/dock build
+      # Bundle, Node runtime, single executable; both start and tell their version.
+      - run: node packaging/build-server.js
+
+      - name: Linux packages (.deb, portable .tar.gz)
+        if: runner.os == 'Linux'
+        run: |
+          packaging/linux/build-deb.sh
+          mv release/server/portable release/server/texte-distant
+          tar -C release/server -czf "release/texte-distant-server-$VERSION-linux-x64.tar.gz" texte-distant
+      - name: Windows packages (installer, portable .zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\texte-distant.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Rename-Item release\server\portable texte-distant
+          Compress-Archive -Path release\server\texte-distant -DestinationPath "release\texte-distant-server-$env:VERSION-windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ runner.os }}
+          path: |
+            release/*.deb
+            release/*.tar.gz
+            release/*.zip
+            release/*-setup.exe
+          if-no-files-found: error
+          # Only needed by the publish job of the same run.
+          retention-days: 5
+
+  plugin:
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/obs-plugin.yml
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [server, plugin]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Gather the files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir assets
+          mv artifacts/server-*/* assets/
+          (cd artifacts/texte-distant-windows-x64 && zip -qr "../../assets/texte-distant-obs-plugin-$version-windows-x64.zip" .)
+          plugin_deb=(artifacts/texte-distant-ubuntu-x86_64/texte-distant-*.deb)
+          test "${#plugin_deb[@]}" -eq 1
+          mv "${plugin_deb[0]}" "assets/texte-distant-obs-plugin-$version-ubuntu-x86_64.deb"
+          node scripts/release-version.js notes "$version" > notes.md
+          (cd assets && sha256sum * > SHA256SUMS.txt)
+          ls -l assets
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" assets/* --title "Texte distant ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
