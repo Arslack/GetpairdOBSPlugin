@@ -51,7 +51,8 @@ Point en suspens (à revoir avec l'utilisateur) : « API `merge-async` » pour l
 - `packages/dock` — dock web **Angular** (standalone, signals, `OnPush`, préfixe de sélecteur `td-`).
 - `obs-plugin` — plugin OBS C++17 (obs-plugintemplate, Qt 6, IXWebSocket) ; logique testable dans `src/core`
   (tests : `cmake -S obs-plugin/tests -B build_tests`), formatage `clang-format` (`.clang-format` d'OBS).
-- `packaging/` — livraison du serveur (`build-server.js` : bundle esbuild + Node SEA ; Inno Setup ; `.deb`),
+- `packaging/` — livraison du serveur (`build-server.js` : bundle esbuild + Node SEA ; Inno Setup ; `.deb`) et
+  installateur Windows du plugin OBS (`windows/texte-distant-obs-plugin.iss`),
   publiée par `.github/workflows/release.yml` sur un tag `vX.Y.Z` (version : `scripts/release-version.js`).
 - `profiles/`, `fixtures/`, `packaging/`, `docs/`, `obs-plugin/`, `legacy/` — voir le README de chaque dossier.
 

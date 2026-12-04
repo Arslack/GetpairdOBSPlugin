@@ -269,6 +269,11 @@ The dock shortcuts hold no port: `texte-distant --open-dock` (`open-dock.ts`) re
 and opens `http://127.0.0.1:<port>/dock/`. The port is written in `server.env` by the Windows
 installer or by the dock (`GET`/`PUT /api/settings/server`).
 
+The OBS plugin has its own Windows installer (`packaging/windows/texte-distant-obs-plugin.iss`),
+separate from the server one: it writes into `C:\ProgramData\obs-studio\plugins`, hence with
+administrator rights, whereas the server installs without them. The Windows job of
+`obs-plugin.yml` builds it after `cmake --install`.
+
 Departures from the plan (§17): no Docker image nor `online` mode in V1 (moved to V2); the `.deb`
 installs a **user** service (the getpaird login window must open on the desktop) with the data in
 `~/.local/share/texte-distant`.
@@ -277,5 +282,4 @@ installs a **user** service (the getpaird login window must open on the desktop)
 
 | Milestone | Addition to the architecture                                  |
 | --------- | ------------------------------------------------------------- |
-| M9        | Windows installer of the plugin, full documentation           |
 | V2        | Online mode (accounts, HTTPS), Docker image, one-click update |

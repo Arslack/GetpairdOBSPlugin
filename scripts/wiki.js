@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Wiki pages built from the user guides (docs/USAGE.md, docs/PLUGIN.md and their English versions),
+ * Wiki pages built from the user guides (docs/INSTALL.md, USAGE.md, PLUGIN.md, TROUBLESHOOTING.md,
+ * MIGRATION.md and their English versions),
  * so that the guides are written once in the repository. Pure functions, used by `build-wiki.js`.
  */
 import path from 'node:path';
@@ -13,13 +14,17 @@ export const WIKI_PAGES = [
   { source: 'docs/en/USAGE.md', page: 'User-guide' },
   { source: 'docs/PLUGIN.md', page: 'Plugin-OBS' },
   { source: 'docs/en/PLUGIN.md', page: 'OBS-plugin' },
+  { source: 'docs/TROUBLESHOOTING.md', page: 'Depannage' },
+  { source: 'docs/en/TROUBLESHOOTING.md', page: 'Troubleshooting' },
+  { source: 'docs/MIGRATION.md', page: 'Migration-depuis-le-script' },
+  { source: 'docs/en/MIGRATION.md', page: 'Migrating-from-the-script' },
 ];
 
 /** Home page of the wiki: one link per language. */
 export const WIKI_HOME = `# Texte distant
 
-- 🇫🇷 [Installation](Installation) · [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS)
-- 🇬🇧 [Installing](Installing) · [User guide](User-guide) · [OBS plugin](OBS-plugin)
+- 🇫🇷 [Installation](Installation) · [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS) · [Dépannage](Depannage) · [Migration depuis le script](Migration-depuis-le-script)
+- 🇬🇧 [Installing](Installing) · [User guide](User-guide) · [OBS plugin](OBS-plugin) · [Troubleshooting](Troubleshooting) · [Migrating from the script](Migrating-from-the-script)
 
 Ces pages sont générées depuis \`docs/\` : modifiez le dépôt, pas le wiki.
 These pages are generated from \`docs/en/\`: edit the repository, not the wiki.

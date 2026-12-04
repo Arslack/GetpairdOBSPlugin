@@ -273,6 +273,11 @@ Les raccourcis du dock ne contiennent pas de port : `texte-distant --open-dock` 
 lit les réglages et ouvre `http://127.0.0.1:<port>/dock/`. Le port s'écrit dans `server.env` par
 l'installateur Windows ou par le dock (`GET`/`PUT /api/settings/server`).
 
+Le plugin OBS a son installateur Windows (`packaging/windows/texte-distant-obs-plugin.iss`),
+séparé de celui du serveur : il écrit dans `C:\ProgramData\obs-studio\plugins`, donc avec les
+droits d'administrateur, alors que le serveur s'installe sans. Le job Windows de `obs-plugin.yml`
+le construit après `cmake --install`.
+
 Écarts au plan (§17) : pas d'image Docker ni de mode `online` en V1 (reportés en V2) ; le
 `.deb` installe un service **utilisateur** (la fenêtre de connexion à getpaird doit s'ouvrir sur
 le bureau) avec les données dans `~/.local/share/texte-distant`.
@@ -281,5 +286,4 @@ le bureau) avec les données dans `~/.local/share/texte-distant`.
 
 | Jalon | Ajout dans l'architecture                                            |
 | ----- | -------------------------------------------------------------------- |
-| M9    | Installateur Windows du plugin, documentation complète               |
 | V2    | Mode en ligne (comptes, HTTPS), image Docker, mise à jour en un clic |

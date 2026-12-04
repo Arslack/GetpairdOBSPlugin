@@ -353,6 +353,11 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - textes du plugin dans `obs-plugin/data/locale/{fr-FR,en-US}.ini` (format imposé par OBS, sans secret) ;
 - paquets : archive Windows et `.deb` Ubuntu 24.04 produits par la CI, publiés dans les Releases depuis M8 ; installateur Windows du plugin en M9.
 
+**Réalisé en M9** (choix validés par l'utilisateur ; voir `docs/PLUGIN.md`) :
+- installateur Windows du plugin **séparé** de celui du serveur (Inno Setup, droits d'administrateur, `C:\ProgramData\obs-studio\plugins`), construit par `obs-plugin.yml` et publié dans la Release ;
+- plugin Linux : **Ubuntu 24.04 seulement** en V1 (Ubuntu 22.04 et Debian : V2 si besoin) ;
+- README en « porte d'entrée » qui couvre les points du §21 en renvoyant à `docs/` ; nouvelles pages `docs/TROUBLESHOOTING.md` (pannes, réseau, FAQ) et `docs/MIGRATION.md` (depuis le script).
+
 ## 17. Installation, exécution, mises à jour
 
 - **Serveur Windows** : installateur (Inno Setup) avec option « lancer au démarrage de la session », raccourci pour ouvrir le dock.

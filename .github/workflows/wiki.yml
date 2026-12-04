@@ -1,6 +1,6 @@
 name: Wiki
 
-# Publishes the user guide (docs/USAGE.md, docs/en/USAGE.md) to the wiki of the repository.
+# Publishes the user guides (scripts/wiki.js lists them) to the wiki of the repository.
 # The wiki must be enabled and have a first page (created once on GitHub) to be cloned.
 
 on:
@@ -13,6 +13,10 @@ on:
       - docs/en/USAGE.md
       - docs/PLUGIN.md
       - docs/en/PLUGIN.md
+      - docs/TROUBLESHOOTING.md
+      - docs/en/TROUBLESHOOTING.md
+      - docs/MIGRATION.md
+      - docs/en/MIGRATION.md
       - scripts/wiki.js
       - scripts/build-wiki.js
       - .github/workflows/wiki.yml
