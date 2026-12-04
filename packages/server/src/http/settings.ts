@@ -10,7 +10,7 @@ export interface ServerSettings {
   dockPassword: string | null;
   /** Server names accepted in `Host` besides IP addresses, `localhost` and this PC's name. */
   allowedHosts: string[];
-  /** Folder of the dock build (`TEXTE_DISTANT_DOCK_DIR`); `undefined`: the one of the repository. */
+  /** Folder of the dock build (`TEXTE_DISTANT_DOCK_DIR`); `undefined`: the one shipped (`appFiles()`). */
   dockDir: string | undefined;
   /** Look for a newer release on GitHub (`TEXTE_DISTANT_UPDATE_CHECK`, `on` by default). */
   checkUpdates: boolean;

@@ -5,7 +5,7 @@ import { BrowserLoginService } from './browser/login.js';
 import { buildApp } from './http/app.js';
 import { DockAuth } from './http/dock-auth.js';
 import { DEFAULT_HOST, isOpenToNetwork, readServerSettings } from './http/settings.js';
-import { initLanguage } from './language.js';
+import { initLanguage, LANGUAGE_VARIABLE } from './language.js';
 import { loadProfiles } from './profiles/loader.js';
 import { createDefaultRegistry } from './providers/registry.js';
 import { SourceManager } from './sources/source-manager.js';
@@ -16,7 +16,7 @@ import { SecretStore } from './storage/secret-store.js';
 import { applySettings, readSettingsFile, SETTINGS_FILE } from './storage/settings-file.js';
 import { StateStore } from './storage/state-store.js';
 import { UpdateChecker } from './updates.js';
-import { errorDetail, UserError } from './util.js';
+import { UserError } from './util.js';
 
 async function main(): Promise<number> {
   const files = appFiles();
@@ -24,30 +24,19 @@ async function main(): Promise<number> {
     console.log(files.version);
     return 0;
   }
-  const dataDir = resolveDataDir();
-  const settingsFile = path.join(dataDir, SETTINGS_FILE);
-  // Read before the language is chosen: the file may set it.
-  let fileValues: Record<string, string> | null = null;
-  let fileError: unknown = null;
-  try {
-    fileValues = await readSettingsFile(dataDir);
-  } catch (error) {
-    fileError = error;
-  }
-  if (fileValues !== null) applySettings(process.env, fileValues);
   initLanguage();
-  if (fileError !== null) {
-    const detail = errorDetail(fileError);
-    throw new UserError(msg.server.settingsFileUnreadable(settingsFile, detail), {
-      cause: fileError,
-    });
+  const dataDir = resolveDataDir();
+  const fileValues = await readSettingsFile(dataDir);
+  // The file may choose the language.
+  if (fileValues !== null && applySettings(process.env, fileValues).includes(LANGUAGE_VARIABLE)) {
+    initLanguage();
   }
   const settings = readServerSettings();
   const [config, secrets, state, profiles] = await Promise.all([
     ConfigStore.open(dataDir),
     SecretStore.open(dataDir),
     StateStore.open(dataDir),
-    loadProfiles(files.profilesDir),
+    loadProfiles(),
   ]);
   if (state.warning !== null) console.warn(state.warning);
 
@@ -95,13 +84,13 @@ async function main(): Promise<number> {
   console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
   console.log(msg.server.dockAt(`${url}/dock/`));
   console.log(msg.server.dataDir(dataDir));
-  if (fileValues !== null) console.log(msg.server.settingsFile(settingsFile));
+  if (fileValues !== null) console.log(msg.server.settingsFile(path.join(dataDir, SETTINGS_FILE)));
   const open = isOpenToNetwork(settings.host);
   if (open) console.log(msg.server.lanOpen(settings.host));
   if (auth.required) console.log(msg.server.passwordOn);
   else if (open) console.log(msg.server.passwordOffLan);
-  // A build from the repository (0.0.0) is not a release: nothing to compare with.
-  if (settings.checkUpdates && files.version !== '0.0.0') updates.start();
+  // Run from the repository, the server is not a release: nothing to compare with.
+  if (settings.checkUpdates && files.packaged) updates.start();
 
   await new Promise<void>((done) => {
     process.once('SIGINT', done);

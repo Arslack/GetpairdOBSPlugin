@@ -11,11 +11,13 @@ import {
  * system language (`LC_ALL`, `LC_MESSAGES`, `LANG`, then the OS locale, which covers Windows),
  * else French. Returns the language and a warning when the setting is not understood.
  */
+export const LANGUAGE_VARIABLE = 'TEXTE_DISTANT_LANG';
+
 export function chooseLanguage(
   env: NodeJS.ProcessEnv = process.env,
   systemLocale: string = Intl.DateTimeFormat().resolvedOptions().locale,
 ): { language: Language; warning: string | null } {
-  const setting = env['TEXTE_DISTANT_LANG']?.trim();
+  const setting = env[LANGUAGE_VARIABLE]?.trim();
   if (setting) {
     const language = parseLanguage(setting);
     if (language !== null) return { language, warning: null };

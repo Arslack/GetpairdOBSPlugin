@@ -21,7 +21,10 @@ const at = (/** @type {string} */ file) => path.join(root, file);
 const changelogFile = at('CHANGELOG.md');
 const [command, argument = ''] = process.argv.slice(2);
 
-/** @param {string} message */
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 function fail(message) {
   console.error(message);
   process.exit(1);
@@ -50,7 +53,7 @@ switch (command) {
       ({ file }) => JSON.parse(readFileSync(at(file), 'utf8')).version !== version,
     ).map(({ file }) => file);
     if (wrong.length > 0) fail(`Version other than ${version} in: ${wrong.join(', ')}`);
-    if (!changelogSection(readFileSync(changelogFile, 'utf8'), String(version))) {
+    if (!changelogSection(readFileSync(changelogFile, 'utf8'), version)) {
       fail(`CHANGELOG.md: no section for ${version}`);
     }
     console.log(`Tag ${argument} matches the versions and the CHANGELOG.`);

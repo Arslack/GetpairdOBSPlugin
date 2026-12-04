@@ -261,7 +261,9 @@ describe('settings file', () => {
 
   it('never replaces a variable already set', () => {
     const env: NodeJS.ProcessEnv = { TEXTE_DISTANT_PORT: '8000' };
-    applySettings(env, { TEXTE_DISTANT_PORT: '9000', TEXTE_DISTANT_LANG: 'en' });
+    expect(applySettings(env, { TEXTE_DISTANT_PORT: '9000', TEXTE_DISTANT_LANG: 'en' })).toEqual([
+      'TEXTE_DISTANT_LANG',
+    ]);
     expect(env).toEqual({ TEXTE_DISTANT_PORT: '8000', TEXTE_DISTANT_LANG: 'en' });
   });
 });

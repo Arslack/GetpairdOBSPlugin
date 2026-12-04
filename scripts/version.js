@@ -19,7 +19,7 @@ export function isReleaseVersion(/** @type {string} */ version) {
 
 /** `v1.2.3` → `1.2.3`; `null` for another tag. */
 export function versionOfTag(/** @type {string} */ tag) {
-  const version = /^(?:refs\/tags\/)?v(.+)$/.exec(tag)?.[1];
+  const version = /^v(.+)$/.exec(tag)?.[1];
   return version !== undefined && isReleaseVersion(version) ? version : null;
 }
 

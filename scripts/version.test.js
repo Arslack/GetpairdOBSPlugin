@@ -33,7 +33,6 @@ describe('versions', () => {
 
   it('reads vX.Y.Z tags', () => {
     assert.equal(versionOfTag('v1.2.3'), '1.2.3');
-    assert.equal(versionOfTag('refs/tags/v1.2.3'), '1.2.3');
     assert.equal(versionOfTag('1.2.3'), null);
     assert.equal(versionOfTag('v1.2.3-rc.1'), null);
   });

@@ -1,16 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
-import {
-  LANGUAGES,
-  PROTOCOL_VERSION,
-  parseLanguage,
-  type VersionInfo,
-} from '@texte-distant/shared';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { LANGUAGES, PROTOCOL_VERSION, parseLanguage } from '@texte-distant/shared';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Live } from '../core/live';
 import { Session } from '../core/session';
+import { Updates } from '../core/updates';
 
-/** Dock language, access and version (PLAN.md §15.5); update checks come with M8. */
+/** Dock language, access and version (PLAN.md §15.5); a newer release shows as a banner (`Updates`). */
 @Component({
   selector: 'td-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,7 +47,7 @@ import { Session } from '../core/session';
     </section>
   `,
 })
-export class Settings implements OnInit {
+export class Settings {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly session = inject(Session);
@@ -59,11 +55,7 @@ export class Settings implements OnInit {
   private readonly live = inject(Live);
   protected readonly languages = LANGUAGES;
   protected readonly protocolVersion = PROTOCOL_VERSION;
-  protected readonly version = signal<VersionInfo | null>(null);
-
-  async ngOnInit(): Promise<void> {
-    this.version.set(await this.api.version().catch(() => null));
-  }
+  protected readonly version = inject(Updates).info;
 
   protected choose(value: string): void {
     this.i18n.choose(parseLanguage(value));

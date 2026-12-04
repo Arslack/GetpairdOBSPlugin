@@ -213,7 +213,6 @@ Option: --data-dir <folder>`,
       `Dock not found (${dir}): run “pnpm build”, or give its folder with TEXTE_DISTANT_DOCK_DIR.`,
     dataDir: (dir) => `Data: ${dir}`,
     settingsFile: (file) => `Settings read from ${file}`,
-    settingsFileUnreadable: (file, detail) => `Settings file unreadable (${file}): ${detail}`,
     invalidUpdateCheck: (value) =>
       `Unknown value in TEXTE_DISTANT_UPDATE_CHECK: “${value}” (possible values: on, off).`,
     updateAvailable: (version, url) => `New version ${version} available: ${url}`,

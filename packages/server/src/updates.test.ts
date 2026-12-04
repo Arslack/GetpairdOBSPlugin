@@ -13,8 +13,7 @@ describe('isNewerVersion', () => {
     expect(isNewerVersion('v1.3', '1.2.9')).toBe(true);
   });
 
-  it('never offers a pre-release or an empty tag', () => {
-    expect(isNewerVersion('2.0.0-rc.1', '1.0.0')).toBe(false);
+  it('never offers an empty tag', () => {
     expect(isNewerVersion('', '1.0.0')).toBe(false);
   });
 });

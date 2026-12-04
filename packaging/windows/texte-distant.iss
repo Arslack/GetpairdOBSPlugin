@@ -12,6 +12,8 @@
 #endif
 #define AppFiles "..\..\release\server\app"
 #define DockUrl "http://127.0.0.1:8787/dock/"
+; Command of the server: node.exe running the bundle.
+#define ServerCmd 'Filename: "{app}\node.exe"; Parameters: """{app}\texte-distant.cjs"""; WorkingDir: "{app}"'
 
 [Setup]
 AppId={{6B0E4D52-7C1A-4E5B-9B8E-3F1D2C7A9E41}
@@ -66,13 +68,13 @@ Filename: "{group}\{cm:Dock}.url"; Section: "InternetShortcut"; Key: "URL"; Stri
 Filename: "{autodesktop}\{cm:Dock}.url"; Section: "InternetShortcut"; Key: "URL"; String: "{#DockUrl}"; Tasks: desktopicon
 
 [Icons]
-Name: "{group}\{cm:Server}"; Filename: "{app}\node.exe"; Parameters: """{app}\texte-distant.cjs"""; WorkingDir: "{app}"
-Name: "{userstartup}\{cm:Server}"; Filename: "{app}\node.exe"; Parameters: """{app}\texte-distant.cjs"""; WorkingDir: "{app}"; Flags: runminimized; Tasks: startup
-Name: "{autodesktop}\{cm:Server}"; Filename: "{app}\node.exe"; Parameters: """{app}\texte-distant.cjs"""; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\{cm:Server}"; {#ServerCmd}
+Name: "{userstartup}\{cm:Server}"; {#ServerCmd}; Flags: runminimized; Tasks: startup
+Name: "{autodesktop}\{cm:Server}"; {#ServerCmd}; Tasks: desktopicon
 Name: "{group}\{cm:UninstallProgram,Texte distant}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\node.exe"; Parameters: """{app}\texte-distant.cjs"""; WorkingDir: "{app}"; Description: "{cm:StartNow}"; Flags: postinstall nowait skipifsilent runminimized
+{#ServerCmd}; Description: "{cm:StartNow}"; Flags: postinstall nowait skipifsilent runminimized
 Filename: "{#DockUrl}"; Description: "{cm:OpenDock}"; Flags: postinstall shellexec nowait skipifsilent unchecked
 
 [UninstallRun]

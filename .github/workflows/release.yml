@@ -75,6 +75,8 @@ jobs:
             release/*.zip
             release/*-setup.exe
           if-no-files-found: error
+          # Only needed by the publish job of the same run.
+          retention-days: 5
 
   plugin:
     if: startsWith(github.ref, 'refs/tags/')

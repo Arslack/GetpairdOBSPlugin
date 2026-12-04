@@ -230,8 +230,6 @@ Option : --data-dir <dossier>`,
       `Dock introuvable (${dir}) : lancez « pnpm build », ou indiquez son dossier avec TEXTE_DISTANT_DOCK_DIR.`,
     dataDir: (dir: string): string => `Données : ${dir}`,
     settingsFile: (file: string): string => `Réglages lus dans ${file}`,
-    settingsFileUnreadable: (file: string, detail: string): string =>
-      `Fichier de réglages illisible (${file}) : ${detail}`,
     invalidUpdateCheck: (value: string): string =>
       `Valeur inconnue dans TEXTE_DISTANT_UPDATE_CHECK : « ${value} » (valeurs possibles : on, off).`,
     updateAvailable: (version: string, url: string): string =>

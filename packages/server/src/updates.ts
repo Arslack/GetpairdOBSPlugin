@@ -16,9 +16,8 @@ function versionParts(version: string): [number, number, number] {
   return parts;
 }
 
-/** `candidate` (`v1.2.0`) is a newer release than `current` (`1.1.3`); pre-releases never are. */
+/** `candidate` (`v1.2.0`) is a newer release than `current` (`1.1.3`). */
 export function isNewerVersion(candidate: string, current: string): boolean {
-  if (candidate === '' || candidate.includes('-')) return false;
   const a = versionParts(candidate);
   const b = versionParts(current);
   for (let i = 0; i < 3; i++) {
