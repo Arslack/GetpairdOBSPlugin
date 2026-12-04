@@ -227,7 +227,6 @@ export class Stations implements OnInit {
   protected readonly token = signal<ShownToken | null>(null);
   protected readonly slotDraft = signal<SlotDraft | null>(null);
   protected readonly defaults = computed(() => templatesFor({}, this.i18n.language()));
-  /** Address of the server as this browser reaches it (`/dock/` → `/`). */
   /** What the plugin needs, shown with the new token. */
   protected facts(shown: ShownToken): { label: string; value: string }[] {
     const { stations } = this.t();

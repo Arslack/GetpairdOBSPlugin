@@ -35,13 +35,13 @@ Le journal d'OBS (**Aide → Fichiers journaux**) contient `[texte-distant] plug
    connecter**.
 3. La ligne **État** passe à « Connecté (serveur x.y.z) ».
 
-| État                           | Signification                                                                                                                                                        |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Non configuré                  | une des trois valeurs manque                                                                                                                                         |
-| Connexion…                     | premier essai en cours                                                                                                                                               |
-| Connecté                       | les valeurs arrivent                                                                                                                                                 |
-| Déconnecté, nouvelle tentative | serveur injoignable : nouvel essai toutes les 1 à 10 s, les textes gardent leur dernière valeur                                                                      |
-| Refusé par le serveur          | jeton faux ou remplacé (**Nouveau jeton**), version de protocole différente : plus de tentative tant que les réglages ne changent pas ; un message prévient une fois |
+| État                           | Signification                                                                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Non configuré                  | une des trois valeurs manque                                                                                                                                                      |
+| Connexion…                     | premier essai en cours                                                                                                                                                            |
+| Connecté                       | les valeurs arrivent                                                                                                                                                              |
+| Déconnecté, nouvelle tentative | serveur injoignable : nouvel essai toutes les 1 à 10 s, les textes gardent leur dernière valeur                                                                                   |
+| Refusé par le serveur          | jeton faux ou remplacé (**Nouveau jeton**), version de protocole différente : plus de tentative automatique, **Enregistrer et connecter** réessaie ; un message prévient une fois |
 
 L'adresse s'écrit `http://127.0.0.1:8787` (même PC), `http://192.168.1.20:8787` (autre PC du
 réseau) ou `https://…` (serveur en ligne) ; l'adresse du dock (`…/dock/`) convient aussi.

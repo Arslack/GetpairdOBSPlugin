@@ -50,6 +50,9 @@ std::optional<std::string> normalizeServerUrl(const std::string &serverUrl)
 		url = "http://" + url;
 	}
 	const auto hostStart = url.find("://") + 3;
+	// The scheme in lower case: `HTTPS://` must give `wss://`.
+	for (std::size_t i = 0; i < hostStart; ++i)
+		url[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(url[i])));
 	std::string rest = url.substr(hostStart);
 	while (endsWith(rest, "/"))
 		rest.pop_back();

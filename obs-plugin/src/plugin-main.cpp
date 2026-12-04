@@ -55,6 +55,8 @@ namespace {
 
 /** OBS has finished loading: the dock can be added. */
 bool frontendReady = false;
+/** The current refusal was already told (UI thread). */
+bool refusalShown = false;
 
 std::string language()
 {
@@ -84,15 +86,22 @@ void warnRejected(const ConnectionStatus &status)
 	box->show();
 }
 
-/** Network thread → UI thread: settings dialog, and a message on a refusal. */
+/** Settings dialog, and a message once per refusal. UI thread, OBS loaded. */
+void showStatus(const ConnectionStatus &status)
+{
+	showConnectionStatus(status);
+	const bool rejected = status.state == ConnectionStatus::State::Rejected;
+	if (rejected && !refusalShown)
+		warnRejected(status);
+	refusalShown = rejected;
+}
+
+/** Network thread → UI thread. Before OBS has loaded, FINISHED_LOADING shows the status. */
 void onStatusChanged(const ConnectionStatus &status)
 {
 	runOnUi([status] {
-		if (!frontendReady)
-			return;
-		showConnectionStatus(status);
-		if (status.state == ConnectionStatus::State::Rejected)
-			warnRejected(status);
+		if (frontendReady)
+			showStatus(status);
 	});
 }
 
@@ -109,9 +118,7 @@ void onFrontendEvent(obs_frontend_event event, void *)
 		const PluginSettings settings = loadPluginSettings();
 		applySettings(settings);
 		// Refused while OBS was loading: told now that the window is there.
-		if (const ConnectionStatus status = Connection::instance().status();
-		    status.state == ConnectionStatus::State::Rejected)
-			warnRejected(status);
+		showStatus(Connection::instance().status());
 		if (settings.checkUpdates)
 			startUpdateCheck(settings.ignoredVersion);
 		break;

@@ -141,8 +141,9 @@ void update(void *data, obs_data_t *settings)
 {
 	auto *source = static_cast<RemoteText *>(data);
 	obs_data_t *text = readSettings(*source, settings);
+	// Reset, not merged: a property put back to its default must reach the text source too.
 	if (source->text)
-		obs_source_update(source->text, text);
+		obs_source_reset_settings(source->text, text);
 	obs_data_release(text);
 }
 
@@ -174,10 +175,23 @@ void fillFields(obs_property_t *list, const std::string &chosen)
 	}
 }
 
+/**
+ * Field chosen in the settings of the source. Read from OBS rather than from `RemoteText`: the
+ * properties live on the UI thread, `update` runs on the graphics thread.
+ */
+std::string chosenField(const RemoteText *source)
+{
+	if (!source)
+		return {};
+	obs_data_t *settings = obs_source_get_settings(source->self);
+	std::string field = obs_data_get_string(settings, kField);
+	obs_data_release(settings);
+	return field;
+}
+
 bool refreshFields(obs_properties_t *props, obs_property_t *, void *data)
 {
-	auto *source = static_cast<RemoteText *>(data);
-	fillFields(obs_properties_get(props, kField), source->field);
+	fillFields(obs_properties_get(props, kField), chosenField(static_cast<RemoteText *>(data)));
 	return true;
 }
 
@@ -188,7 +202,7 @@ obs_properties_t *getProperties(void *data)
 
 	obs_property_t *field = obs_properties_add_list(props, kField, obs_module_text("Field"), OBS_COMBO_TYPE_LIST,
 							OBS_COMBO_FORMAT_STRING);
-	fillFields(field, source ? source->field : std::string());
+	fillFields(field, chosenField(source));
 	obs_property_set_long_description(field, obs_module_text("Field.Description"));
 	obs_properties_add_button2(props, kRefresh, obs_module_text("Field.Refresh"), refreshFields, source);
 	obs_property_t *fallback =

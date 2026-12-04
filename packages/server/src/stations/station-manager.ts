@@ -267,8 +267,11 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
         throw new StationError(msg.sources.notFound(patch.sourceId), { code: NOT_FOUND });
       }
       // Another tournament: rounds, matches, values and answers of the old one no longer apply.
+      // The field list sent to the plugins is kept, so that a change of it is announced.
+      const { catalog, catalogKey } = this.runtime(stationId);
       this.runtimes.delete(stationId);
       this.deps.state.set(stationId, undefined);
+      Object.assign(this.runtime(stationId), { catalog, catalogKey });
     }
     return this.replace({
       ...current,

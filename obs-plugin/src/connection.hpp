@@ -45,7 +45,7 @@ class Connection {
 public:
 	static Connection &instance();
 
-	/** New settings: reconnects only if they changed. `language`: labels of the field list. */
+	/** New settings: reconnects if they changed or after a refusal. `language`: labels of the field list. */
 	void configure(const ConnectionSettings &settings, const std::string &language);
 	/** Closes the connection (end of OBS). Never called from the network thread. */
 	void stop();

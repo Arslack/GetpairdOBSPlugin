@@ -33,7 +33,8 @@ void serverAddresses()
 	CHECK(websocketUrl("  192.168.1.20:8787  ") == "ws://192.168.1.20:8787/ws");
 	// The address of the dock works too, as copied from the browser.
 	CHECK(websocketUrl("http://pc-obs.lan:8787/dock/") == "ws://pc-obs.lan:8787/ws");
-	CHECK(dockUrl("HTTP://pc-obs.lan:8787") == "HTTP://pc-obs.lan:8787/dock/");
+	CHECK(dockUrl("HTTP://pc-obs.lan:8787") == "http://pc-obs.lan:8787/dock/");
+	CHECK(websocketUrl("HTTPS://tournoi.example.org") == "wss://tournoi.example.org/ws");
 	CHECK(!websocketUrl("").has_value());
 	CHECK(!websocketUrl("ws://127.0.0.1:8787").has_value());
 	CHECK(!websocketUrl("http://").has_value());

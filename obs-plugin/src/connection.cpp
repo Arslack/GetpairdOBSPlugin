@@ -27,7 +27,8 @@ void Connection::configure(const ConnectionSettings &settings, const std::string
 {
 	{
 		std::lock_guard lock(mutex_);
-		if (socket_ && settings == settings_ && language == language_)
+		// After a refusal, "Save and connect" tries again even with the same values.
+		if (socket_ && settings == settings_ && language == language_ && status_.state != State::Rejected)
 			return;
 	}
 	stop();
@@ -190,10 +191,9 @@ void Connection::onText(const std::string &text)
 		break;
 	case ServerMessage::Type::Error:
 		obs_log(LOG_WARNING, "server error %s: %s", message.errorCode.c_str(), message.errorMessage.c_str());
+		// Other errors leave the connection open, or are followed by its close.
 		if (isFinalError(message.errorCode))
 			reject(message.errorMessage, message.errorCode);
-		else
-			setStatus({State::Disconnected, message.errorMessage, message.errorCode});
 		break;
 	default:
 		break;

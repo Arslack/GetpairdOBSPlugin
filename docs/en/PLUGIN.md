@@ -35,13 +35,13 @@ The OBS log (**Help → Log Files**) contains `[texte-distant] plugin loaded`.
 2. In OBS, menu **Tools → Texte distant…**: enter these three values, then **Save and connect**.
 3. The **Status** line becomes "Connected (server x.y.z)".
 
-| Status                     | Meaning                                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Not configured             | one of the three values is missing                                                                                                   |
-| Connecting…                | first attempt in progress                                                                                                            |
-| Connected                  | the values come in                                                                                                                   |
-| Disconnected, trying again | server unreachable: new attempt every 1 to 10 s, the texts keep their last value                                                     |
-| Refused by the server      | wrong or replaced token (**New token**), other protocol version: no more attempts until the settings change; a message tells it once |
+| Status                     | Meaning                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Not configured             | one of the three values is missing                                                                                                                     |
+| Connecting…                | first attempt in progress                                                                                                                              |
+| Connected                  | the values come in                                                                                                                                     |
+| Disconnected, trying again | server unreachable: new attempt every 1 to 10 s, the texts keep their last value                                                                       |
+| Refused by the server      | wrong or replaced token (**New token**), other protocol version: no more automatic attempts, **Save and connect** tries again; a message tells it once |
 
 The address is written `http://127.0.0.1:8787` (same PC), `http://192.168.1.20:8787` (other PC on
 the network) or `https://…` (online server); the dock address (`…/dock/`) works too.

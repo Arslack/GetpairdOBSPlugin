@@ -341,8 +341,12 @@ describe('StationManager — live values', () => {
     const { manager, config, value, id } = await running();
     const other = sourceSchema.parse({ id: 'other', name: 'Dimanche', providerId: 'x' });
     await config.saveSources([...config.sources, other]);
+    const announced: string[] = [];
+    manager.on('catalog', (stationId) => announced.push(stationId));
     await manager.update(id, { sourceId: 'other' });
     expect(value('slot.A.p1.name')).toMatchObject({ text: 'Joueur 1', origin: 'default' });
+    // Game not known yet on the new Source: the field list of the Magic profile is gone.
+    expect(announced).toEqual([id]);
     expect(manager.slotStatus(id)).toEqual([
       { slotId: 'A', pairingId: null, found: false, awaitingChoice: false },
     ]);
