@@ -33,7 +33,7 @@ navigateur jusqu'à « Fermer la session » (page Paramètres) ou l'arrêt du se
 | **Sources**    | Ajout et réglage des Sources (URL de l'overlay, cookie, rejeu, intervalles, profil de jeu), test de connexion, « Oublier la connexion »                             |
 | **Postes**     | Postes et leur Source, slots (featured 1/2/3 ou numéro de table, comportement à chaque ronde), modèles de ligne des listes, identifiant et jeton pour le plugin OBS |
 | **Profils**    | Profils de jeu chargés (lecture seule en V1)                                                                                                                        |
-| **Paramètres** | Langue du dock (français, anglais ou celle du navigateur), session, version du serveur                                                                              |
+| **Paramètres** | Langue du dock (français, anglais ou celle du navigateur), session, port du serveur (pris en compte au redémarrage), version du serveur                             |
 
 La pastille en haut à droite est verte quand le dock est connecté au serveur. Sinon, un bandeau
 l'indique et le dock se reconnecte tout seul (1 s, 2 s, 5 s puis toutes les 10 s).

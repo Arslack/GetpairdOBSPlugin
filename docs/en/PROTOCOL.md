@@ -65,6 +65,11 @@ Without `TEXTE_DISTANT_DOCK_PASSWORD`, nothing is asked. With it, every route ex
 | `POST /api/login`  | `{ "token" }`; 400 `NO_PASSWORD` when no password is set   |
 | `POST /api/logout` | 204                                                        |
 
+`GET /api/settings/server` → `{ "port", "savedPort", "file", "portFromEnvironment" }`: running
+port, port saved in `server.env` (`null` when none), path of the file, and whether an environment
+variable sets the port. `PUT /api/settings/server` `{ "port": 1…65535 }` saves it for the next
+start and gives the same answer.
+
 ### Sources
 
 A Source returned by the API holds its settings, `secrets` (each secret field is `"••••"` when

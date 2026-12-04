@@ -48,3 +48,19 @@ export function readServerSettings(env: NodeJS.ProcessEnv = process.env): Server
 export function isOpenToNetwork(host: string): boolean {
   return !['127.0.0.1', 'localhost', '::1'].includes(host);
 }
+
+/**
+ * Addresses of the server: the one it listens on, and the one to open on this PC (listening on
+ * every address, the server is reached through `127.0.0.1`).
+ */
+export function serverUrls(settings: Pick<ServerSettings, 'host' | 'port'>): {
+  listening: string;
+  local: string;
+} {
+  const shown = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
+  const everywhere = settings.host === '0.0.0.0' || settings.host === '::';
+  return {
+    listening: `http://${shown}:${settings.port}`,
+    local: `http://${everywhere ? DEFAULT_HOST : shown}:${settings.port}`,
+  };
+}

@@ -51,6 +51,8 @@ export const fr = {
       `Clé de chiffrement invalide (${file}) : elle doit faire 32 octets.`,
     stateIgnored: (file: string, detail: string): string =>
       `Dernières valeurs ignorées : ${file} est illisible (${detail}).`,
+    newerConfig: (file: string, copy: string): string =>
+      `${file} vient d’une version plus récente de Texte distant : réinstallez-la, ou remplacez ce fichier par ${copy} (copie gardée avant la mise à jour).`,
   },
   profiles: {
     invalidId: 'Identifiant de profil invalide : minuscules, chiffres et tirets uniquement.',
@@ -229,6 +231,8 @@ Option : --data-dir <dossier>`,
     dockMissing: (dir: string): string =>
       `Dock introuvable (${dir}) : lancez « pnpm build », ou indiquez son dossier avec TEXTE_DISTANT_DOCK_DIR.`,
     dataDir: (dir: string): string => `Données : ${dir}`,
+    notAnswering: (url: string): string =>
+      `Le serveur ne répond pas sur ${url} : lancez « Texte distant (serveur) », puis rechargez la page.`,
     settingsFile: (file: string): string => `Réglages lus dans ${file}`,
     invalidUpdateCheck: (value: string): string =>
       `Valeur inconnue dans TEXTE_DISTANT_UPDATE_CHECK : « ${value} » (valeurs possibles : on, off).`,
@@ -455,6 +459,14 @@ Option : --data-dir <dossier>`,
       protected: 'Dock protégé par mot de passe.',
       open: 'Aucun mot de passe : le dock est ouvert à qui peut joindre le serveur.',
       logout: 'Fermer la session',
+      server: 'Serveur',
+      port: 'Port',
+      portRunning: (port: number): string => `Le serveur écoute sur le port ${port}.`,
+      portSaved: (port: number): string =>
+        `Port ${port} enregistré : redémarrez le serveur pour l’appliquer, puis ouvrez le dock à la nouvelle adresse et changez l’adresse du serveur dans le plugin OBS de chaque PC.`,
+      portFromEnvironment:
+        'La variable d’environnement TEXTE_DISTANT_PORT impose le port : ce réglage ne s’appliquera qu’une fois retirée.',
+      settingsFile: (file: string): string => `Fichier de réglages : ${file}`,
     },
   },
 };

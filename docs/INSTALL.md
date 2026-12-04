@@ -31,8 +31,11 @@ Les deux formes contiennent Node.js : rien d'autre à installer. Pour **Se conne
    (`%LOCALAPPDATA%\Programs\Texte distant`).
 3. Options : **Lancer le serveur à l'ouverture de la session Windows** (cochée), icônes sur le
    bureau.
-4. Le menu Démarrer contient **Texte distant (serveur)** et **Texte distant (dock)**, qui ouvre
-   `http://127.0.0.1:8787/dock/` dans le navigateur.
+4. Page **Port du serveur** : 8787 par défaut, ou le port déjà enregistré. Un autre port est écrit
+   dans `server.env` (voir [§3](#3-réglages)) ; le plugin OBS doit utiliser le même.
+5. Le menu Démarrer contient **Texte distant (serveur)** et **Texte distant (dock)**, qui ouvre le
+   dock dans le navigateur au port des réglages (`http://127.0.0.1:8787/dock/` par défaut), en
+   attendant quelques secondes un serveur qui démarre.
 
 Le serveur tourne dans une fenêtre de console réduite : la fermer arrête le serveur. Ouvert au
 réseau (`TEXTE_DISTANT_HOST=0.0.0.0`, voir [§3](#3-réglages)), il fait demander par Windows
@@ -57,7 +60,8 @@ systemctl --user enable --now texte-distant
 
 Le service est un **service utilisateur** systemd : il démarre avec la session de bureau, pour
 que la fenêtre **Se connecter** s'ouvre à l'écran. Les données sont dans
-`~/.local/share/texte-distant`. Le menu des applications contient **Texte distant (dock)**.
+`~/.local/share/texte-distant`. Le menu des applications contient **Texte distant (dock)**
+(`texte-distant --open-dock` : ouvre le dock au port des réglages).
 
 ```bash
 systemctl --user status texte-distant      # état
@@ -110,9 +114,15 @@ TEXTE_DISTANT_PORT=8787
 > 🔒 `server.env` peut contenir le mot de passe du dock : il reste dans le dossier de données,
 > jamais dans le dépôt. Cookies et jetons sont dans `secrets.json`, chiffré.
 
+Le **port** se change aussi sans éditer le fichier : à l'installation sous Windows, ou dans la page
+**Paramètres** du dock (section **Serveur**), qui l'écrit dans `server.env`. Une variable
+d'environnement `TEXTE_DISTANT_PORT` l'emporte : le dock le signale.
+
 Après une modification, relancer le serveur (`systemctl --user restart texte-distant` sous
-Linux, fermer puis relancer **Texte distant (serveur)** sous Windows). Si le port change, le
-raccourci **Texte distant (dock)** ouvre toujours le port 8787 : utiliser la nouvelle adresse.
+Linux, fermer puis relancer **Texte distant (serveur)** sous Windows). Les raccourcis **Texte
+distant (dock)** suivent le nouveau port ; un navigateur ou un dock OBS déjà ouvert garde
+l'ancienne adresse, et le plugin OBS de chaque PC doit recevoir la nouvelle (voir
+[`PLUGIN.md`](PLUGIN.md)).
 
 ## 4. Mises à jour
 
@@ -123,8 +133,25 @@ bandeau dans ce navigateur. La mise à jour reste manuelle : installer la nouvel
 par-dessus l'ancienne (installateur, `sudo apt install ./….deb`, ou remplacer le dossier
 portable) ; les données sont gardées. Mettre à jour le plugin OBS en même temps.
 
-Sans accès à Internet, la recherche échoue sans bruit et réessaie quelques minutes plus tard ; `TEXTE_DISTANT_UPDATE_CHECK=off` la
-désactive.
+Sans accès à Internet, la recherche échoue sans bruit et réessaie quelques minutes plus tard ;
+`TEXTE_DISTANT_UPDATE_CHECK=off` la désactive.
+
+### Revenir à une version précédente
+
+Chaque Release reste publiée avec tous ses fichiers (serveur et plugin OBS, reconstruits pour
+cette version) : pour revenir en arrière, prendre ceux d'une Release plus ancienne dans la
+[liste des Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases) et les installer
+par-dessus, serveur et plugin de la **même** Release :
+
+- Windows : lancer l'installateur de l'ancienne version (il remplace la version installée) ;
+- Ubuntu : `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb` ;
+- portables : remplacer le dossier.
+
+Les données sont gardées. Quand une version change le format de `config.json`, elle garde d'abord
+une copie de l'ancien fichier (`config.v1.json`, …) dans le dossier de données. Une version plus
+ancienne refuse un `config.json` trop récent et nomme la copie à remettre à sa place (arrêter le
+serveur, remplacer `config.json` par la copie, relancer). Les réglages faits depuis la mise à jour
+sont alors perdus.
 
 ## 5. Depuis les sources
 
@@ -164,6 +191,10 @@ lance chaque forme avec `--version`, mais ne les installe pas) :
 - [ ] Ubuntu : `sudo apt install ./….deb`, `systemctl --user enable --now texte-distant`, dock
       joignable ; **Se connecter** ouvre la fenêtre du navigateur sur le bureau.
 - [ ] Portables (`.zip`, `.tar.gz`) : l'exécutable démarre et sert le dock.
-- [ ] `server.env` : un port changé est pris en compte au redémarrage et affiché dans la console.
+- [ ] Port : changé dans l'installateur Windows puis dans la page **Paramètres** du dock, il est
+      pris en compte au redémarrage et affiché dans la console ; **Texte distant (dock)** ouvre le
+      nouveau port.
+- [ ] Retour arrière : l'installateur ou le `.deb` d'une Release plus ancienne s'installe
+      par-dessus et le serveur démarre avec les données gardées.
 - [ ] Release plus récente publiée : le bandeau du dock apparaît, **Ignorer cette version** le
       masque.

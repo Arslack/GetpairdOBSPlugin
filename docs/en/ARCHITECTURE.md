@@ -261,7 +261,13 @@ same script serves on Windows and on Linux, each on its own system (CI `release.
 A `vX.Y.Z` tag starts `release.yml`: check of the versions and of the CHANGELOG
 (`scripts/release-version.js`), server packages, plugin (`obs-plugin.yml` reused), then
 publication of the Release. The server (`updates.ts`) and the plugin read the latest Release to
-offer the update.
+offer the update. Releases are never replaced (`gh release create` refuses a tag already
+published): each one keeps its packages for going back, and `config-store.ts` keeps a copy of
+`config.json` before migrating it (`config.vN.json`).
+
+The dock shortcuts hold no port: `texte-distant --open-dock` (`open-dock.ts`) reads the settings
+and opens `http://127.0.0.1:<port>/dock/`. The port is written in `server.env` by the Windows
+installer or by the dock (`GET`/`PUT /api/settings/server`).
 
 Departures from the plan (§17): no Docker image nor `online` mode in V1 (moved to V2); the `.deb`
 installs a **user** service (the getpaird login window must open on the desktop) with the data in

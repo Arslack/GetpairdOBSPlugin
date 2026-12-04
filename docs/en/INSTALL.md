@@ -30,8 +30,11 @@ the checksum of each file.
 2. It installs for the current user, without administrator rights
    (`%LOCALAPPDATA%\Programs\Texte distant`).
 3. Options: **Start the server when the Windows session opens** (checked), desktop icons.
-4. The Start menu holds **Texte distant (server)** and **Texte distant (dock)**, which opens
-   `http://127.0.0.1:8787/dock/` in the browser.
+4. **Server port** page: 8787 by default, or the port already saved. Another port is written in
+   `server.env` (see [§3](#3-settings)); the OBS plugin must use the same one.
+5. The Start menu holds **Texte distant (server)** and **Texte distant (dock)**, which opens the
+   dock in the browser at the port of the settings (`http://127.0.0.1:8787/dock/` by default),
+   waiting a few seconds for a server that is starting.
 
 The server runs in a minimised console window: closing it stops the server. Open to the network
 (`TEXTE_DISTANT_HOST=0.0.0.0`, see [§3](#3-settings)), it makes Windows ask to allow Node.js:
@@ -56,7 +59,8 @@ systemctl --user enable --now texte-distant
 
 The service is a systemd **user service**: it starts with the desktop session, so that the
 **Log in** window opens on the screen. The data is in `~/.local/share/texte-distant`. The
-application menu holds **Texte distant (dock)**.
+application menu holds **Texte distant (dock)** (`texte-distant --open-dock`: opens the dock at
+the port of the settings).
 
 ```bash
 systemctl --user status texte-distant      # status
@@ -109,9 +113,14 @@ TEXTE_DISTANT_PORT=8787
 > 🔒 `server.env` may hold the password of the dock: it stays in the data folder, never in the
 > repository. Cookies and tokens are in `secrets.json`, encrypted.
 
+The **port** can also be changed without editing the file: when installing on Windows, or in the
+**Settings** page of the dock (**Server** section), which writes it in `server.env`. A
+`TEXTE_DISTANT_PORT` environment variable wins: the dock tells so.
+
 After a change, restart the server (`systemctl --user restart texte-distant` on Linux, close then
-start **Texte distant (server)** again on Windows). If the port changes, the **Texte distant
-(dock)** shortcut still opens port 8787: use the new address.
+start **Texte distant (server)** again on Windows). The **Texte distant (dock)** shortcuts follow
+the new port; a browser or an OBS dock already open keeps the old address, and the OBS plugin of
+each PC must be given the new one (see [`PLUGIN.md`](PLUGIN.md)).
 
 ## 4. Updates
 
@@ -121,7 +130,24 @@ the page of the Release, **Ignore this version** hides the banner in this browse
 manual: install the new version over the old one (installer, `sudo apt install ./….deb`, or
 replace the portable folder); the data is kept. Update the OBS plugin at the same time.
 
-Without Internet access, the check fails silently and tries again a few minutes later; `TEXTE_DISTANT_UPDATE_CHECK=off` turns it off.
+Without Internet access, the check fails silently and tries again a few minutes later;
+`TEXTE_DISTANT_UPDATE_CHECK=off` turns it off.
+
+### Going back to an earlier version
+
+Every Release stays published with all its files (server and OBS plugin, rebuilt for that
+version): to go back, take those of an older Release in the
+[list of Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases) and install them over
+the current ones, server and plugin of the **same** Release:
+
+- Windows: run the installer of the older version (it replaces the installed one);
+- Ubuntu: `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb`;
+- portables: replace the folder.
+
+The data is kept. When a version changes the format of `config.json`, it first keeps a copy of the
+old file (`config.v1.json`, …) in the data folder. An older version refuses a `config.json` that
+is too recent and names the copy to put in its place (stop the server, replace `config.json` with
+the copy, start again). The settings made since the update are then lost.
 
 ## 5. From the sources
 
@@ -160,5 +186,9 @@ each form with `--version`, but does not install them):
 - [ ] Ubuntu: `sudo apt install ./….deb`, `systemctl --user enable --now texte-distant`, dock
       reachable; **Log in** opens the browser window on the desktop.
 - [ ] Portables (`.zip`, `.tar.gz`): the executable starts and serves the dock.
-- [ ] `server.env`: a changed port is taken into account on restart and shown in the console.
+- [ ] Port: changed in the Windows installer then in the **Settings** page of the dock, it is
+      taken into account on restart and shown in the console; **Texte distant (dock)** opens the
+      new port.
+- [ ] Going back: the installer or the `.deb` of an older Release installs over the current one
+      and the server starts with the kept data.
 - [ ] Newer release published: the dock banner shows, **Ignore this version** hides it.

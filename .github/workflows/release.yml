@@ -2,7 +2,8 @@ name: Release
 
 # A vX.Y.Z tag builds every artifact (server for Windows and Linux, OBS plugin) and publishes
 # the GitHub Release (PLAN.md §17). On pull requests touching the packaging, the server
-# packages are built and kept as artifacts, nothing is published.
+# packages are built and kept as artifacts, nothing is published. A Release is never replaced
+# (`gh release create` refuses a published tag): each one keeps its files, to go back to it.
 on:
   push:
     tags: ['v*.*.*']

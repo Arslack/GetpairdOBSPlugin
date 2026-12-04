@@ -23,6 +23,18 @@ export interface ReleaseInfo {
   url: string;
 }
 
+/** `GET`/`PUT /api/settings/server`: settings of the server kept in `server.env`. */
+export interface ServerSettingsView {
+  /** Port the server listens on now. */
+  port: number;
+  /** Port written in `server.env`, used at the next start; `null`: none. */
+  savedPort: number | null;
+  /** Path of `server.env`. */
+  file: string;
+  /** `TEXTE_DISTANT_PORT` is set in the environment: it wins over the file. */
+  portFromEnvironment: boolean;
+}
+
 /** Body of every error answer. */
 export interface ApiErrorBody {
   error: { code: string; message: string };

@@ -4,8 +4,9 @@ import { appFiles } from './app-files.js';
 import { BrowserLoginService } from './browser/login.js';
 import { buildApp } from './http/app.js';
 import { DockAuth } from './http/dock-auth.js';
-import { DEFAULT_HOST, isOpenToNetwork, readServerSettings } from './http/settings.js';
+import { isOpenToNetwork, readServerSettings, serverUrls } from './http/settings.js';
 import { initLanguage, LANGUAGE_VARIABLE } from './language.js';
+import { openDock } from './open-dock.js';
 import { loadProfiles } from './profiles/loader.js';
 import { createDefaultRegistry } from './providers/registry.js';
 import { SourceManager } from './sources/source-manager.js';
@@ -13,7 +14,12 @@ import { StationManager } from './stations/station-manager.js';
 import { ConfigStore } from './storage/config-store.js';
 import { resolveDataDir } from './storage/data-dir.js';
 import { SecretStore } from './storage/secret-store.js';
-import { applySettings, readSettingsFile, SETTINGS_FILE } from './storage/settings-file.js';
+import {
+  applySettings,
+  readSettingsFile,
+  ServerSettingsFile,
+  SETTINGS_FILE,
+} from './storage/settings-file.js';
 import { StateStore } from './storage/state-store.js';
 import { UpdateChecker } from './updates.js';
 import { UserError } from './util.js';
@@ -27,11 +33,18 @@ async function main(): Promise<number> {
   initLanguage();
   const dataDir = resolveDataDir();
   const fileValues = await readSettingsFile(dataDir);
+  const portFromEnvironment = Boolean(process.env['TEXTE_DISTANT_PORT']?.trim());
   // The file may choose the language.
   if (fileValues !== null && applySettings(process.env, fileValues).includes(LANGUAGE_VARIABLE)) {
     initLanguage();
   }
   const settings = readServerSettings();
+  const urls = serverUrls(settings);
+  if (process.argv.includes('--open-dock')) {
+    console.log(msg.server.dockAt(`${urls.local}/dock/`));
+    if (!(await openDock(urls.local))) console.warn(msg.server.notAnswering(urls.local));
+    return 0;
+  }
   const [config, secrets, state, profiles] = await Promise.all([
     ConfigStore.open(dataDir),
     SecretStore.open(dataDir),
@@ -59,6 +72,7 @@ async function main(): Promise<number> {
     auth,
     version: files.version,
     updates,
+    serverSettings: new ServerSettingsFile(dataDir, settings.port, portFromEnvironment),
     allowedHosts: settings.allowedHosts,
     dockDir: settings.dockDir ?? files.dockDir,
   });
@@ -77,12 +91,8 @@ async function main(): Promise<number> {
     throw error;
   }
 
-  const shownHost = settings.host.includes(':') ? `[${settings.host}]` : settings.host;
-  // Listening on every address: the dock is reached through this PC's own address.
-  const everywhere = settings.host === '0.0.0.0' || settings.host === '::';
-  const url = `http://${everywhere ? DEFAULT_HOST : shownHost}:${settings.port}`;
-  console.log(msg.server.listening(`http://${shownHost}:${settings.port}`));
-  console.log(msg.server.dockAt(`${url}/dock/`));
+  console.log(msg.server.listening(urls.listening));
+  console.log(msg.server.dockAt(`${urls.local}/dock/`));
   console.log(msg.server.dataDir(dataDir));
   if (fileValues !== null) console.log(msg.server.settingsFile(path.join(dataDir, SETTINGS_FILE)));
   const open = isOpenToNetwork(settings.host);

@@ -265,7 +265,13 @@ même script sert sous Windows et sous Linux, chacun sur son système (CI `relea
 Un tag `vX.Y.Z` lance `release.yml` : vérification des versions et du CHANGELOG
 (`scripts/release-version.js`), paquets du serveur, plugin (`obs-plugin.yml` réutilisé), puis
 publication de la Release. Le serveur (`updates.ts`) et le plugin lisent la dernière Release pour
-proposer la mise à jour.
+proposer la mise à jour. Les Releases ne sont jamais remplacées (`gh release create` refuse un tag
+déjà publié) : chacune garde ses paquets pour un retour arrière, et `config-store.ts` garde une
+copie de `config.json` avant de le migrer (`config.vN.json`).
+
+Les raccourcis du dock ne contiennent pas de port : `texte-distant --open-dock` (`open-dock.ts`)
+lit les réglages et ouvre `http://127.0.0.1:<port>/dock/`. Le port s'écrit dans `server.env` par
+l'installateur Windows ou par le dock (`GET`/`PUT /api/settings/server`).
 
 Écarts au plan (§17) : pas d'image Docker ni de mode `online` en V1 (reportés en V2) ; le
 `.deb` installe un service **utilisateur** (la fenêtre de connexion à getpaird doit s'ouvrir sur

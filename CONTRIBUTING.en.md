@@ -57,7 +57,8 @@ Example: `feat(color-rules) : M4 : lock default color rules`
 
 ## Automatic check
 
-The `conventions` CI job checks, on every pull request, the branch name, the PR title and every
+The `conventions.yml` workflow (`conventions` job) checks, on every pull request and whenever its
+title changes, the branch name, the PR title and every
 commit (merge commits excepted), with [`scripts/check-conventions.js`](scripts/check-conventions.js).
 Locally:
 
@@ -86,3 +87,7 @@ A version ([SemVer](https://semver.org/)) holds for the server, the dock and the
 
 The server and the plugin then offer the update (see [`docs/en/INSTALL.md`](docs/en/INSTALL.md#4-updates)).
 Before publishing: the manual check of [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#8-manual-check).
+
+A published Release is never replaced nor deleted: its files are used to go back (see
+[`docs/en/INSTALL.md`](docs/en/INSTALL.md#going-back-to-an-earlier-version)). A faulty version is
+fixed by a new version (`X.Y.Z+1`), not by moving the tag.

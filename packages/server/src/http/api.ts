@@ -23,6 +23,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import * as z from 'zod';
 import type { SourceManager } from '../sources/source-manager.js';
+import type { ServerSettingsFile } from '../storage/settings-file.js';
 import type { StationManager } from '../stations/station-manager.js';
 import { getVersionInfo } from '../version.js';
 import type { DockAuth } from './dock-auth.js';
@@ -36,6 +37,8 @@ export interface ApiDeps {
   version: string;
   /** Newer release on GitHub (`UpdateChecker`); absent: not checked. */
   updates?: { readonly latest: ReleaseInfo | null };
+  /** Port kept in `server.env`. */
+  serverSettings: ServerSettingsFile;
 }
 
 interface IdParams {
@@ -56,6 +59,8 @@ interface LangQuery {
 
 /** Routes reachable without a dock session. */
 const PUBLIC_ROUTES = new Set(['/api/health', '/api/version', '/api/login']);
+
+const serverSettingsSchema = z.strictObject({ port: z.number().int().min(1).max(65_535) });
 
 // Patches are built from the stored schemas without their `.default()` (which `.partial()`
 // would keep): a field left out of a patch stays unchanged.
@@ -126,6 +131,12 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     const session = bearer(request);
     if (session !== undefined) auth.logout(session);
     return reply.code(204).send();
+  });
+
+  app.get('/api/settings/server', () => deps.serverSettings.view());
+  app.put('/api/settings/server', (request) => {
+    const { port } = parseBody(serverSettingsSchema, request.body);
+    return deps.serverSettings.setPort(port);
   });
 
   // --- Sources -----------------------------------------------------------------------------

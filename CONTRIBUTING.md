@@ -57,7 +57,8 @@ Exemple : `feat(color-rules) : M4 : lock default color rules`
 
 ## Contrôle automatique
 
-Le job CI `conventions` vérifie, sur chaque pull request, le nom de la branche, le titre de la PR et
+Le workflow `conventions.yml` (job `conventions`) vérifie, sur chaque pull request et à chaque
+changement de son titre, le nom de la branche, le titre de la PR et
 chaque commit (hors commits de fusion), avec [`scripts/check-conventions.js`](scripts/check-conventions.js).
 En local :
 
@@ -86,3 +87,7 @@ Une version ([SemVer](https://semver.org/lang/fr/)) vaut pour le serveur, le doc
 
 Le serveur et le plugin proposent alors la mise à jour (voir [`docs/INSTALL.md`](docs/INSTALL.md#4-mises-à-jour)).
 Avant de publier : la vérification manuelle de [`docs/PLUGIN.md`](docs/PLUGIN.md#8-vérification-manuelle).
+
+Une Release publiée n'est jamais remplacée ni supprimée : ses fichiers servent à revenir en
+arrière (voir [`docs/INSTALL.md`](docs/INSTALL.md#revenir-à-une-version-précédente)). Une version
+défectueuse se corrige par une nouvelle version (`X.Y.Z+1`), pas en déplaçant le tag.

@@ -6,8 +6,24 @@ import {
   DEFAULT_PORT,
   isOpenToNetwork,
   readServerSettings,
+  serverUrls,
   SettingsError,
 } from './settings.js';
+
+describe('serverUrls', () => {
+  it('gives the listening address and the one to open on this PC', () => {
+    expect(serverUrls({ host: '127.0.0.1', port: 9000 })).toEqual({
+      listening: 'http://127.0.0.1:9000',
+      local: 'http://127.0.0.1:9000',
+    });
+    expect(serverUrls({ host: '0.0.0.0', port: 8787 }).local).toBe('http://127.0.0.1:8787');
+    expect(serverUrls({ host: '::', port: 8787 })).toEqual({
+      listening: 'http://[::]:8787',
+      local: 'http://127.0.0.1:8787',
+    });
+    expect(serverUrls({ host: '::1', port: 8787 }).local).toBe('http://[::1]:8787');
+  });
+});
 
 describe('readServerSettings', () => {
   it('listens on this PC only by default, without password', () => {
