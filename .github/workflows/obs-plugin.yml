@@ -8,11 +8,13 @@ on:
     paths:
       - 'obs-plugin/**'
       - 'packaging/windows/texte-distant-obs-plugin.iss'
+      - 'packaging/windows/build-installer.ps1'
       - '.github/workflows/obs-plugin.yml'
   pull_request:
     paths:
       - 'obs-plugin/**'
       - 'packaging/windows/texte-distant-obs-plugin.iss'
+      - 'packaging/windows/build-installer.ps1'
       - '.github/workflows/obs-plugin.yml'
   workflow_dispatch:
   workflow_call:
@@ -43,23 +45,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install OBS and Qt
         run: |
-          # Launchpad and the PPA sometimes fail or answer 503: retry, OBS of Ubuntu itself is too old.
-          for attempt in 1 2 3 4 5; do
-            sudo add-apt-repository --yes --no-update ppa:obsproject/obs-studio && break
-            sleep 20
-          done
-          for attempt in 1 2 3 4 5; do
-            sudo apt-get update -qq -o Acquire::Retries=3
-            apt-cache policy obs-studio | grep -q ppa.launchpadcontent.net && break
-            sleep 15
-          done
-          for attempt in 1 2 3 4 5; do
-            sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 \
-              build-essential cmake ninja-build pkg-config \
-              libgles2-mesa-dev libsimde-dev libssl-dev \
-              obs-studio qt6-base-dev qt6-base-private-dev libqt6svg6-dev && break
-            sleep 30
-          done
+          # Launchpad and the PPA sometimes fail or answer 503: retry, and stop at once when it
+          # keeps failing (OBS of Ubuntu itself is too old).
+          retry() {
+            for attempt in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$attempt" -lt 5 ] && sleep 20
+            done
+            return 1
+          }
+          from_ppa() {
+            sudo apt-get update -qq -o Acquire::Retries=3 &&
+              apt-cache policy obs-studio | grep -q ppa.launchpadcontent.net
+          }
+          retry sudo add-apt-repository --yes --no-update ppa:obsproject/obs-studio
+          retry from_ppa
+          retry sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 \
+            build-essential cmake ninja-build pkg-config \
+            libgles2-mesa-dev libsimde-dev libssl-dev \
+            obs-studio qt6-base-dev qt6-base-private-dev libqt6svg6-dev
           apt-cache policy obs-studio
           test -d /usr/lib/x86_64-linux-gnu/cmake/libobs
       - run: cmake --preset ubuntu-ci-x86_64 -DENABLE_CCACHE=OFF -DCMAKE_INSTALL_PREFIX=/usr
@@ -91,10 +95,11 @@ jobs:
       - name: Installer (Inno Setup)
         shell: pwsh
         run: |
-          $version = (Get-Content buildspec.json | ConvertFrom-Json).version
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
-          & $iscc /Qp "/DAppVersion=$version" ..\packaging\windows\texte-distant-obs-plugin.iss
+          # Version of the plugin and oldest OBS it is built for, both from buildspec.json.
+          $spec = Get-Content buildspec.json | ConvertFrom-Json
+          $obs = [version]$spec.dependencies.'obs-studio'.version
+          ..\packaging\windows\build-installer.ps1 ..\packaging\windows\texte-distant-obs-plugin.iss `
+            "AppVersion=$($spec.version)" "ObsMajor=$($obs.Major)" "ObsMinor=$($obs.Minor)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:

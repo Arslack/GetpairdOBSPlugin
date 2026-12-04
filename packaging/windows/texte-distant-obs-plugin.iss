@@ -2,7 +2,7 @@
 ; Content: obs-plugin\release (`cmake --install build_x64 --prefix release`), made by the windows
 ; job of .github/workflows/obs-plugin.yml.
 ;
-;   iscc /DAppVersion=1.2.3 packaging\windows\texte-distant-obs-plugin.iss
+;   iscc /DAppVersion=1.2.3 /DObsMajor=31 /DObsMinor=1 packaging\windows\texte-distant-obs-plugin.iss
 ;
 ; Installed for every user of the PC in %ProgramData%\obs-studio\plugins\texte-distant, where OBS
 ; looks for plugins: administrator rights are needed. The settings of the plugin stay in the OBS
@@ -12,9 +12,13 @@
   #define AppVersion "0.0.0"
 #endif
 #define PluginFiles "..\..\obs-plugin\release\texte-distant"
-; Oldest OBS the plugin is built for (obs-plugin/buildspec.json, PPA on Linux).
-#define ObsMajor 31
-#define ObsMinor 1
+; Oldest OBS the plugin is built for: the version of obs-plugin/buildspec.json, given by the CI.
+#ifndef ObsMajor
+  #define ObsMajor 31
+#endif
+#ifndef ObsMinor
+  #define ObsMinor 1
+#endif
 
 [Setup]
 AppId={{F1B4364F-76BC-461C-A3C9-BE5E67BF52B1}
@@ -28,21 +32,15 @@ AppUpdatesURL=https://github.com/Arslack/GetpairdOBSPlugin/releases
 DefaultDirName={commonappdata}\obs-studio\plugins\texte-distant
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-UsePreviousAppDir=no
-PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\release
 OutputBaseFilename=texte-distant-obs-plugin-{#AppVersion}-windows-x64-setup
-Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-; OBS holds the DLL while it runs: the installer offers to close it.
-CloseApplications=yes
+; Administrator rights (default) for ProgramData. OBS holds the DLL while it runs: the installer
+; offers to close it (CloseApplications, default) without starting it again.
 RestartApplications=no
-; Outside bin\ and data\, the only folders OBS reads.
-UninstallFilesDir={app}\uninstall
-Uninstallable=yes
 
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
@@ -66,47 +64,24 @@ Source: "{#PluginFiles}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreve
 Source: "..\..\obs-plugin\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Code]
-// "31.1.1.0" -> 31 and 1.
-procedure ReadVersion(Text: String; var Major, Minor: Integer);
-var
-  P: Integer;
-begin
-  P := Pos('.', Text);
-  Major := StrToIntDef(Copy(Text, 1, P - 1), 0);
-  Delete(Text, 1, P);
-  P := Pos('.', Text);
-  if P = 0 then P := Length(Text) + 1;
-  Minor := StrToIntDef(Copy(Text, 1, P - 1), 0);
-end;
-
-// Folder of OBS Studio, from its installer ('' when not installed).
-function ObsFolder: String;
-begin
-  if not RegQueryStringValue(HKLM64, 'SOFTWARE\OBS Studio', '', Result) then
-    Result := '';
-end;
-
 // Warns, without blocking, when OBS is missing or too old for the plugin.
 function InitializeSetup: Boolean;
 var
-  Folder, Version, Needed: String;
-  Major, Minor: Integer;
+  Folder, Exe, Needed: String;
+  Major, Minor, Revision, Build: Word;
 begin
   Result := True;
   if WizardSilent then Exit;
   Needed := '{#ObsMajor}.{#ObsMinor}';
-  Folder := ObsFolder;
-  if (Folder = '') or not FileExists(Folder + '\bin\64bit\obs64.exe') then
-  begin
-    Result := MsgBox(FmtMessage(CustomMessage('ObsMissing'), [Needed]), mbConfirmation, MB_YESNO) = IDYES;
-    Exit;
-  end;
-  if GetVersionNumbersString(Folder + '\bin\64bit\obs64.exe', Version) then
-  begin
-    ReadVersion(Version, Major, Minor);
-    if (Major < {#ObsMajor}) or ((Major = {#ObsMajor}) and (Minor < {#ObsMinor})) then
-      Result := MsgBox(FmtMessage(CustomMessage('ObsTooOld'), [Version, Needed]), mbConfirmation, MB_YESNO) = IDYES;
-  end;
+  // Folder of OBS Studio, written by its installer.
+  if not RegQueryStringValue(HKLM64, 'SOFTWARE\OBS Studio', '', Folder) then Folder := '';
+  Exe := Folder + '\bin\64bit\obs64.exe';
+  if (Folder = '') or not FileExists(Exe) then
+    Result := MsgBox(FmtMessage(CustomMessage('ObsMissing'), [Needed]), mbConfirmation, MB_YESNO) = IDYES
+  else if GetVersionComponents(Exe, Major, Minor, Revision, Build) and
+    ((Major < {#ObsMajor}) or ((Major = {#ObsMajor}) and (Minor < {#ObsMinor}))) then
+    Result := MsgBox(FmtMessage(CustomMessage('ObsTooOld'),
+      [IntToStr(Major) + '.' + IntToStr(Minor), Needed]), mbConfirmation, MB_YESNO) = IDYES;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

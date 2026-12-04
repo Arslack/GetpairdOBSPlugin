@@ -7,16 +7,9 @@ on:
   push:
     branches: [main]
     paths:
-      - docs/INSTALL.md
-      - docs/en/INSTALL.md
-      - docs/USAGE.md
-      - docs/en/USAGE.md
-      - docs/PLUGIN.md
-      - docs/en/PLUGIN.md
-      - docs/TROUBLESHOOTING.md
-      - docs/en/TROUBLESHOOTING.md
-      - docs/MIGRATION.md
-      - docs/en/MIGRATION.md
+      # Any guide: the job does nothing when the wiki is already up to date.
+      - docs/*.md
+      - docs/en/*.md
       - scripts/wiki.js
       - scripts/build-wiki.js
       - .github/workflows/wiki.yml

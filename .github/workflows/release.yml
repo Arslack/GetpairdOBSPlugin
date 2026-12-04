@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - '!packaging/windows/texte-distant-obs-plugin.iss'
       - 'packages/server/**'
       - 'packages/shared/**'
       - 'packages/dock/**'
@@ -63,9 +64,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
-          & $iscc /Qp "/DAppVersion=$env:VERSION" packaging\windows\texte-distant.iss
+          packaging\windows\build-installer.ps1 packaging\windows\texte-distant.iss "AppVersion=$env:VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Rename-Item release\server\portable texte-distant
           Compress-Archive -Path release\server\texte-distant -DestinationPath "release\texte-distant-server-$env:VERSION-windows-x64.zip"
@@ -103,7 +102,7 @@ jobs:
           mkdir assets
           mv artifacts/server-*/* assets/
           (cd artifacts/texte-distant-windows-x64 && zip -qr "../../assets/texte-distant-obs-plugin-$version-windows-x64.zip" .)
-          mv "artifacts/texte-distant-windows-x64-setup/texte-distant-obs-plugin-$version-windows-x64-setup.exe" assets/
+          mv artifacts/texte-distant-windows-x64-setup/* assets/
           plugin_deb=(artifacts/texte-distant-ubuntu-x86_64/texte-distant-*.deb)
           test "${#plugin_deb[@]}" -eq 1
           mv "${plugin_deb[0]}" "assets/texte-distant-obs-plugin-$version-ubuntu-x86_64.deb"
