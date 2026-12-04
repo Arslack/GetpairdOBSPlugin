@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { toWikiPage } from './wiki.js';
+import { WIKI_HOME, WIKI_PAGES, toWikiPage } from './wiki.js';
 
 const repo = 'owner/name';
 /** @param {string} markdown */
@@ -54,5 +54,11 @@ describe('wiki pages', () => {
   it('keeps anchors in the page and absolute links', () => {
     const text = '[§5](#5-piloter-le-direct) [site](https://getpaird.io)';
     assert.equal(fr(text), text);
+  });
+
+  it('links every page from the home page, French first', () => {
+    for (const { page } of WIKI_PAGES) assert.ok(WIKI_HOME.includes(`(${page})`), page);
+    assert.match(WIKI_HOME, /🇫🇷 \[Installation\]\(Installation\) · /);
+    assert.match(WIKI_HOME, /🇬🇧 \[Installing\]\(Installing\) · /);
   });
 });

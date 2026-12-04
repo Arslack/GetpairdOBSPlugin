@@ -6,10 +6,11 @@ Overview of the “Texte distant” code: who does what, how data flows, and whe
 change something. The details of each part are in the other documents of this folder (see
 [`README.md`](README.md)). The reference plan is [`PLAN.md`](../../PLAN.md) (French).
 
-> Status: milestones M0 to M5, M7 and M8. The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
+> Status: V1 complete (milestones M0 to M9). The HTTP/WebSocket server runs (see [`PROTOCOL.md`](PROTOCOL.md)),
 > serves the web dock (see [`DOCK.md`](DOCK.md)), feeds the OBS plugin (see [`PLUGIN.md`](PLUGIN.md))
 > and is installed from the Releases (see [`INSTALL.md`](INSTALL.md), §8 below).
-> The `.txt` output planned for M6 is dropped: the texts only go through the plugin.
+> The `.txt` output planned for M6 is dropped: the texts only go through the plugin
+> (moving from the former script: [`MIGRATION.md`](MIGRATION.md)).
 
 ## 1. Overview
 
@@ -72,7 +73,7 @@ export condition points these imports to the `.ts` files: TypeScript, Vitest, `t
 | `index.ts`                 | `PROTOCOL_VERSION` and re-export of everything above                                                                 |
 
 Each type is defined by a zod schema (`fooSchema`) and its TypeScript type is inferred from it
-(`z.infer`): the JSON files loaded and, later, the messages received from the dock are validated
+(`z.infer`): the JSON files loaded and the messages received from the dock and the plugin are validated
 with these same schemas.
 
 ### `packages/server/src`
@@ -269,6 +270,11 @@ The dock shortcuts hold no port: `texte-distant --open-dock` (`open-dock.ts`) re
 and opens `http://127.0.0.1:<port>/dock/`. The port is written in `server.env` by the Windows
 installer or by the dock (`GET`/`PUT /api/settings/server`).
 
+The OBS plugin has its own Windows installer (`packaging/windows/texte-distant-obs-plugin.iss`),
+separate from the server one: it writes into `C:\ProgramData\obs-studio\plugins`, hence with
+administrator rights, whereas the server installs without them. The Windows job of
+`obs-plugin.yml` builds it after `cmake --install`.
+
 Departures from the plan (§17): no Docker image nor `online` mode in V1 (moved to V2); the `.deb`
 installs a **user** service (the getpaird login window must open on the desktop) with the data in
 `~/.local/share/texte-distant`.
@@ -277,5 +283,4 @@ installs a **user** service (the getpaird login window must open on the desktop)
 
 | Milestone | Addition to the architecture                                  |
 | --------- | ------------------------------------------------------------- |
-| M9        | Windows installer of the plugin, full documentation           |
 | V2        | Online mode (accounts, HTTPS), Docker image, one-click update |

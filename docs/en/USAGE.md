@@ -201,17 +201,8 @@ The OBS plugin adds the **Texte distant** source. Installation and details:
 
 ## 8. Troubleshooting
 
-| Situation                       | What to do                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Server unreachable" banner     | Check that the server is running; the dock reconnects by itself (1 s, 2 s, 5 s then every 10 s)                                             |
-| "Login needed" banner           | Click **Log in**: a Chrome (or Edge) window opens on the server PC, log in to getpaird there; the result shows at the bottom of the dock    |
-| Source **Unstable** or **Down** | **Test the connection** in Sources; check the URL. During the outage, fields follow their **When missing** rule and the timer keeps running |
-| "Target missing from the round" | The followed table does not exist in the round: choose another **Target**                                                                   |
-| The dock asks for a password    | It is the one of `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                              |
-| "Dock not found" page           | From the sources: run `pnpm build` then reload; installed server: install again (missing `dock` folder)                                     |
-| "New version" banner            | **Download** then install over the old version, OBS plugin included (see [`INSTALL.md`](INSTALL.md#4-updates))                              |
-| OBS: "Refused by the server"    | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
-| OBS: empty field list           | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
+The indicators of the dock and the plugin, the server messages, the network and the frequently
+asked questions are in [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
 See also: [`DOCK.md`](DOCK.md) (how the dock works), [`PLUGIN.md`](PLUGIN.md) (OBS plugin),
 [`SOURCES.md`](SOURCES.md) (Sources and login), [`FIELDS.md`](FIELDS.md) (fields and rules).

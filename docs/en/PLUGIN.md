@@ -18,10 +18,16 @@ not supported.
 
 The packages are in the [GitHub Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases),
 with the server of the same version (see [`INSTALL.md`](INSTALL.md)):
+`texte-distant-obs-plugin-X.Y.Z-windows-x64-setup.exe` (installer),
 `texte-distant-obs-plugin-X.Y.Z-windows-x64.zip` and `texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`.
-A Windows installer of the plugin will come with milestone M9.
 
-- **Windows**: close OBS, copy the `texte-distant` folder of the archive into
+- **Windows, installer**: run `texte-distant-obs-plugin-X.Y.Z-windows-x64-setup.exe` (administrator
+  rights; unsigned file: **More info → Run anyway**). It installs the plugin for every user of the
+  PC in `C:\ProgramData\obs-studio\plugins\texte-distant`, offers to close OBS when it is open
+  and warns when OBS is missing or older than 31.1. A new version installs over the old one;
+  uninstall: **Settings → Apps → Texte distant OBS plugin** (the plugin settings, in the OBS
+  configuration, are kept).
+- **Windows, archive**: close OBS, copy the `texte-distant` folder of the `.zip` into
   `C:\ProgramData\obs-studio\plugins\` (giving
   `C:\ProgramData\obs-studio\plugins\texte-distant\bin\64bit\texte-distant.dll`), start OBS again.
 - **Ubuntu**: `sudo apt install ./texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`, then start
@@ -112,6 +118,9 @@ cmake --preset windows-x64; cmake --build --preset windows-x64
 
 To do in a real OBS on Windows and on Linux before a release:
 
+- [ ] Windows: the installer opens in French and in English, warns when OBS is missing, offers
+      to close an open OBS; the plugin loads after a restart; uninstalling asks to close OBS when
+      it is open and removes the `texte-distant` folder; an older version installs over the current one.
 - [ ] The plugin loads (log), the menu **Tools → Texte distant…** opens in French and in English
       depending on the OBS language.
 - [ ] Right settings → "Connected"; wrong address → "Disconnected", then "Connected" as soon as

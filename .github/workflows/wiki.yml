@@ -1,18 +1,15 @@
 name: Wiki
 
-# Publishes the user guide (docs/USAGE.md, docs/en/USAGE.md) to the wiki of the repository.
+# Publishes the user guides (scripts/wiki.js lists them) to the wiki of the repository.
 # The wiki must be enabled and have a first page (created once on GitHub) to be cloned.
 
 on:
   push:
     branches: [main]
     paths:
-      - docs/INSTALL.md
-      - docs/en/INSTALL.md
-      - docs/USAGE.md
-      - docs/en/USAGE.md
-      - docs/PLUGIN.md
-      - docs/en/PLUGIN.md
+      # Any guide: the job does nothing when the wiki is already up to date.
+      - docs/*.md
+      - docs/en/*.md
       - scripts/wiki.js
       - scripts/build-wiki.js
       - .github/workflows/wiki.yml

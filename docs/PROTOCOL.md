@@ -26,6 +26,10 @@ l'emporte sur le fichier).
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
 | `TEXTE_DISTANT_DOCK_DIR`      | `packages/dock/dist/browser`    | Dossier du dock construit, servi sur `/dock/` (serveur installé : dossier `dock` à côté du programme)                            |
 | `TEXTE_DISTANT_UPDATE_CHECK`  | `on`                            | `off` : ne pas chercher de nouvelle version sur GitHub                                                                           |
+| `TEXTE_DISTANT_BROWSER`       | Chrome, Edge ou Chromium trouvé | Chemin du navigateur de la fenêtre **Se connecter**                                                                              |
+
+Options du programme : `--version` affiche la version ; `--open-dock` ouvre le dock du serveur de ce
+PC dans le navigateur, au port des réglages (raccourcis **Texte distant (dock)**).
 
 Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le
 signale au démarrage : n'importe qui sur le réseau local pourrait alors changer les textes.

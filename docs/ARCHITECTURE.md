@@ -7,10 +7,11 @@ et où regarder pour modifier quelque chose. Les détails de chaque partie sont 
 documents de ce dossier (voir [`README.md`](README.md)). Le plan de référence est
 [`PLAN.md`](../PLAN.md).
 
-> État : jalons M0 à M5, M7 et M8. Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
+> État : V1 terminée (jalons M0 à M9). Le serveur HTTP/WebSocket tourne (voir [`PROTOCOL.md`](PROTOCOL.md)),
 > sert le dock web (voir [`DOCK.md`](DOCK.md)), alimente le plugin OBS (voir [`PLUGIN.md`](PLUGIN.md))
 > et s'installe depuis les Releases (voir [`INSTALL.md`](INSTALL.md), §8 ci-dessous).
-> La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin.
+> La sortie `.txt` prévue en M6 est abandonnée : les textes passent uniquement par le plugin
+> (passage depuis l'ancien script : [`MIGRATION.md`](MIGRATION.md)).
 
 ## 1. Vue d'ensemble
 
@@ -73,7 +74,7 @@ d'export `source` fait pointer ces imports vers les fichiers `.ts` : TypeScript,
 | `index.ts`                 | `PROTOCOL_VERSION` et ré-export de tout ce qui précède                                                             |
 
 Chaque type est défini par un schéma zod (`fooSchema`) et son type TypeScript en est déduit
-(`z.infer`) : les fichiers JSON chargés et, plus tard, les messages reçus du dock sont validés
+(`z.infer`) : les fichiers JSON chargés et les messages reçus du dock et du plugin sont validés
 avec ces mêmes schémas.
 
 ### `packages/server/src`
@@ -273,6 +274,11 @@ Les raccourcis du dock ne contiennent pas de port : `texte-distant --open-dock` 
 lit les réglages et ouvre `http://127.0.0.1:<port>/dock/`. Le port s'écrit dans `server.env` par
 l'installateur Windows ou par le dock (`GET`/`PUT /api/settings/server`).
 
+Le plugin OBS a son installateur Windows (`packaging/windows/texte-distant-obs-plugin.iss`),
+séparé de celui du serveur : il écrit dans `C:\ProgramData\obs-studio\plugins`, donc avec les
+droits d'administrateur, alors que le serveur s'installe sans. Le job Windows de `obs-plugin.yml`
+le construit après `cmake --install`.
+
 Écarts au plan (§17) : pas d'image Docker ni de mode `online` en V1 (reportés en V2) ; le
 `.deb` installe un service **utilisateur** (la fenêtre de connexion à getpaird doit s'ouvrir sur
 le bureau) avec les données dans `~/.local/share/texte-distant`.
@@ -281,5 +287,4 @@ le bureau) avec les données dans `~/.local/share/texte-distant`.
 
 | Jalon | Ajout dans l'architecture                                            |
 | ----- | -------------------------------------------------------------------- |
-| M9    | Installateur Windows du plugin, documentation complète               |
 | V2    | Mode en ligne (comptes, HTTPS), image Docker, mise à jour en un clic |

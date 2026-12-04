@@ -78,11 +78,17 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   `GET /api/version` (`update`) et par un bandeau dans le dock (**Télécharger**, **Ignorer cette version**).
 - Workflow `release.yml` : un tag `vX.Y.Z` construit le serveur et le plugin et publie la Release ;
   `scripts/release-version.js` (`set`, `check`, `notes`).
+- Installateur Windows du plugin OBS (Inno Setup, droits d'administrateur, `C:\ProgramData\obs-studio\plugins`) :
+  propose de fermer OBS, prévient si OBS manque ou est plus ancien que 31.1 ; construit par `obs-plugin.yml` et
+  publié dans la Release.
+- Documentation complète : README en porte d'entrée (démarrage rapide, pannes, réseau, mises à jour),
+  `docs/TROUBLESHOOTING.md` (indicateurs et messages, réseau et pare-feu, FAQ) et `docs/MIGRATION.md` (depuis
+  `getpaird_to_txt.ps1`), aussi publiés dans le Wiki.
 
 ### Modifié
 
 - Jalon M6 (sortie `.txt` de compatibilité) abandonné : les textes iront dans OBS uniquement par le plugin.
-- Image Docker et mode en ligne reportés en V2 ; installateur Windows du plugin au jalon M9.
+- Image Docker et mode en ligne reportés en V2 ; plugin Linux : Ubuntu 24.04 seulement en V1.
 - `PATCH …/fields/:field` ne change que les réglages donnés (une clé à `null` est retirée) au lieu de remplacer
   tout le niveau.
 

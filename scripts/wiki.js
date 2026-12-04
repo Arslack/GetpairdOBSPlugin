@@ -1,25 +1,43 @@
 // @ts-check
 /**
- * Wiki pages built from the user guides (docs/USAGE.md, docs/PLUGIN.md and their English versions),
- * so that the guides are written once in the repository. Pure functions, used by `build-wiki.js`.
+ * Wiki pages built from the user guides listed in `WIKI_PAGES`, so that the guides are written once
+ * in the repository. Pure functions, used by `build-wiki.js`.
  */
 import path from 'node:path';
 
-/** Guide files of the repository and the wiki page each one becomes. */
+/** Guide files of the repository, the wiki page each one becomes and its title on the home page. */
 export const WIKI_PAGES = [
-  { source: 'docs/INSTALL.md', page: 'Installation' },
-  { source: 'docs/en/INSTALL.md', page: 'Installing' },
-  { source: 'docs/USAGE.md', page: 'Guide-utilisation' },
-  { source: 'docs/en/USAGE.md', page: 'User-guide' },
-  { source: 'docs/PLUGIN.md', page: 'Plugin-OBS' },
-  { source: 'docs/en/PLUGIN.md', page: 'OBS-plugin' },
+  { source: 'docs/INSTALL.md', page: 'Installation', title: 'Installation' },
+  { source: 'docs/en/INSTALL.md', page: 'Installing', title: 'Installing' },
+  { source: 'docs/USAGE.md', page: 'Guide-utilisation', title: "Guide d'utilisation" },
+  { source: 'docs/en/USAGE.md', page: 'User-guide', title: 'User guide' },
+  { source: 'docs/PLUGIN.md', page: 'Plugin-OBS', title: 'Plugin OBS' },
+  { source: 'docs/en/PLUGIN.md', page: 'OBS-plugin', title: 'OBS plugin' },
+  { source: 'docs/TROUBLESHOOTING.md', page: 'Depannage', title: 'Dépannage' },
+  { source: 'docs/en/TROUBLESHOOTING.md', page: 'Troubleshooting', title: 'Troubleshooting' },
+  {
+    source: 'docs/MIGRATION.md',
+    page: 'Migration-depuis-le-script',
+    title: 'Migration depuis le script',
+  },
+  {
+    source: 'docs/en/MIGRATION.md',
+    page: 'Migrating-from-the-script',
+    title: 'Migrating from the script',
+  },
 ];
 
-/** Home page of the wiki: one link per language. */
+/** @param {boolean} english */
+const homeLinks = (english) =>
+  WIKI_PAGES.filter((p) => p.source.startsWith('docs/en/') === english)
+    .map((p) => `[${p.title}](${p.page})`)
+    .join(' · ');
+
+/** Home page of the wiki: the guides of each language. */
 export const WIKI_HOME = `# Texte distant
 
-- 🇫🇷 [Installation](Installation) · [Guide d'utilisation](Guide-utilisation) · [Plugin OBS](Plugin-OBS)
-- 🇬🇧 [Installing](Installing) · [User guide](User-guide) · [OBS plugin](OBS-plugin)
+- 🇫🇷 ${homeLinks(false)}
+- 🇬🇧 ${homeLinks(true)}
 
 Ces pages sont générées depuis \`docs/\` : modifiez le dépôt, pas le wiki.
 These pages are generated from \`docs/en/\`: edit the repository, not the wiki.

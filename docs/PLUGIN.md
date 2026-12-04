@@ -18,10 +18,17 @@ n'est pas pris en charge.
 
 Les paquets sont dans les [Releases GitHub](https://github.com/Arslack/GetpairdOBSPlugin/releases),
 avec le serveur de la même version (voir [`INSTALL.md`](INSTALL.md)) :
+`texte-distant-obs-plugin-X.Y.Z-windows-x64-setup.exe` (installateur),
 `texte-distant-obs-plugin-X.Y.Z-windows-x64.zip` et `texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`.
-Un installateur Windows du plugin arrivera au jalon M9.
 
-- **Windows** : fermer OBS, copier le dossier `texte-distant` de l'archive dans
+- **Windows, installateur** : lancer `texte-distant-obs-plugin-X.Y.Z-windows-x64-setup.exe` (droits
+  d'administrateur ; fichier non signé : **Informations complémentaires → Exécuter quand même**).
+  Il installe le plugin pour tous les utilisateurs du PC dans
+  `C:\ProgramData\obs-studio\plugins\texte-distant`, propose de fermer OBS s'il est ouvert et
+  prévient si OBS manque ou est plus ancien que 31.1. Une nouvelle version s'installe par-dessus ;
+  désinstaller : **Paramètres → Applications → Texte distant OBS plugin** (les réglages du plugin,
+  dans la configuration d'OBS, sont gardés).
+- **Windows, archive** : fermer OBS, copier le dossier `texte-distant` du `.zip` dans
   `C:\ProgramData\obs-studio\plugins\` (on obtient
   `C:\ProgramData\obs-studio\plugins\texte-distant\bin\64bit\texte-distant.dll`), relancer OBS.
 - **Ubuntu** : `sudo apt install ./texte-distant-obs-plugin-X.Y.Z-ubuntu-x86_64.deb`, puis relancer OBS.
@@ -113,6 +120,9 @@ cmake --preset windows-x64; cmake --build --preset windows-x64
 
 À faire dans un vrai OBS sous Windows et sous Linux avant une version :
 
+- [ ] Windows : l'installateur s'ouvre en français et en anglais, prévient si OBS est absent,
+      propose de fermer un OBS ouvert ; le plugin se charge après relance ; la désinstallation
+      demande de fermer OBS s'il est ouvert et retire le dossier `texte-distant` ; une version plus ancienne s'installe par-dessus.
 - [ ] Le plugin se charge (journal), le menu **Outils → Texte distant…** s'ouvre en français et
       en anglais selon la langue d'OBS.
 - [ ] Réglages corrects → « Connecté » ; adresse fausse → « Déconnecté », puis « Connecté » dès

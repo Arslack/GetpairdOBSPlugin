@@ -12,18 +12,21 @@
 
 Modifiable avec la variable `TEXTE_DISTANT_DATA_DIR` (ou `--data-dir` pour la commande `cli`).
 
-| Fichier                      | Contenu                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| `config.json`                | Sources (nom, type, URL, intervalles), sans aucun secret                     |
-| `secrets.json`               | Cookies des Sources, **chiffrés** (AES-256-GCM)                              |
-| `secret.key`                 | Clé de chiffrement, générée au premier lancement (droits 600 sous Linux)     |
-| `browser-profiles/<source>/` | Profil du navigateur de connexion (contient la session getpaird)             |
-| `server.env`                 | Réglages du serveur, facultatif (voir [`INSTALL.md`](INSTALL.md#3-réglages)) |
+| Fichier                      | Contenu                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `config.json`                | Sources (nom, type, URL, intervalles) et postes, sans aucun secret ; `config.vN.json` : copie gardée avant une mise à jour du format |
+| `state.json`                 | Dernières valeurs et cibles de chaque poste, reprises au redémarrage                                                                 |
+| `secrets.json`               | Cookies des Sources et jetons des postes, **chiffrés** (AES-256-GCM)                                                                 |
+| `secret.key`                 | Clé de chiffrement, générée au premier lancement (droits 600 sous Linux)                                                             |
+| `browser-profiles/<source>/` | Profil du navigateur de connexion (contient la session getpaird)                                                                     |
+| `server.env`                 | Réglages du serveur, facultatif (voir [`INSTALL.md`](INSTALL.md#3-réglages))                                                         |
 
 ⚠️ `secret.key`, `secrets.json` et `browser-profiles/` donnent accès au compte getpaird :
 ne jamais les partager. Sans `secret.key`, `secrets.json` est illisible.
 
-## Commandes (en attendant le dock, M5)
+## Commandes `cli`
+
+Le dock fait tout cela ; la commande `cli` (depuis les sources) sert aux essais et aux scripts.
 
 ```bash
 pnpm --filter @texte-distant/server cli sources

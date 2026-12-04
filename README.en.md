@@ -6,32 +6,64 @@ _Texte distant_ (“remote text”) shows the data of a trading card game tourna
 (**getpaird** pairing, Magic: The Gathering in V1): player names, scores, life totals, round
 timer, pairings, standings…
 
-The system is made of:
+```mermaid
+flowchart LR
+  G[getpaird] -->|overlay| S[Texte distant server]
+  S <-->|WebSocket| D[Web dock<br/>browser or OBS]
+  S -->|WebSocket| O1[OBS + plugin<br/>PC 1]
+  S -->|WebSocket| O2[OBS + plugin<br/>PC 2…]
+```
 
-1. a Node.js **server** that polls the getpaird API and broadcasts the values in real time;
-2. a **web dock** to choose the followed tables and correct values by hand;
-3. an **OBS plugin** that adds a “Texte distant” (remote text) source.
+1. The **server** polls getpaird and broadcasts the values in real time.
+2. The **web dock** chooses the followed tables and corrects values by hand.
+3. The **OBS plugin** adds a **Texte distant** (remote text) source that shows one field
+   (“Slot A · player 1 · life”) with the usual formatting of an OBS text.
 
-> 🚧 Work in progress (milestones M0 to M5, M7 and M8: reading getpaird, Sources, stations and fields,
-> server with REST API and WebSocket, web dock, `cli` command, OBS plugin, packages and Releases). The full
-> plan is in [`PLAN.md`](PLAN.md) (French). The technical documentation is in [`docs/en/`](docs/en/README.md).
+Languages: **French** and **English** (interface, field labels, documentation). The project plan
+is in [`PLAN.md`](PLAN.md) (French), the documentation in [`docs/en/`](docs/en/README.md) (also in
+the [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki)).
 
-## 📦 Installation
+## 🚀 Quick start
 
-The server and the OBS plugin are downloaded from the [Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases):
-Windows installer or `.deb` for the server, see [`docs/en/INSTALL.md`](docs/en/INSTALL.md); plugin, see
-[`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#1-installation).
+1. **Install the server** on a PC of the network, often the OBS one: Windows installer, `.deb` package
+   (Ubuntu, Debian) or portable version, in the
+   [Releases](https://github.com/Arslack/GetpairdOBSPlugin/releases). → [`docs/en/INSTALL.md`](docs/en/INSTALL.md)
+2. **Install the OBS plugin** (OBS 31.1 or newer) on each PC with OBS: Windows installer or Ubuntu 24.04
+   `.deb`, from the **same** Release as the server. → [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#1-installation)
+3. **Add a getpaird Source**: open the dock (**Texte distant (dock)** shortcut, or
+   `http://127.0.0.1:8787/dock/`), **Sources** page, paste the **overlay URL** of the tournament
+   (`https://getpaird.io/overlay/<code>/data`), then **Test the connection**. When the overlay asks for a
+   login, **Log in** opens getpaird in a browser and keeps the session.
+   → [`docs/en/USAGE.md`](docs/en/USAGE.md#3-add-a-source)
 
-## 📖 User guide
+   > 🔒 The getpaird session cookie lets anyone act **on your behalf**: do not share it. The server keeps
+   > it encrypted and never sends it back to the dock.
 
-**[Read the user guide](docs/en/USAGE.md)** (also in the [Wiki](https://github.com/Arslack/GetpairdOBSPlugin/wiki)): start the server,
-add a Source, create a station and its slots, then drive the live show from the dock.
-The OBS plugin has its own guide: [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md).
+4. **Create a station and its slots** (**Stations** page): one station per OBS, one slot per followed
+   match (featured match or table number). Copy the server address, the station id and the token into
+   OBS, **Tools → Texte distant…**. → [`docs/en/USAGE.md`](docs/en/USAGE.md#4-create-a-station-and-its-slots),
+   [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#2-connecting-to-the-server)
+5. **Add texts in OBS**: **+ → Texte distant**, choose the **Field** in the list.
+   → [`docs/en/PLUGIN.md`](docs/en/PLUGIN.md#3-adding-a-text); field list:
+   [`docs/en/FIELDS.md`](docs/en/FIELDS.md#field-list)
+6. **Drive the live show** from the dock: choice of tables, mode of each field (site, typed, default
+   value), correcting a value, **On air** lock, questions of the server at each round.
+   → [`docs/en/USAGE.md`](docs/en/USAGE.md#5-drive-the-live-show)
 
 [![Live page of the dock](docs/images/en/direct-slot.png)](docs/en/USAGE.md)
 
-Languages: **French** and **English** (texts, field labels and documentation). See
-[`docs/en/SOURCES.md`](docs/en/SOURCES.md#language).
+## 🛟 Outages, network and questions
+
+- **Indicators and messages** (server unreachable, Source down, getpaird login needed, plugin
+  refused…) and **FAQ**: [`docs/en/TROUBLESHOOTING.md`](docs/en/TROUBLESHOOTING.md). During an outage, OBS
+  keeps the last texts and the timer keeps running.
+- **Network**: everything on one PC, nothing to open. With OBS or the dock on other PCs, open the port of
+  the server (8787) **on the server PC only** and protect the dock with a password.
+  → [`docs/en/TROUBLESHOOTING.md`](docs/en/TROUBLESHOOTING.md#2-network-and-firewall)
+- **Updates**: the dock and the plugin tell about a new Release; install the server and the plugin over
+  the old ones, or go back to an older Release. → [`docs/en/INSTALL.md`](docs/en/INSTALL.md#4-updates)
+- **From the `getpaird_to_txt.ps1` script**: how its `.txt` files map to the fields.
+  → [`docs/en/MIGRATION.md`](docs/en/MIGRATION.md)
 
 ## Development
 
