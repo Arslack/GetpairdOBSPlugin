@@ -101,6 +101,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           mkdir assets
           mv artifacts/server-*/* assets/
+          cp obs-plugin/LICENSE artifacts/texte-distant-windows-x64/
           (cd artifacts/texte-distant-windows-x64 && zip -qr "../../assets/texte-distant-obs-plugin-$version-windows-x64.zip" .)
           mv artifacts/texte-distant-windows-x64-setup/* assets/
           plugin_deb=(artifacts/texte-distant-ubuntu-x86_64/texte-distant-*.deb)

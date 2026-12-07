@@ -60,3 +60,8 @@ target_sources(
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+
+if(OS_LINUX)
+  # Debian packages keep the licence in /usr/share/doc/<package>/copyright.
+  install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/${CMAKE_PROJECT_NAME} RENAME copyright)
+endif()

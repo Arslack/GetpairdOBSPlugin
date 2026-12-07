@@ -2,6 +2,7 @@
   "name": "@texte-distant/dock",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-2.0-or-later",
   "description": "Web dock (Angular) to drive stations, slots and fields — served by the server on /dock",
   "type": "module",
   "scripts": {

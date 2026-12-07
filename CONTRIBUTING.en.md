@@ -3,6 +3,8 @@
 🇫🇷 [Version française](CONTRIBUTING.md)
 
 The reference plan is [`PLAN.md`](PLAN.md) (French); the code rules are in [`CLAUDE.md`](CLAUDE.md) (French).
+The project is under the GPL-2.0-or-later license ([`LICENSE`](LICENSE)): a contribution is
+published under this same license.
 
 ## Branches
 
