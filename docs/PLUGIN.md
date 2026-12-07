@@ -8,7 +8,7 @@ Le plugin ajoute à OBS une source **Texte distant** : un texte dont la valeur v
 le jeton d'un poste (voir [`FIELDS.md`](FIELDS.md)) et ajoute le dock du serveur dans OBS.
 
 Code : [`obs-plugin/`](../obs-plugin/) (C++17, Qt 6, à partir de
-[obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)), licence GPL-2.0 comme OBS.
+[obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)), licence GPL-2.0-or-later comme OBS.
 
 ## 1. Installation
 

@@ -2,6 +2,7 @@
   "name": "@texte-distant/server",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-2.0-or-later",
   "description": "Polls tournament APIs, resolves fields and broadcasts values to OBS and docks",
   "type": "module",
   "main": "./dist/index.js",

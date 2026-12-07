@@ -86,3 +86,10 @@ cd obs-plugin && cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x
 ```
 
 Voir [`CONTRIBUTING.md`](CONTRIBUTING.md) (branches, commits, PR) et [`CLAUDE.md`](CLAUDE.md) pour les conventions.
+
+## Licence
+
+Copyright (C) 2026 Texte distant contributors. Texte distant est un logiciel libre : vous pouvez le
+redistribuer et le modifier selon les termes de la licence publique générale GNU, version 2 ou
+(à votre choix) toute version ultérieure ([`LICENSE`](LICENSE)). Il est fourni **sans aucune
+garantie**.

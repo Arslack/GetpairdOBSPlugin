@@ -84,6 +84,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 - Documentation complète : README en porte d'entrée (démarrage rapide, pannes, réseau, mises à jour),
   `docs/TROUBLESHOOTING.md` (indicateurs et messages, réseau et pare-feu, FAQ) et `docs/MIGRATION.md` (depuis
   `getpaird_to_txt.ps1`), aussi publiés dans le Wiki.
+- Licence libre GPL-2.0-or-later pour tout le projet (`LICENSE`), livrée avec chaque paquet du serveur
+  et du plugin.
 
 ### Modifié
 

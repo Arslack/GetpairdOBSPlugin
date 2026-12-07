@@ -8,7 +8,7 @@ colour, outline, alignment); only the content is driven. It connects to the serv
 of a station (see [`FIELDS.md`](FIELDS.md)) and adds the server dock to OBS.
 
 Code: [`obs-plugin/`](../../obs-plugin/) (C++17, Qt 6, from
-[obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)), GPL-2.0 licence like OBS.
+[obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)), GPL-2.0-or-later licence like OBS.
 
 ## 1. Installation
 

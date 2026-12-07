@@ -68,7 +68,7 @@ await build({
   logLevel: 'warning',
 });
 
-// 2. Files next to the program, in both forms, with the licences of what they contain.
+// 2. Files next to the program, in both forms, with its licence and those of what it contains.
 const legal = `${bundle}.LEGAL.txt`;
 const nodeLicense = [
   path.join(path.dirname(process.execPath), 'LICENSE'),
@@ -85,6 +85,7 @@ const licences = [
 rmSync(legal, { force: true });
 for (const dir of [appDir, portableDir]) {
   writeFileSync(path.join(dir, 'THIRD-PARTY-LICENSES.txt'), licences);
+  cpSync(path.join(root, 'LICENSE'), path.join(dir, 'LICENSE'));
   cpSync(dockDir, path.join(dir, 'dock'), { recursive: true });
   cpSync(path.join(root, 'profiles'), path.join(dir, 'profiles'), {
     recursive: true,

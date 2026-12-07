@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Texte distant pour OBS — pairing de tournois TCG (getpaird) vers des sources texte OBS",
-  "license": "UNLICENSED",
+  "license": "GPL-2.0-or-later",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {

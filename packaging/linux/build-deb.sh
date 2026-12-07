@@ -17,7 +17,11 @@ cp -r "$app" "$pkg/usr/lib/texte-distant"
 install -m 755 "$here/texte-distant" "$pkg/usr/bin/texte-distant"
 install -m 644 "$here/texte-distant.service" "$pkg/usr/lib/systemd/user/"
 install -m 644 "$here/texte-distant-dock.desktop" "$pkg/usr/share/applications/"
-cp "$app/THIRD-PARTY-LICENSES.txt" "$pkg/usr/share/doc/texte-distant-server/copyright"
+{
+  printf 'Texte distant\nCopyright (C) 2026 Texte distant contributors\n'
+  printf 'License: GPL-2.0-or-later, see /usr/lib/texte-distant/LICENSE\n\n'
+  cat "$app/THIRD-PARTY-LICENSES.txt"
+} >"$pkg/usr/share/doc/texte-distant-server/copyright"
 
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: texte-distant-server
