@@ -7,6 +7,14 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Corrigé
+
+- Dock : les formulaires d'une Source et d'un slot n'envoient que les réglages changés, et un modèle de
+  ligne est envoyé seul ; un formulaire resté ouvert ne remet plus les anciennes valeurs changées
+  entre-temps dans un autre dock (#26).
+- Un modèle de ligne vidé revient au modèle par défaut (`null` dans `PUT /api/stations/:id`) au lieu de
+  garder l'ancien.
+
 ## [0.9.0] - 2026-12-09
 
 ### Ajouté
