@@ -78,9 +78,9 @@ autre personne après un rechargement.
 Deux modifications de réglages différents sont gardées toutes les deux (chaque réglage de champ,
 valeur saisie ou verrou ne change que ce qu'il touche). Pour un même réglage, la dernière
 enregistrée l'emporte, sans avertissement. Les formulaires **Modifier** d'une Source ou d'un
-slot envoient tout le formulaire : si deux personnes modifient la même Source en même temps, le
-dernier **Enregistrer** remplace aussi ce que l'autre vient de changer. Se répartir les rôles
-(une personne aux Sources et Postes, les autres au Direct) évite ces écrasements. Les profils de
+slot n'envoient que ce qui a été changé dans le formulaire : un formulaire resté ouvert ne remet
+pas les anciennes valeurs des autres réglages. Se répartir les rôles (une personne aux Sources et
+Postes, les autres au Direct) évite de modifier le même réglage à deux. Les profils de
 jeu sont en lecture seule dans le dock ; la langue du dock est propre à chaque navigateur.
 
 **Plusieurs OBS ?** Un poste par OBS (ou par scène qui affiche ses propres matchs), chacun avec

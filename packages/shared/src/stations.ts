@@ -67,6 +67,15 @@ export const lineTemplatesSchema = z.object({
 });
 export type StationTemplates = z.output<typeof lineTemplatesSchema>;
 
+const templateChange = z.string().nullable().optional();
+/** Change of the line templates of a station: only the given ones, `null` back to built-in. */
+export const lineTemplatesPatchSchema = z.object({
+  pairing: templateChange,
+  pairingBye: templateChange,
+  standing: templateChange,
+});
+export type StationTemplatesPatch = z.output<typeof lineTemplatesPatchSchema>;
+
 /** Templates to use: the station's own, else the built-in ones of `language`. */
 export function templatesFor(
   templates: StationTemplates,
