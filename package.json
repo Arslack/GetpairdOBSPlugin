@@ -1,6 +1,6 @@
 {
   "name": "texte-distant",
-  "version": "0.0.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Texte distant pour OBS — pairing de tournois TCG (getpaird) vers des sources texte OBS",
   "license": "GPL-2.0-or-later",
