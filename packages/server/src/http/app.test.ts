@@ -311,6 +311,17 @@ describe('REST API', () => {
     expect(faster.json()).toMatchObject({
       polling: { activeIntervalMs: 1000, idleIntervalMs: 9000 },
     });
+
+    const putTemplates = (templates: Record<string, string | null>) =>
+      app.inject({ method: 'PUT', url: `/api/stations/${station.id}`, payload: { templates } });
+    await putTemplates({ pairing: 'T{table}' });
+    await putTemplates({ standing: '{rank}' });
+    expect((await putTemplates({ pairing: null })).json()).toMatchObject({
+      templates: { standing: '{rank}' },
+    });
+    expect((await app.inject(`/api/stations/${station.id}`)).json().templates).toEqual({
+      standing: '{rank}',
+    });
   });
 
   it('labels the fields in the asked language, with the value read from the site', async () => {

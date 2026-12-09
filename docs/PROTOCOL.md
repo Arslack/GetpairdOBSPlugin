@@ -101,7 +101,7 @@ s'il est enregistré, `""` sinon : **jamais la valeur**), `state` (état de l'in
 | `GET /api/stations`             | Liste                                                                              |
 | `POST /api/stations`            | `{ name, sourceId }` → 201 `{ station, token }`                                    |
 | `GET /api/stations/:id`         | Poste (sans jeton)                                                                 |
-| `PUT /api/stations/:id`         | `{ name?, sourceId?, templates? }`                                                 |
+| `PUT /api/stations/:id`         | `{ name?, sourceId?, templates? }` ; `null` remet un modèle de ligne par défaut    |
 | `DELETE /api/stations/:id`      | 204                                                                                |
 | `POST /api/stations/:id/token`  | `{ token }` : nouveau jeton, les plugins connectés avec l'ancien sont coupés       |
 | `GET /api/stations/:id/state`   | `{ slots, prompts }`                                                               |

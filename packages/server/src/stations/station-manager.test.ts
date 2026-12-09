@@ -147,6 +147,23 @@ describe('StationManager — stations and storage', () => {
     expect(() => manager.find(station.id)).toThrow(StationError);
   });
 
+  it('changes only the line templates given, a null going back to the built-in one', async () => {
+    const { manager } = await setup();
+    const { id } = await manager.create({ name: 'Stream', sourceId: SOURCE_ID });
+    await manager.update(id, { templates: { pairing: 'T{table}', standing: '{rank}' } });
+    await manager.update(id, { templates: { pairingBye: '{name} bye' } });
+    expect(manager.get(id)?.templates).toEqual({
+      pairing: 'T{table}',
+      pairingBye: '{name} bye',
+      standing: '{rank}',
+    });
+    await manager.update(id, { templates: { pairing: null } });
+    expect((await ConfigStore.open(dir)).stations[0]?.templates).toEqual({
+      pairingBye: '{name} bye',
+      standing: '{rank}',
+    });
+  });
+
   it('keeps the token encrypted, out of config.json, and deletes it with the station', async () => {
     const { manager, secrets } = await setup();
     const station = await manager.create({ name: 'Stream', sourceId: SOURCE_ID });
