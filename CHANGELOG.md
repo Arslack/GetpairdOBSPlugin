@@ -7,6 +7,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
 ### Ajouté
 
 - Monorepo pnpm (`shared`, `server`, `dock` Angular), TypeScript strict, ESLint, Prettier, Vitest.
