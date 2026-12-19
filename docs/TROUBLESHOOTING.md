@@ -97,6 +97,13 @@ le serveur. Les autres champs suivent leur règle **Si absente** ([`FIELDS.md`](
 récente), que le journal contient `[texte-distant] plugin loaded`, et sous Linux qu'OBS n'est pas
 le Flatpak ([`PLUGIN.md`](PLUGIN.md#1-installation)).
 
+**Le dock « Texte distant » n'apparaît pas dans OBS.** Vérifier que **Afficher le dock du serveur
+dans OBS** est coché dans **Outils → Texte distant…** et regarder le menu **Docks**. Avec le
+plugin 0.9.0, le dock peut manquer quand le navigateur intégré d'OBS démarre après le plugin (le
+journal contient `OBS browser panel not available: no dock`) : installer le plugin 0.9.1 ou plus
+récent, ou en attendant ajouter le dock à la main (**Docks → Docks de navigateur
+personnalisés…**, adresse `http://127.0.0.1:8787/dock/`).
+
 **Changer de port, mettre à jour, revenir en arrière ?** Voir [`INSTALL.md`](INSTALL.md) (§3, §4).
 
 **Je viens du script `getpaird_to_txt.ps1`.** Voir [`MIGRATION.md`](MIGRATION.md).

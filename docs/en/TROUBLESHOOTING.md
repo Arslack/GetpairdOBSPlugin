@@ -94,6 +94,12 @@ every second. The other fields follow their **When missing** rule ([`FIELDS.md`]
 the log holds `[texte-distant] plugin loaded`, and on Linux that OBS is not the Flatpak
 ([`PLUGIN.md`](PLUGIN.md#1-installation)).
 
+**The "Texte distant" dock does not show in OBS.** Check that **Show the dock of the server in OBS**
+is ticked in **Tools → Texte distant…** and look in the **Docks** menu. With the 0.9.0 plugin, the
+dock can be missing when the OBS built-in browser starts after the plugin (the log holds
+`OBS browser panel not available: no dock`): install the 0.9.1 plugin or newer, or meanwhile add
+the dock by hand (**Docks → Custom Browser Docks…**, address `http://127.0.0.1:8787/dock/`).
+
 **Change the port, update, go back?** See [`INSTALL.md`](INSTALL.md) (§3, §4).
 
 **I come from the `getpaird_to_txt.ps1` script.** See [`MIGRATION.md`](MIGRATION.md).

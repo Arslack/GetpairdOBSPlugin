@@ -127,6 +127,7 @@ void onFrontendEvent(obs_frontend_event event, void *)
 		frontendReady = false;
 		Connection::instance().setOnStatusChanged(nullptr);
 		stopUpdateCheck();
+		stopBrowserDock();
 		break;
 	default:
 		break;
