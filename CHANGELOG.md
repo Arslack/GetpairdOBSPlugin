@@ -7,6 +7,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-19
+
 ### Corrigé
 
 - Plugin OBS : le dock « Texte distant » s'ajoute aussi quand le navigateur intégré d'OBS démarre après le
