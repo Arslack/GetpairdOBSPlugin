@@ -7,6 +7,11 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Modifié
+
+- `docs/INSTALL.md` : sous Linux, relancer le service (`systemctl --user restart texte-distant`)
+  après l'installation d'une autre version du `.deb`, le serveur lancé gardant l'ancienne.
+
 ## [0.9.1] - 2026-12-19
 
 ### Corrigé

@@ -131,7 +131,8 @@ préversions sont ignorées). Si elle est plus récente, la console l'indique et
 bandeau : **Télécharger** ouvre la page de la Release, **Ignorer cette version** masque le
 bandeau dans ce navigateur. La mise à jour reste manuelle : installer la nouvelle version
 par-dessus l'ancienne (installateur, `sudo apt install ./….deb`, ou remplacer le dossier
-portable) ; les données sont gardées. Mettre à jour le plugin OBS en même temps.
+portable) ; les données sont gardées. Sous Linux, le serveur déjà lancé garde l'ancienne version
+jusqu'à `systemctl --user restart texte-distant`. Mettre à jour le plugin OBS en même temps.
 
 Sans accès à Internet, la recherche échoue sans bruit et réessaie quelques minutes plus tard ;
 `TEXTE_DISTANT_UPDATE_CHECK=off` la désactive.
@@ -144,7 +145,8 @@ cette version) : pour revenir en arrière, prendre ceux d'une Release plus ancie
 par-dessus, serveur et plugin de la **même** Release :
 
 - Windows : lancer l'installateur de l'ancienne version (il remplace la version installée) ;
-- Ubuntu : `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb` ;
+- Ubuntu : `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb`, puis
+  `systemctl --user restart texte-distant` ;
 - portables : remplacer le dossier.
 
 Les données sont gardées. Quand une version change le format de `config.json`, elle garde d'abord

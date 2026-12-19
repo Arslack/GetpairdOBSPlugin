@@ -128,7 +128,8 @@ When it starts, then twice a day, the server looks at the latest GitHub Release 
 ignored). If it is newer, the console says so and the dock shows a banner: **Download** opens
 the page of the Release, **Ignore this version** hides the banner in this browser. Updating stays
 manual: install the new version over the old one (installer, `sudo apt install ./….deb`, or
-replace the portable folder); the data is kept. Update the OBS plugin at the same time.
+replace the portable folder); the data is kept. On Linux, a running server keeps the old version
+until `systemctl --user restart texte-distant`. Update the OBS plugin at the same time.
 
 Without Internet access, the check fails silently and tries again a few minutes later;
 `TEXTE_DISTANT_UPDATE_CHECK=off` turns it off.
@@ -141,7 +142,8 @@ version): to go back, take those of an older Release in the
 the current ones, server and plugin of the **same** Release:
 
 - Windows: run the installer of the older version (it replaces the installed one);
-- Ubuntu: `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb`;
+- Ubuntu: `sudo apt install --allow-downgrades ./texte-distant-server_X.Y.Z_amd64.deb`, then
+  `systemctl --user restart texte-distant`;
 - portables: replace the folder.
 
 The data is kept. When a version changes the format of `config.json`, it first keeps a copy of the
