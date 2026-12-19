@@ -100,7 +100,7 @@ window is possible).
 | `GET /api/stations`             | List                                                                            |
 | `POST /api/stations`            | `{ name, sourceId }` → 201 `{ station, token }`                                 |
 | `GET /api/stations/:id`         | Station (without token)                                                         |
-| `PUT /api/stations/:id`         | `{ name?, sourceId?, templates? }`                                              |
+| `PUT /api/stations/:id`         | `{ name?, sourceId?, templates? }`; `null` restores a built-in line template    |
 | `DELETE /api/stations/:id`      | 204                                                                             |
 | `POST /api/stations/:id/token`  | `{ token }`: new token, plugins connected with the old one are disconnected     |
 | `GET /api/stations/:id/state`   | `{ slots, prompts }`                                                            |

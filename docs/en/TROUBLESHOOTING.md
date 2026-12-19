@@ -75,9 +75,9 @@ by one, in their order of arrival. Stations, slots and fields update live in eve
 **Sources** page shows another person's changes after a reload. Two changes of different
 settings are both kept (each field setting, typed value or lock only changes what it touches).
 For the same setting, the last one saved wins, without warning. The **Edit** forms of a Source or
-a slot send the whole form: when two people edit the same Source at the same time, the last
-**Save** also replaces what the other one just changed. Sharing the roles (one person on Sources
-and Stations, the others on Live) avoids these overwrites. Game profiles are read-only in the dock;
+a slot only send what was changed in the form: a form left open does not put back the old values
+of the other settings. Sharing the roles (one person on Sources and Stations, the others on Live)
+avoids changing the same setting twice. Game profiles are read-only in the dock;
 the dock language belongs to each browser.
 
 **Several OBS?** One station per OBS (or per scene showing its own matches), each with its token;

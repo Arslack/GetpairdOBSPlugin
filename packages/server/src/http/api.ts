@@ -1,7 +1,7 @@
 import {
   fieldConfigChangeSchema,
   FEATURED_SLOTS,
-  lineTemplatesSchema,
+  lineTemplatesPatchSchema,
   localize,
   msg,
   parseLanguage,
@@ -87,7 +87,7 @@ const sourceInputSchema = sourcePatchSchema.extend({
 });
 const stationInputSchema = stationSchema.pick({ name: true, sourceId: true });
 const stationPatchSchema = stationInputSchema.partial().extend({
-  templates: lineTemplatesSchema.optional(),
+  templates: lineTemplatesPatchSchema.optional(),
 });
 const slotPatchSchema = z.object({
   label: slot.label.unwrap().optional(),

@@ -13,20 +13,24 @@ import {
   templatesFor,
   type FeaturedSlot,
   type Slot,
+  type SlotTarget,
   type Station,
   type StationTemplates,
+  type StationTemplatesPatch,
 } from '@texte-distant/shared';
-import { Api } from '../core/api';
+import { Api, type SlotInput } from '../core/api';
+import { changes } from '../core/changes';
 import { targetLabel } from '../core/format';
 import { I18n } from '../core/i18n';
 import { Live } from '../core/live';
 import { Notices } from '../core/notices';
 import { SourceList } from '../core/sources';
 
-/** Slot being added (`isNew`) or edited. */
-interface SlotDraft {
+/** Slot being added (`initial: null`) or edited. */
+export interface SlotDraft {
   stationId: string;
-  isNew: boolean;
+  /** The edited slot as the form showed it at first: only what differs from it is sent. */
+  initial: Slot | null;
   id: string;
   label: string;
   kind: 'featured' | 'table';
@@ -144,7 +148,7 @@ interface ShownToken {
                   required
                   maxlength="8"
                   size="4"
-                  [disabled]="!draft.isNew"
+                  [disabled]="draft.initial !== null"
                   [(ngModel)]="draft.id"
                 />
               </label>
@@ -266,10 +270,7 @@ export class Stations implements OnInit {
   }
 
   protected setTemplate(station: Station, key: keyof StationTemplates, value: string): void {
-    // An empty template goes back to the built-in one.
-    const templates: StationTemplates = Object.fromEntries(
-      Object.entries({ ...station.templates, [key]: value }).filter(([, text]) => text?.trim()),
-    );
+    const templates = templateChange(key, value);
     void this.notices.attempt(this.api.updateStation(station.id, { templates }));
   }
 
@@ -291,7 +292,7 @@ export class Stations implements OnInit {
     const target = slot?.target ?? { kind: 'featured', n: 1 };
     this.slotDraft.set({
       stationId: station.id,
-      isNew: slot === null,
+      initial: slot,
       id: slot?.id ?? nextSlotId(station),
       label: slot?.label ?? '',
       kind: target.kind,
@@ -302,17 +303,12 @@ export class Stations implements OnInit {
   }
 
   protected async saveSlot(draft: SlotDraft): Promise<void> {
-    const target =
-      draft.kind === 'featured'
-        ? { kind: 'featured' as const, n: draft.n }
-        : { kind: 'table' as const, table: draft.table };
-    const saved = await this.notices.attempt(
-      this.api.setSlot(draft.stationId, draft.id, {
-        label: draft.label,
-        target,
-        onNewRound: draft.onNewRound,
-      }),
-    );
+    const input = slotPatch(draft);
+    if (Object.keys(input).length === 0) {
+      this.slotDraft.set(null);
+      return;
+    }
+    const saved = await this.notices.attempt(this.api.setSlot(draft.stationId, draft.id, input));
     if (saved !== undefined) this.slotDraft.set(null);
   }
 
@@ -326,6 +322,31 @@ export class Stations implements OnInit {
     if (await this.notices.run(navigator.clipboard.writeText(text)))
       this.notices.show('ok', this.t().common.copied);
   }
+}
+
+/** What to send for a slot: all of a new one, else only what was changed in the form. */
+export function slotPatch(draft: SlotDraft): SlotInput {
+  const target: SlotTarget =
+    draft.kind === 'featured'
+      ? { kind: 'featured', n: draft.n }
+      : { kind: 'table', table: draft.table };
+  const input: Required<SlotInput> = { label: draft.label, target, onNewRound: draft.onNewRound };
+  const { initial } = draft;
+  if (initial === null) return input;
+  const patch: SlotInput = changes(initial, input, ['label', 'onNewRound']);
+  if (!sameTarget(initial.target, target)) patch.target = target;
+  return patch;
+}
+
+function sameTarget(a: SlotTarget, b: SlotTarget): boolean {
+  return a.kind === 'featured'
+    ? b.kind === 'featured' && a.n === b.n
+    : b.kind === 'table' && a.table === b.table;
+}
+
+/** Change of one line template; an empty one goes back to the built-in template. */
+export function templateChange(key: keyof StationTemplates, value: string): StationTemplatesPatch {
+  return { [key]: value.trim() ? value : null };
 }
 
 /** First free letter: A, B, C… */

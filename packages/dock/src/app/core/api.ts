@@ -10,7 +10,7 @@ import type {
   SlotTarget,
   SourceView,
   Station,
-  StationTemplates,
+  StationTemplatesPatch,
   TableInfo,
   ServerSettingsView,
   VersionInfo,
@@ -82,7 +82,7 @@ export class Api {
     this.request<CreatedStation>('POST', 'stations', { name, sourceId });
   updateStation = (
     id: string,
-    patch: { name?: string; sourceId?: string; templates?: StationTemplates },
+    patch: { name?: string; sourceId?: string; templates?: StationTemplatesPatch },
   ) => this.request<Station>('PUT', `stations/${enc(id)}`, patch);
   deleteStation = (id: string) => this.request<undefined>('DELETE', `stations/${enc(id)}`);
   regenerateToken = (id: string) =>

@@ -9,13 +9,14 @@ import {
   type SourceView,
 } from '@texte-distant/shared';
 import { Api, type SourceInput } from '../core/api';
+import { changes, isEmpty } from '../core/changes';
 import { I18n } from '../core/i18n';
 import { Notices } from '../core/notices';
 import { SourceList } from '../core/sources';
 import { SourceStatus } from '../ui/source-status';
 
 /** Source being created (`id: null`) or edited. */
-interface SourceDraft {
+export interface SourceDraft {
   id: string | null;
   name: string;
   enabled: boolean;
@@ -144,6 +145,8 @@ export class Sources implements OnInit {
   protected readonly minInterval = MIN_POLL_INTERVAL_MS;
   protected readonly profiles = signal<readonly ProfileView[]>([]);
   protected readonly editing = signal<SourceDraft | null>(null);
+  /** The edited Source as the form showed it at first: only what differs from it is sent. */
+  private initial: SourceDraft | null = null;
   protected readonly busy = signal(false);
 
   ngOnInit(): void {
@@ -157,7 +160,7 @@ export class Sources implements OnInit {
   protected edit(source: SourceView | null): void {
     const config = source?.config ?? {};
     const polling = source?.polling ?? pollingSettingsSchema.parse({});
-    this.editing.set({
+    const draft: SourceDraft = {
       id: source?.id ?? null,
       name: source?.name ?? '',
       enabled: source?.enabled ?? true,
@@ -168,27 +171,26 @@ export class Sources implements OnInit {
       activeIntervalMs: polling.activeIntervalMs,
       idleIntervalMs: polling.idleIntervalMs,
       profileId: source?.profileId ?? AUTO_PROFILE,
-    });
+    };
+    this.initial = { ...draft };
+    this.editing.set(draft);
   }
 
   protected async save(draft: SourceDraft): Promise<void> {
-    const input: SourceInput = {
-      name: draft.name,
-      providerId: 'getpaird',
-      enabled: draft.enabled,
-      config: {
-        mode: draft.mode,
-        url: draft.url,
-        cookie: draft.cookie,
-        replayFile: draft.replayFile,
-      },
-      polling: { activeIntervalMs: draft.activeIntervalMs, idleIntervalMs: draft.idleIntervalMs },
-      profileId: draft.profileId,
-    };
+    const initial = this.initial;
+    let request: Promise<SourceView>;
+    if (draft.id === null || initial === null) {
+      request = this.api.createSource(sourceInput(draft));
+    } else {
+      const patch = sourcePatch(initial, draft);
+      if (isEmpty(patch)) {
+        this.editing.set(null);
+        return;
+      }
+      request = this.api.updateSource(draft.id, patch);
+    }
     this.busy.set(true);
-    const saved = await this.notices.attempt(
-      draft.id === null ? this.api.createSource(input) : this.api.updateSource(draft.id, input),
-    );
+    const saved = await this.notices.attempt(request);
     this.busy.set(false);
     if (saved === undefined) return;
     this.editing.set(null);
@@ -218,6 +220,33 @@ export class Sources implements OnInit {
     await this.notices.run(this.api.deleteSource(source.id));
     await this.sourceList.reload();
   }
+}
+
+/** A new Source, with every setting of the form. */
+function sourceInput(draft: SourceDraft): SourceInput {
+  return {
+    name: draft.name,
+    providerId: 'getpaird',
+    enabled: draft.enabled,
+    config: {
+      mode: draft.mode,
+      url: draft.url,
+      cookie: draft.cookie,
+      replayFile: draft.replayFile,
+    },
+    polling: { activeIntervalMs: draft.activeIntervalMs, idleIntervalMs: draft.idleIntervalMs },
+    profileId: draft.profileId,
+  };
+}
+
+/** Only the settings changed in the form (a cookie left masked is kept by the server anyway). */
+export function sourcePatch(initial: SourceDraft, draft: SourceDraft): Partial<SourceInput> {
+  const patch: Partial<SourceInput> = changes(initial, draft, ['name', 'enabled', 'profileId']);
+  const config = changes(initial, draft, ['mode', 'url', 'cookie', 'replayFile']);
+  const polling = changes(initial, draft, ['activeIntervalMs', 'idleIntervalMs']);
+  if (!isEmpty(config)) patch.config = config;
+  if (!isEmpty(polling)) patch.polling = polling;
+  return patch;
 }
 
 function text(value: unknown): string {

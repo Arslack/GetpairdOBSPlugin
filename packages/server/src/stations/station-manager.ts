@@ -16,7 +16,6 @@ import {
   getLanguage,
   type Language,
   templatesFor,
-  type LineTemplates,
   type Pairing,
   type Slot,
   type SlotStatusMessage,
@@ -24,6 +23,7 @@ import {
   type SourceStatus,
   type Station,
   type StationPrompt,
+  type StationTemplatesPatch,
   type TournamentSnapshot,
 } from '@texte-distant/shared';
 import type * as z from 'zod';
@@ -258,7 +258,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
 
   async update(
     stationId: string,
-    patch: { name?: string; sourceId?: string; templates?: Partial<LineTemplates> },
+    patch: { name?: string; sourceId?: string; templates?: StationTemplatesPatch },
   ): Promise<Station> {
     const current = this.station(stationId);
     if (patch.sourceId !== undefined && patch.sourceId !== current.sourceId) {
@@ -277,7 +277,7 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       ...current,
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.sourceId === undefined ? {} : { sourceId: patch.sourceId }),
-      templates: { ...current.templates, ...patch.templates },
+      templates: patchTemplates(current.templates, patch.templates ?? {}),
     });
   }
 
@@ -770,6 +770,15 @@ function withField(
   const empty = patch !== null && Object.keys(patch).length === 0;
   if (patch === null || (empty && parseFieldId(key)?.kind !== 'raw')) return rest;
   return { ...rest, [key]: patch };
+}
+
+/** Templates with the given ones replaced; `null` goes back to the built-in template. */
+function patchTemplates(
+  templates: Station['templates'],
+  patch: StationTemplatesPatch,
+): Station['templates'] {
+  const merged = { ...templates, ...withoutUndefined(patch) };
+  return Object.fromEntries(Object.entries(merged).filter(([, text]) => text !== null));
 }
 
 /** Validation with the (localized) messages of the schema. */
