@@ -36,7 +36,7 @@ Contraintes :
 | Types partagés | paquet `shared` (modèles, protocole WS, schémas zod) |
 | Monorepo | **pnpm workspaces** |
 | Stockage | fichiers JSON dans un dossier de données (écriture atomique : fichier temporaire + rename). Pas de base de données en V1 |
-| Secrets (cookies, clés API) | fichier `secrets.json` séparé, chiffré (AES-256-GCM, clé locale générée au premier lancement), droits 600 sous Linux. Jamais loggés. V2 : trousseau du système |
+| Secrets (cookies, clés API) | fichier `secrets.json` séparé, chiffré (AES-256-GCM, clé locale générée au premier lancement), droits 600 sous Linux. Jamais loggés. Trousseau du système : plus tard, si besoin (#21) |
 | Plugin OBS | C++17, base **`obs-plugintemplate`** officiel, Qt 6, libobs, OBS ≥ 30 |
 | Livraison serveur | bundle esbuild → exécutable unique (Node SEA, archives portables) **et** runtime Node embarqué (installateur Windows Inno Setup, `.deb` + service systemd utilisateur) ; image Docker pour le mode en ligne en V2 (voir §17) |
 | Livraison plugin | archive Windows et `.deb` produits par la CI du template, publiés dans la même Release que le serveur ; installateur Windows en M9 |
@@ -324,7 +324,7 @@ Pages :
    - pop-ups : champ obligatoire vide, nouvelle ronde (si `onNewRound = prompt`).
 2. **Sources** : provider, URL, cookie / clé (champ masqué), intervalles, mode rejeu, profil de jeu (auto/forcé), bouton « Tester la connexion », aide pour récupérer le cookie getpaird.
 3. **Postes** : créer/modifier les postes et leurs slots, générer/afficher le jeton du poste.
-4. **Profils** : lecture seule en V1 (édition en V2).
+4. **Profils** : lecture seule en V1 (édition en V2, M14).
 5. **Paramètres / À propos** : version, mise à jour disponible.
 
 Temps réel via WS, aucune action ne nécessite de recharger la page.
@@ -355,16 +355,16 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 
 **Réalisé en M9** (choix validés par l'utilisateur ; voir `docs/PLUGIN.md`) :
 - installateur Windows du plugin **séparé** de celui du serveur (Inno Setup, droits d'administrateur, `C:\ProgramData\obs-studio\plugins`), construit par `obs-plugin.yml` et publié dans la Release ;
-- plugin Linux : **Ubuntu 24.04 seulement** en V1 (Ubuntu 22.04 et Debian : V2 si besoin) ;
+- plugin Linux : **Ubuntu 24.04 seulement** en V1 (Ubuntu 22.04 et Debian : si besoin, #22) ;
 - README en « porte d'entrée » qui couvre les points du §21 en renvoyant à `docs/` ; nouvelles pages `docs/TROUBLESHOOTING.md` (pannes, réseau, FAQ) et `docs/MIGRATION.md` (depuis le script).
 
 ## 17. Installation, exécution, mises à jour
 
 - **Serveur Windows** : installateur (Inno Setup) avec option « lancer au démarrage de la session », raccourci pour ouvrir le dock.
 - **Serveur Linux** : `.deb` avec service systemd (`texte-distant.service`), dossier de données dans `/var/lib/…` ou `~/.local/share/…`.
-- **Serveur en ligne** (V2) : image Docker + exemple `docker-compose.yml` et `Caddyfile` (HTTPS automatique).
+- **Serveur en ligne** (V2, M11-M12) : image Docker + exemple `docker-compose.yml` et `Caddyfile` (HTTPS automatique).
 - Configuration : port, dossier de données, mode (`local` / `online`) via fichier ou variables d'environnement.
-- **Mises à jour** : le serveur interroge les Releases GitHub et affiche un bandeau dans le dock (V1 : téléchargement manuel ; V2 : mise à jour en un clic).
+- **Mises à jour** : le serveur interroge les Releases GitHub et affiche un bandeau dans le dock (V1 : téléchargement manuel ; V2, M15 : mise à jour en un clic pour l'installateur Windows et les portables, commande à copier pour le `.deb`, `docker compose pull` pour Docker).
 - Versionnement **SemVer**, `CHANGELOG.md`, un tag `vX.Y.Z` déclenche le build et la publication de tous les artefacts.
 
 **Réalisé en M8** (écarts au plan ci-dessus, validés par l'utilisateur ; voir `docs/INSTALL.md` et `docs/ARCHITECTURE.md` §8) :
@@ -377,7 +377,7 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 ## 18. Sécurité
 
 - Mode `local` : jeton par poste (requis pour les plugins), accès au dock optionnellement protégé par un mot de passe.
-- Mode `online` (V2) : HTTPS obligatoire, comptes utilisateurs pour le dock (rôles admin / opérateur), jetons par poste, limitation de débit, CORS restreint.
+- Mode `online` (V2, M10-M11) : HTTPS obligatoire, comptes utilisateurs pour le dock (rôles admin / opérateur), jetons par poste, limitation de débit, CORS restreint.
 - Secrets chiffrés au repos, jamais renvoyés par l'API ni écrits dans les logs (masquer cookies et jetons).
 - Rappeler dans le README que le cookie getpaird permet d'agir au nom de l'utilisateur.
 
@@ -403,7 +403,36 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **M8** — Packaging serveur (Windows, `.deb` ; Docker reporté en V2), vérification des mises à jour, Releases.
 - **M9** — `README.md` complet + `docs/`, installateur Windows du plugin.
 
-**V2** — mode en ligne (comptes, HTTPS, image Docker), mises à jour en un clic, éditeur de profils dans le dock, secrets dans le trousseau du système.
+**V2 — en ligne et confort** (planifiée avec l'utilisateur le 2026-12-20 ; V1 publiée en 1.0.0)
+- **M10** — Comptes du dock (#17) : utilisateurs `admin` (tout) ou `operator` (page Direct : modes et valeurs des
+  champs, cibles des slots, « À l'antenne », demandes, « Tout passer en manuel » ; le reste en lecture seule). Mots de
+  passe hachés (scrypt, `node:crypto`), sessions enregistrées (jeton haché, expiration) pour survivre à un
+  redémarrage ; premier admin par `cli user add` ou à la première ouverture du dock ; page **Utilisateurs** (admin).
+  En local sans compte, le dock reste ouvert comme en V1 ; `TEXTE_DISTANT_DOCK_PASSWORD` devient un compte admin.
+- **M11** — Mode `online` (#17) : `TEXTE_DISTANT_MODE=online` et `TEXTE_DISTANT_PUBLIC_URL=https://…` ; comptes
+  obligatoires (refus de démarrer sans admin) ; HTTPS par un proxy inverse (Caddy) : requête refusée si elle n'est
+  pas arrivée en HTTPS (`X-Forwarded-Proto` du seul proxy de confiance) ; nom d'hôte et origine limités à l'URL
+  publique (CORS restreint) ; limitation de débit (connexion, API) ; « Se connecter » masqué, cookie collé à la main
+  (§9.1) ; plugins en `wss://` avec le jeton du poste (déjà géré par le plugin).
+- **M12** — Image Docker (#18) : `Dockerfile` (runtime Node + bundle), données dans un volume, `docker-compose.yml`
+  et `Caddyfile` d'exemple (HTTPS automatique), image publiée sur GitHub Container Registry par `release.yml` à
+  chaque tag ; `docs/INSTALL.md` (fr/en).
+- **M13** — Modifications simultanées (#26, suite de la correction simple de la 0.9.0) : version des Sources et des
+  postes, `409 Conflict` si un enregistrement part d'une version dépassée et message du dock pour recharger ;
+  changements des Sources envoyés par WebSocket.
+- **M14** — Éditeur de profils (#20) : profils de l'utilisateur dans `<données>/profiles/` (profils livrés en
+  lecture seule, copiables), `POST/PUT/DELETE /api/profiles` validés par zod, page **Profils** modifiable (admin).
+- **M15** — Mise à jour en un clic (#19, admin) : installateur Windows téléchargé depuis la Release, vérifié par
+  `SHA256SUMS.txt`, lancé en silencieux puis serveur relancé ; portables : fichier remplacé puis relance ; `.deb` :
+  le dock affiche la commande à copier ; Docker : `docker compose pull`. Le plugin OBS garde son lien de
+  téléchargement.
+
+Versions mineures (1.x) au fil des jalons : rien ne casse pour une installation locale ; le moment de chaque
+version se décide avec l'utilisateur.
+
+**Si besoin** (sortis de la V2 le 2026-12-20) : secrets dans le trousseau du système (#21 : bibliothèque native peu
+compatible avec l'exécutable unique et Docker, le fichier chiffré suffit) ; plugin pour Ubuntu 22.04 et Debian
+(#22, sur demande).
 **V3** — autres providers (sites de pairing), autres profils TCG, overlays HTML (source navigateur par champ / par slot).
 
 ## 21. Contenu attendu du `README.md`
