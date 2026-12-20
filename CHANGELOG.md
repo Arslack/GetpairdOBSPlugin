@@ -7,6 +7,12 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
+Première version stable, après les versions d'essai 0.9.0 et 0.9.1 : mêmes fonctionnalités,
+vérifiées à la main sur Windows 11 (OBS 33) et Ubuntu 24.04 (installation, mise à jour, retour à
+une version précédente, désinstallation). La liste complète est dans la section 0.9.0.
+
 ### Modifié
 
 - `docs/INSTALL.md` : sous Linux, relancer le service (`systemctl --user restart texte-distant`)
