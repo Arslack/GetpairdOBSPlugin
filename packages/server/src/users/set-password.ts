@@ -3,7 +3,7 @@ import { msg, userRoleSchema, type UserRole } from '@texte-distant/shared';
 import { UserError } from '../util.js';
 import type { Accounts } from './accounts.js';
 
-export const SET_PASSWORD_FLAG = '--set-password';
+const SET_PASSWORD_FLAG = '--set-password';
 
 export interface SetPasswordArgs {
   name: string;
@@ -36,7 +36,8 @@ export interface SetPasswordIo {
 /**
  * `texte-distant --set-password <name>`: creates the account (administrator by default) or
  * changes its password, for a forgotten password or a server without dock. The server must be
- * stopped: it keeps the accounts in memory and would overwrite the change.
+ * stopped: it reads the file again before its own changes, but checks the sessions in memory,
+ * so the sessions closed here would stay open until its next change.
  */
 export async function setPassword(
   accounts: Accounts,
@@ -52,7 +53,7 @@ export async function setPassword(
   if (existing === undefined) {
     const role = args.role ?? 'admin';
     await accounts.create({ name: args.name, role, password });
-    io.log(msg.setPassword.created(args.name, msg.users.roles[role]));
+    io.log(msg.setPassword.created(args.name, role));
     return;
   }
   await accounts.update(existing.id, { password, role: args.role });
@@ -62,8 +63,7 @@ export async function setPassword(
 /** Terminal input for `setPassword`. */
 export function terminalIo(): SetPasswordIo {
   return {
-    readPassword: (prompt) =>
-      process.stdin.isTTY ? readHidden(prompt) : readLine(prompt, lineReader()),
+    readPassword: (prompt) => (process.stdin.isTTY ? readHidden(prompt) : readLine(prompt)),
     log: (line) => console.log(line),
   };
 }
@@ -76,9 +76,9 @@ function lineReader(): AsyncIterator<string> {
   return lines;
 }
 
-async function readLine(prompt: string, reader: AsyncIterator<string>): Promise<string> {
+async function readLine(prompt: string): Promise<string> {
   process.stdout.write(prompt);
-  const next = await reader.next();
+  const next = await lineReader().next();
   process.stdout.write('\n');
   return next.done === true ? '' : next.value;
 }

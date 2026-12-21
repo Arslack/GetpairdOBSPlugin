@@ -2,8 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { SessionInfo, UserView } from '@texte-distant/shared';
 import { fakeSockets } from '../../testing/fake-socket';
+import { Notices } from '../core/notices';
 import { Session } from '../core/session';
 import { Users } from './users';
+
+const bob: UserView = { id: 'bob-1', name: 'Bob', role: 'operator' };
 
 describe('Users', () => {
   let me: SessionInfo;
@@ -12,7 +15,7 @@ describe('Users', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
-    me = { accounts: false, user: null };
+    me = { accounts: false, user: null, role: 'admin' };
     requests = [];
     vi.stubGlobal(
       'fetch',
@@ -23,10 +26,11 @@ describe('Users', () => {
         if (url.endsWith('/api/me')) return Response.json(me);
         if (url.endsWith('/api/setup')) {
           const user: UserView = { id: 'alice-1', name: 'Alice', role: 'admin' };
-          me = { accounts: true, user };
+          me = { accounts: true, user, role: 'admin' };
           return Response.json({ token: 'new-session', user }, { status: 201 });
         }
-        return Response.json(me.accounts ? [me.user] : []);
+        if (method === 'PUT') return Response.json(bob);
+        return Response.json(me.accounts ? [me.user, bob] : []);
       }),
     );
     TestBed.configureTestingModule({ providers: [provideRouter([]), fakeSockets().provider] });
@@ -66,10 +70,50 @@ describe('Users', () => {
   });
 
   it('lists the accounts once they exist', async () => {
-    me = { accounts: true, user: { id: 'alice-1', name: 'Alice', role: 'admin' } };
+    me = {
+      accounts: true,
+      user: { id: 'alice-1', name: 'Alice', role: 'admin' },
+      role: 'admin',
+    };
     const page = await render();
     await vi.waitFor(() => expect(page.textContent).toContain('Alice'));
     expect(page.textContent).toContain('Ajouter un compte');
     expect(page.textContent).toContain('(vous)');
+  });
+
+  it('gives another account a new password typed twice, never in clear', async () => {
+    me = {
+      accounts: true,
+      user: { id: 'alice-1', name: 'Alice', role: 'admin' },
+      role: 'admin',
+    };
+    const page = await render();
+    await vi.waitFor(() => expect(page.textContent).toContain('Bob'));
+    const reset = [...page.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Nouveau mot de passe'),
+    );
+    reset?.click();
+    await vi.waitFor(() => expect(page.querySelector('input[name=reset]')).not.toBeNull());
+    expect(page.querySelector('input[name=reset]')?.getAttribute('type')).toBe('password');
+    type(page, 'reset', 'nouveau12');
+    type(page, 'confirm', 'nouveau13');
+    page.querySelector('input[name=reset]')?.closest('form')?.dispatchEvent(new Event('submit'));
+    await vi.waitFor(() =>
+      expect(
+        TestBed.inject(Notices)
+          .list()
+          .map((n) => n.text),
+      ).toContain('Les deux mots de passe diffèrent.'),
+    );
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+
+    type(page, 'confirm', 'nouveau12');
+    page.querySelector('input[name=reset]')?.closest('form')?.dispatchEvent(new Event('submit'));
+    await vi.waitFor(() =>
+      expect(requests.find((r) => r.method === 'PUT')).toMatchObject({
+        url: expect.stringContaining('/api/users/bob-1') as unknown,
+        body: { password: 'nouveau12' },
+      }),
+    );
   });
 });

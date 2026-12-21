@@ -143,18 +143,41 @@ describe('Live', () => {
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
-  it('tries the new session when an older one is refused', () => {
+  it('reconnects with a new session as soon as it is set', () => {
     const session = TestBed.inject(Session);
     live.start();
-    socketAt(sockets, 0).open();
-    // The first account was created meanwhile: the dock got its session after its hello.
+    connect();
     session.set('new');
-    socketAt(sockets, 0).receive({ type: 'error', code: 'AUTH_FAILED', message: 'refused' });
-    expect(live.failure()).toBeNull();
-    expect(session.token()).toBe('new');
+    TestBed.tick();
     expect(sockets).toHaveLength(2);
     socketAt(sockets, 1).open();
     expect(socketAt(sockets, 1).sent[0]).toMatchObject({ token: 'new' });
+  });
+
+  it('keeps the rights the server sends', () => {
+    live.start();
+    const socket = connect();
+    const account = { accounts: true, user: null, role: 'admin' } as const;
+    socket.receive({ type: 'account', account });
+    expect(live.account()).toEqual(account);
+  });
+
+  it('waits for the new session once accounts are created', () => {
+    vi.useFakeTimers();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const session = TestBed.inject(Session);
+    live.start();
+    const socket = connect();
+    socket.receive({ type: 'error', code: 'AUTH_REQUIRED', message: 'log in' });
+    socket.drop();
+    expect(live.failure()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    session.set('first-admin');
+    TestBed.tick();
+    expect(sockets).toHaveLength(2);
+    socketAt(sockets, 1).open();
+    expect(socketAt(sockets, 1).sent[0]).toMatchObject({ token: 'first-admin' });
   });
 
   it('carries on without a station that was removed', () => {

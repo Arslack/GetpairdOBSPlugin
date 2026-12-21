@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Account } from '../core/account';
 import { Api, ApiFailure } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Live } from '../core/live';
@@ -49,7 +48,6 @@ export class Login {
   private readonly session = inject(Session);
   private readonly live = inject(Live);
   private readonly router = inject(Router);
-  private readonly account = inject(Account);
   protected name = '';
   protected password = '';
   protected readonly busy = signal(false);
@@ -76,7 +74,6 @@ export class Login {
 
   private enter(): void {
     this.password = '';
-    void this.account.refresh();
     this.live.reconnect();
     void this.router.navigate(['/direct']);
   }

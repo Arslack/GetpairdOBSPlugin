@@ -386,7 +386,11 @@ describe('REST API', () => {
 describe('dock accounts', () => {
   it('creates the first administrator from the open dock, then asks for a session', async () => {
     await setup();
-    expect((await app.inject('/api/me')).json()).toEqual({ accounts: false, user: null });
+    expect((await app.inject('/api/me')).json()).toEqual({
+      accounts: false,
+      user: null,
+      role: 'admin',
+    });
     const short = await app.inject({
       method: 'POST',
       url: '/api/setup',
@@ -404,10 +408,15 @@ describe('dock accounts', () => {
     const headers = { authorization: `Bearer ${token}` };
 
     expect((await app.inject('/api/stations')).statusCode).toBe(401);
-    expect((await app.inject('/api/me')).json()).toEqual({ accounts: true, user: null });
+    expect((await app.inject('/api/me')).json()).toEqual({
+      accounts: true,
+      user: null,
+      role: null,
+    });
     expect((await app.inject({ url: '/api/me', headers })).json()).toMatchObject({
       accounts: true,
       user: { name: 'Alice', role: 'admin' },
+      role: 'admin',
     });
     const again = await app.inject({
       method: 'POST',
@@ -466,11 +475,13 @@ describe('dock accounts', () => {
     expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
     expect((await app.inject({ url: '/api/sources', headers })).statusCode).toBe(200);
     const target = { target: { kind: 'featured', n: 1 } };
-    expect(
-      (await app.inject({ method: 'PUT', url: slot, headers, payload: target })).statusCode,
-    ).toBe(200);
+    const put = (url: string) => app.inject({ method: 'PUT', url, headers, payload: target });
+    expect((await put(`${slot}/target`)).statusCode).toBe(200);
+    // Choosing what a slot shows never adds one.
+    expect((await put(`/api/stations/${station.id}/slots/NEW/target`)).statusCode).toBe(400);
     for (const [method, url, payload] of [
-      ['PUT', slot, { ...target, label: 'Renamed' }],
+      ['PUT', slot, target],
+      ['PUT', `/api/stations/${station.id}/slots/NEW`, target],
       ['DELETE', slot, undefined],
       ['POST', '/api/sources', { name: 'x', config: { url: 'https://x' } }],
       ['DELETE', `/api/stations/${station.id}`, undefined],
@@ -482,6 +493,39 @@ describe('dock accounts', () => {
       expect(reply.statusCode, `${method} ${url}`).toBe(403);
       expect(reply.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
     }
+  });
+
+  it('makes a client wait after too many failed logins', async () => {
+    await setup('adminpass');
+    for (let i = 0; i < 5; i++) expect((await login('wrong')).statusCode).toBe(401);
+    const refused = await login('adminpass');
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toMatchObject({ error: { code: 'TOO_MANY_ATTEMPTS' } });
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('makes an account wait after too many failed logins, whatever the address', async () => {
+    await setup('adminpass');
+    expect((await login('adminpass')).statusCode).toBe(200); // from 127.0.0.1
+    for (let i = 0; i < 20; i++) {
+      const reply = await app.inject({
+        method: 'POST',
+        url: '/api/login',
+        remoteAddress: `10.0.0.${i}`,
+        payload: { name: 'admin', password: 'wrong' },
+      });
+      expect(reply.statusCode).toBe(401);
+    }
+    const loginFrom = (remoteAddress: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/login',
+        remoteAddress,
+        payload: { name: 'ADMIN', password: 'adminpass' },
+      });
+    expect((await loginFrom('10.0.1.1')).statusCode).toBe(429);
+    // The address the administrator already logged in from is not locked out.
+    expect((await loginFrom('127.0.0.1')).statusCode).toBe(200);
   });
 
   it('changes the own password after checking the current one', async () => {
@@ -628,6 +672,10 @@ describe('WebSocket', () => {
     const dock = await connect();
     dock.send(hello({ role: 'dock', stationId: station.id }));
     expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    expect(await dock.next()).toEqual({
+      type: 'account',
+      account: { accounts: false, user: null, role: 'admin' },
+    });
     expect(await dock.next()).toMatchObject({ type: 'stations' });
     expect(await dock.next()).toMatchObject({ type: 'sourceStatus' });
     const snapshot = await dock.next();
@@ -664,12 +712,13 @@ describe('WebSocket', () => {
   it('closes the docks of a removed account, and the open docks at the first account', async () => {
     await setup();
     const open = await connect();
-    open.send(hello({ role: 'dock' }));
+    // An old session left in the browser of an open dock changes nothing.
+    open.send(hello({ role: 'dock', token: 'old-session' }));
     expect(await open.next()).toMatchObject({ type: 'welcome' });
     const { token } = await accounts.setup({ name: 'Alice', password: 'secret12' });
     let message = await open.next();
     while (message.type !== 'error') message = await open.next();
-    expect(message).toMatchObject({ code: 'AUTH_FAILED' });
+    expect(message).toMatchObject({ code: 'AUTH_REQUIRED' });
 
     const bob = await accounts.create({ name: 'Bob', role: 'operator', password: 'secret12' });
     const session = await accounts.login('Bob', 'secret12');
@@ -678,6 +727,12 @@ describe('WebSocket', () => {
     dock.send(hello({ role: 'dock', token: session?.token ?? '' }));
     expect(await alice.next()).toMatchObject({ type: 'welcome' });
     expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    // A new role reaches the docks of the account at once.
+    await accounts.update(bob.id, { role: 'admin' });
+    message = await dock.next();
+    while (message.type !== 'account' || message.account.role !== 'admin') {
+      message = await dock.next();
+    }
     await accounts.remove(bob.id);
     message = await dock.next();
     while (message.type !== 'error') message = await dock.next();

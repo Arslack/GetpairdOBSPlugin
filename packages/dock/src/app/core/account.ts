@@ -4,32 +4,33 @@ import { Api } from './api';
 import { Live } from './live';
 import { Session } from './session';
 
-/** An administrator, or anyone while no account exists (open dock). */
-export function isAdmin(info: SessionInfo | null): boolean {
-  return info !== null && (!info.accounts || info.user?.role === 'admin');
-}
-
 /**
- * Account of the dock session (`GET /api/me`, PLAN.md §20 M10): its role chooses the pages
- * shown. Asked again on each connection and each new session.
+ * Rights of the dock session (PLAN.md §20 M10): its role chooses the pages shown. Asked with
+ * `GET /api/me` for each new session, then kept up to date by the server (`account` message).
  */
 @Injectable({ providedIn: 'root' })
 export class Account {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
+  private readonly live = inject(Live);
   private readonly answer = signal<SessionInfo | null>(null);
+  /** Request in flight, and the session it asks for. */
+  private pending: { token: string | null; answer: Promise<SessionInfo | null> } | null = null;
 
   /** `null` until the server answered. */
   readonly info = this.answer.asReadonly();
   readonly user = computed<UserView | null>(() => this.info()?.user ?? null);
-  readonly admin = computed(() => isAdmin(this.info()));
+  readonly admin = computed(() => this.info()?.role === 'admin');
 
   constructor() {
-    const live = inject(Live);
-    void this.refresh();
+    void this.refresh(); // at once, before the first change detection runs the effect
     effect(() => {
       this.session.token();
-      if (live.connected()) void this.refresh();
+      void this.refresh();
+    });
+    effect(() => {
+      const pushed = this.live.account();
+      if (pushed !== null) this.answer.set(pushed);
     });
   }
 
@@ -39,15 +40,24 @@ export class Account {
     return known === null ? this.refresh() : Promise.resolve(known);
   }
 
+  /** Asks the server again; a request already asked for the same session is shared. */
   refresh(): Promise<SessionInfo | null> {
     const token = this.session.token();
-    return this.api.me().then(
-      (info) => {
-        // An answer for a session replaced meanwhile is dropped.
-        if (this.session.token() === token) this.answer.set(info);
-        return info;
-      },
-      () => this.info(),
-    );
+    if (this.pending?.token === token) return this.pending.answer;
+    const answer = this.api
+      .me()
+      .then(
+        (info) => {
+          // An answer for a session replaced meanwhile is dropped.
+          if (this.session.token() === token) this.answer.set(info);
+          return info;
+        },
+        () => this.info(),
+      )
+      .finally(() => {
+        if (this.pending?.answer === answer) this.pending = null;
+      });
+    this.pending = { token, answer };
+    return answer;
   }
 }

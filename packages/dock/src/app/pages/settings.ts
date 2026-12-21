@@ -10,7 +10,6 @@ import {
 import { Account } from '../core/account';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
-import { Live } from '../core/live';
 import { Notices } from '../core/notices';
 import { Session } from '../core/session';
 import { Updates } from '../core/updates';
@@ -133,7 +132,6 @@ export class Settings {
   private readonly session = inject(Session);
   protected readonly account = inject(Account);
   private readonly api = inject(Api);
-  private readonly live = inject(Live);
   protected readonly languages = LANGUAGES;
   protected readonly protocolVersion = PROTOCOL_VERSION;
   protected readonly version = inject(Updates).info;
@@ -186,6 +184,5 @@ export class Settings {
   protected async logout(): Promise<void> {
     await this.api.logout().catch(() => undefined);
     this.session.expire();
-    this.live.reconnect();
   }
 }

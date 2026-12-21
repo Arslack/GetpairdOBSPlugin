@@ -55,6 +55,7 @@ Préfixe `/api`, corps en JSON. Une erreur répond toujours :
 | 403    | `FORBIDDEN`                              | Action réservée aux administrateurs (session d'un opérateur)                  |
 | 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`     | Requête venue d'une page d'un autre site, ou nom de serveur inconnu (voir §4) |
 | 404    | `NOT_FOUND`                              | Adresse, Source, poste, champ ou profil inconnu                               |
+| 429    | `TOO_MANY_ATTEMPTS`                      | Trop d'essais de connexion ratés (en-tête `Retry-After`)                      |
 | 500    | `INTERNAL`                               | Erreur inattendue (détail dans la console du serveur)                         |
 
 ### Comptes du dock
@@ -64,12 +65,13 @@ compte existe, toutes les routes sauf `/api/health`, `/api/version`, `/api/login
 exigent l'en-tête `Authorization: Bearer <session>` (401 `UNAUTHORIZED` sinon) :
 
 1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (nom sans
-   distinction de majuscules ; 401 `BAD_LOGIN`).
+   distinction de majuscules ; 401 `BAD_LOGIN`). Au-delà de 5 essais en 15 minutes depuis une même
+   adresse, ou de 20 sur un même nom (sauf depuis une adresse déjà connectée), sans connexion réussie : 429 `TOO_MANY_ATTEMPTS` jusqu'à la fin de la fenêtre.
 2. La session vaut 30 jours, redémarrages compris, jusqu'à `POST /api/logout`, la suppression du
    compte ou le changement de son mot de passe.
 
 Rôles : `admin` fait tout. `operator` lit tout sauf les comptes, et ne peut que piloter : valeurs,
-réglages d'un champ, réponses aux demandes, verrou et cible d'un slot, « tout en manuel »,
+réglages d'un champ, réponses aux demandes, verrou et cible d'un slot existant (`PUT …/slots/:slot/target`), « tout en manuel »,
 **Se connecter** et **Tester** une Source, son propre mot de passe. Toute autre action répond 403
 `FORBIDDEN`.
 
@@ -77,17 +79,17 @@ Comptes et sessions sont gardés dans `users.json` (dossier de données, lisible
 propriétaire) : mots de passe hachés avec scrypt, sessions gardées par leur empreinte SHA-256.
 Un mot de passe fait 8 caractères au moins, un nom 1 à 32 caractères.
 
-| Méthode et chemin       | Réponse                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| `POST /api/login`       | `{ "token", "user" }` ; 400 `NO_ACCOUNTS` tant qu'aucun compte n'existe                      |
-| `POST /api/logout`      | 204                                                                                          |
-| `GET /api/me`           | `{ "accounts": true \| false, "user": { "id", "name", "role" } \| null }`                    |
-| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`) ; ferme les autres sessions du compte |
-| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }` : premier administrateur (dock ouvert)  |
-| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrateurs)                                               |
-| `POST /api/users`       | `{ "name", "role", "password" }` → 201 ; 400 `NAME_TAKEN`                                    |
-| `PUT /api/users/:id`    | Clés données parmi `name`, `role`, `password` ; un nouveau mot de passe ferme ses sessions   |
-| `DELETE /api/users/:id` | 204 ; 400 `LAST_ADMIN` pour le dernier administrateur (de même pour le rétrograder)          |
+| Méthode et chemin       | Réponse                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/login`       | `{ "token", "user" }` ; 400 `NO_ACCOUNTS` tant qu'aucun compte n'existe                                                           |
+| `POST /api/logout`      | 204                                                                                                                               |
+| `GET /api/me`           | `{ "accounts", "user": { "id", "name", "role" } \| null, "role" }` : `role` vaut `admin` pour un dock ouvert, `null` sans session |
+| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`) ; ferme les autres sessions du compte                                      |
+| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }` : premier administrateur (dock ouvert)                                       |
+| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrateurs)                                                                                    |
+| `POST /api/users`       | `{ "name", "role", "password" }` → 201 ; 400 `NAME_TAKEN`                                                                         |
+| `PUT /api/users/:id`    | Clés données parmi `name`, `role`, `password` ; un nouveau mot de passe ferme ses sessions                                        |
+| `DELETE /api/users/:id` | 204 ; 400 `LAST_ADMIN` pour le dernier administrateur (de même pour le rétrograder)                                               |
 
 `POST /api/setup` répond 400 `ALREADY_SET_UP` dès qu'un compte existe.
 
@@ -142,6 +144,7 @@ Le jeton d'un poste n'est donné qu'à la création et à la régénération, ja
 | Méthode et chemin                             | Corps / réponse                                     |
 | --------------------------------------------- | --------------------------------------------------- |
 | `POST` ou `PUT /api/stations/:id/slots/:slot` | `{ label?, target?, onNewRound?, locked? }` → poste |
+| `PUT /api/stations/:id/slots/:slot/target`    | `{ target }` → poste ; slot existant seulement      |
 | `DELETE /api/stations/:id/slots/:slot`        | Poste                                               |
 | `POST /api/stations/:id/slots/:slot/lock`     | « À l'antenne » : valeurs figées                    |
 | `POST /api/stations/:id/slots/:slot/unlock`   | Fin du gel                                          |
@@ -197,7 +200,7 @@ Le client envoie d'abord `hello` :
 
 Le serveur répond `welcome`, puis :
 
-- **dock** : `stations`, un `sourceStatus` par Source, puis `snapshot` du poste choisi (avec
+- **dock** : `account` (ses droits), `stations`, un `sourceStatus` par Source, puis `snapshot` du poste choisi (avec
   `prompts` et `slots`) ;
 - **plugin** : `snapshot` (valeurs des seuls champs abonnés), puis `catalog` (liste des champs du
   poste).
@@ -219,6 +222,7 @@ Le plugin OBS de ce dépôt envoie `subscribe: "all"` et la langue d'OBS (voir
 | `prompt`       | dock du poste         | `stationId`, `prompt` : saisie demandée à l'opérateur                                                                           |
 | `promptClosed` | dock du poste         | `stationId`, `prompt` : demande devenue inutile                                                                                 |
 | `slots`        | dock du poste         | `stationId`, `slots` : match suivi par chaque slot                                                                              |
+| `account`      | docks                 | `account` : réponse de `GET /api/me` ; renvoyé à chaque changement des comptes (rôle changé…)                                   |
 | `stations`     | docks                 | `stations` : liste à jour                                                                                                       |
 | `sourceStatus` | docks                 | `sourceId`, `state`                                                                                                             |
 | `login`        | docks                 | `sourceId`, `result` : `{ ok, message }` ou `{ ok: false, reason, message }` ; jamais le cookie                                 |
@@ -243,6 +247,7 @@ serveur répond `pong`. Après une coupure, le client se reconnecte et renvoie `
 | `BAD_MESSAGE`       | 4400 avant `welcome`, sinon aucune | JSON invalide, `type` inconnu, champ invalide                                                                          |
 | `HELLO_REQUIRED`    | 4400                               | Autre message que `hello` (ou `ping`) avant `welcome`                                                                  |
 | `AUTH_FAILED`       | 4401                               | Mauvais jeton de poste ou session du dock ; plugin : aussi poste inconnu ; dock : session fermée (déconnexion, compte) |
+| `AUTH_REQUIRED`     | 4403                               | Dock ouvert, sans session, alors qu'un premier compte vient d'être créé : se reconnecter avec une session              |
 | `STATION_NOT_FOUND` | 4404                               | Dock : poste inconnu ; tous : poste supprimé pendant la connexion                                                      |
 | `TOKEN_CHANGED`     | 4409                               | Jeton régénéré : le plugin doit utiliser le nouveau                                                                    |
 | `PROTOCOL_VERSION`  | 4426                               | Versions différentes : mettre à jour le plugin ou le serveur                                                           |
@@ -259,7 +264,8 @@ l'utilisateur (nouveau jeton, mise à jour).
 - En réseau local, créer des comptes (page **Utilisateurs** du dock). Le jeton d'un poste ne donne
   accès qu'aux valeurs de ce poste, en lecture.
 - Une session fermée (déconnexion, compte supprimé, mot de passe changé) ferme aussitôt les
-  connexions WebSocket des docks qui l'utilisaient (4401 `AUTH_FAILED`).
+  connexions WebSocket des docks qui l'utilisaient (4401 `AUTH_FAILED`) ; un dock dont le rôle
+  change en est prévenu aussitôt (`account`).
 - Une page web d'un autre site ouverte sur le PC du serveur ne peut pas le piloter : toute requête
   dont l'en-tête `Origin` n'est pas le serveur lui-même est refusée (403 `FORBIDDEN_ORIGIN`), de même
   qu'un en-tête `Host` qui n'est ni une adresse IP, ni `localhost`, ni le nom de ce PC, ni un nom de

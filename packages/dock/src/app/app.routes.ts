@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, type CanMatchFn, type Routes } from '@angular/router';
-import { Account, isAdmin } from './core/account';
+import { Account } from './core/account';
 
 /**
  * Pages kept for administrators; the server refuses their changes to an operator anyway.
@@ -9,7 +9,7 @@ import { Account, isAdmin } from './core/account';
 export const adminOnly: CanMatchFn = async () => {
   const router = inject(Router);
   const info = await inject(Account).ensure();
-  return info === null || isAdmin(info) ? true : router.parseUrl('/direct');
+  return info === null || info.role === 'admin' ? true : router.parseUrl('/direct');
 };
 
 /** Pages of the dock (PLAN.md §15); each one is loaded when first opened. */
@@ -32,3 +32,8 @@ export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.Login) },
   { path: '**', redirectTo: 'direct' },
 ];
+
+/** Pages of `adminOnly`, left as soon as the session loses the administrator role. */
+export const ADMIN_PAGES = routes.flatMap((r) =>
+  r.canMatch?.includes(adminOnly) && r.path !== undefined ? [`/${r.path}`] : [],
+);

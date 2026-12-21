@@ -110,6 +110,9 @@ export class Api {
 
   setSlot = (id: string, slotId: string, input: SlotInput) =>
     this.request<Station>('PUT', `stations/${enc(id)}/slots/${enc(slotId)}`, input);
+  /** What an existing slot shows (allowed to an operator). */
+  setTarget = (id: string, slotId: string, target: SlotTarget) =>
+    this.request<Station>('PUT', `stations/${enc(id)}/slots/${enc(slotId)}/target`, { target });
   deleteSlot = (id: string, slotId: string) =>
     this.request<Station>('DELETE', `stations/${enc(id)}/slots/${enc(slotId)}`);
   setLocked = (id: string, slotId: string, locked: boolean) =>

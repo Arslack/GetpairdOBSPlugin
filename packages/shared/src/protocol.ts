@@ -3,6 +3,7 @@ import type { FieldInfo, FieldValue, StationPrompt } from './fields.js';
 import { LANGUAGES } from './i18n/index.js';
 import type { BrowserLoginOutcome, SourceState } from './sources.js';
 import type { Station } from './stations.js';
+import type { SessionInfo } from './users.js';
 
 /**
  * WebSocket protocol (`/ws`) between the server, the docks and the OBS plugin (PLAN.md §13.2,
@@ -48,6 +49,8 @@ export const PROTOCOL_ERRORS = {
   HELLO_REQUIRED: 4400,
   /** Wrong station token or dock session. */
   AUTH_FAILED: 4401,
+  /** Docks only: accounts were just created, a dock without a session must log in. */
+  AUTH_REQUIRED: 4403,
   /** Unknown station, or station removed while connected. */
   STATION_NOT_FOUND: 4404,
   /** The station token was regenerated: the plugin must use the new one. */
@@ -60,6 +63,8 @@ export type ProtocolErrorCode = keyof typeof PROTOCOL_ERRORS;
 export type ServerMessage =
   | { type: 'welcome'; serverVersion: string; protocolVersion: number }
   | { type: 'error'; code: ProtocolErrorCode; message: string }
+  /** Docks only: rights of the session, after `welcome` and whenever the accounts change. */
+  | { type: 'account'; account: SessionInfo }
   | { type: 'ping' }
   | { type: 'pong' }
   /** Full state of the station at connection (only the subscribed fields for a plugin). */

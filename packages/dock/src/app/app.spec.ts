@@ -10,7 +10,7 @@ describe('App', () => {
 
   /** Server answers: the account (`null`: open dock), an empty list otherwise. */
   function answerWith(user: UserView | null): void {
-    const me: SessionInfo = { accounts: user !== null, user };
+    const me: SessionInfo = { accounts: user !== null, user, role: user?.role ?? 'admin' };
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => Response.json(url.endsWith('/api/me') ? me : [])),
@@ -78,6 +78,19 @@ describe('App', () => {
 
     await TestBed.inject(Router).navigateByUrl('/users');
     expect(TestBed.inject(Router).url).toBe('/direct');
+  });
+
+  it('leaves the administrator pages when the role is taken away', async () => {
+    answerWith({ id: 'alice-1', name: 'Alice', role: 'admin' });
+    await render(['fr-FR'], '/users');
+    expect(TestBed.inject(Router).url).toBe('/users');
+
+    const socket = socketAt(sockets, 0);
+    socket.open();
+    socket.receive({ type: 'welcome', serverVersion: '1.0.0', protocolVersion: PROTOCOL_VERSION });
+    const user = { id: 'alice-1', name: 'Alice', role: 'operator' } as const;
+    socket.receive({ type: 'account', account: { accounts: true, user, role: 'operator' } });
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/direct'));
   });
 
   it('speaks the browser language', async () => {

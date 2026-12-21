@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable, InjectionToken, signal, type OnDestroy } from '@angular/core';
+import { effect, inject, Injectable, InjectionToken, signal, type OnDestroy } from '@angular/core';
 import {
   PROTOCOL_VERSION,
   promptKey,
@@ -7,6 +7,7 @@ import {
   type ClientMessage,
   type FieldValue,
   type ServerMessage,
+  type SessionInfo,
   type SlotStatusMessage,
   type SourceState,
   type Station,
@@ -46,6 +47,8 @@ export class Live implements OnDestroy {
   private readonly createSocket = inject(LIVE_SOCKET);
 
   readonly connected = signal(false);
+  /** Rights of the session, as the server last sent them (`account` message). */
+  readonly account = signal<SessionInfo | null>(null);
   /** Error that stopped the connection (`PROTOCOL_VERSION`…), `null` otherwise. */
   readonly failure = signal<{ code: string; message: string } | null>(null);
   readonly stations = signal<readonly Station[]>([]);
@@ -59,8 +62,16 @@ export class Live implements OnDestroy {
   readonly logins = new Subject<{ sourceId: string; result: BrowserLoginOutcome }>();
 
   private socket: LiveSocket | null = null;
-  /** Session given in the last `hello`. */
+  /** Session of the current connection, given in its `hello`. */
   private sentToken: string | null = null;
+
+  constructor() {
+    // A new session (login, logout) is used at once; after a final error, only `reconnect()`.
+    effect(() => {
+      const token = this.session.token();
+      if (this.started && this.failure() === null && token !== this.sentToken) this.reconnect();
+    });
+  }
   private attempt = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private started = false;
@@ -107,10 +118,10 @@ export class Live implements OnDestroy {
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = this.createSocket(url.href);
     this.socket = socket;
+    const token = this.session.token();
+    this.sentToken = token;
     socket.onopen = () => {
       const stationId = this.stationId();
-      const token = this.session.token();
-      this.sentToken = token;
       this.send({
         type: 'hello',
         role: 'dock',
@@ -170,15 +181,15 @@ export class Live implements OnDestroy {
       case 'pong':
         return;
       case 'error':
-        if (message.code === 'AUTH_FAILED' && this.sentToken !== this.session.token()) {
-          // Refused an old session (the first account was just created here): try the new one.
-          this.reconnect();
-        } else if (FINAL_ERRORS.has(message.code)) {
+        if (FINAL_ERRORS.has(message.code)) {
           this.failure.set({ code: message.code, message: message.message });
           if (message.code === 'AUTH_FAILED') this.session.expire();
         } else if (message.code === 'STATION_NOT_FOUND') {
           this.watch(null); // removed meanwhile: carry on without a station
         }
+        return;
+      case 'account':
+        this.account.set(message.account);
         return;
       case 'stations':
         this.stations.set(message.stations);
