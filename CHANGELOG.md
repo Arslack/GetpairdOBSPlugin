@@ -7,6 +7,23 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Comptes du dock avec deux rôles (#39) : **administrateur** (tous les réglages) et **opérateur**
+  (page Direct, **Se connecter** et **Tester** une Source, sans changer les réglages). Page
+  **Utilisateurs** pour les gérer et créer le premier administrateur tant que le dock est ouvert ;
+  connexion par nom et mot de passe ; changement de son mot de passe dans **Paramètres**. Comptes et
+  sessions (30 jours, gardées au redémarrage) dans `users.json`, mots de passe hachés avec scrypt.
+- `texte-distant --set-password <nom> [--role admin|operator]` : crée un compte ou change son mot de
+  passe depuis un terminal, serveur arrêté (mot de passe oublié, serveur sans écran).
+
+### Modifié
+
+- `TEXTE_DISTANT_DOCK_PASSWORD` crée au premier démarrage le compte administrateur `admin` avec ce
+  mot de passe, au lieu d'un mot de passe unique ; il est ignoré dès qu'un compte existe.
+- `POST /api/login` attend `{ "name", "password" }` et renvoie aussi le compte ; nouvelles routes
+  `/api/me`, `/api/setup` et `/api/users` (voir `docs/PROTOCOL.md`).
+
 ## [1.0.0] - 2026-12-20
 
 Première version stable, après les versions d'essai 0.9.0 et 0.9.1 : mêmes fonctionnalités,

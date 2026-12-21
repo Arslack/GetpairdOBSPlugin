@@ -94,9 +94,8 @@ il affiche son dossier de données et, s'il existe, le fichier de réglages lu.
 Exemple de `server.env` :
 
 ```ini
-# Serveur joignable depuis les autres PC du réseau, dock protégé
+# Serveur joignable depuis les autres PC du réseau
 TEXTE_DISTANT_HOST=0.0.0.0
-TEXTE_DISTANT_DOCK_PASSWORD=un-mot-de-passe
 TEXTE_DISTANT_PORT=8787
 ```
 
@@ -104,15 +103,23 @@ TEXTE_DISTANT_PORT=8787
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | `TEXTE_DISTANT_PORT`          | port (8787 par défaut)                                                         |
 | `TEXTE_DISTANT_HOST`          | adresse d'écoute : `127.0.0.1` (ce PC, par défaut) ou `0.0.0.0` (réseau local) |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | mot de passe du dock (conseillé dès que le serveur est ouvert au réseau)       |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | crée le compte administrateur `admin` tant qu'aucun compte n'existe            |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | noms de serveur acceptés en plus des adresses IP (`pc-obs,regie.local`)        |
 | `TEXTE_DISTANT_LANG`          | `fr` ou `en` : langue du serveur                                               |
 | `TEXTE_DISTANT_BROWSER`       | navigateur de la fenêtre **Se connecter** (chemin de Chrome, Edge ou Chromium) |
 | `TEXTE_DISTANT_UPDATE_CHECK`  | `on` (par défaut) ou `off` : recherche d'une nouvelle version                  |
 | `TEXTE_DISTANT_DATA_DIR`      | autre dossier de données (variable d'environnement seulement)                  |
 
-> 🔒 `server.env` peut contenir le mot de passe du dock : il reste dans le dossier de données,
-> jamais dans le dépôt. Cookies et jetons sont dans `secrets.json`, chiffré.
+> 🔒 Cookies et jetons sont dans `secrets.json`, chiffré ; les comptes du dock dans `users.json`
+> (mots de passe hachés). Ces fichiers restent dans le dossier de données, jamais dans le dépôt.
+
+**Comptes du dock** : dès que le serveur est ouvert au réseau, créer le premier administrateur dans
+la page **Utilisateurs** du dock ; chaque dock demande ensuite un nom et un mot de passe
+([`DOCK.md`](DOCK.md#1-ouvrir-le-dock)). Sans dock sous la main (serveur sans écran), le créer
+dans un terminal, serveur arrêté : `texte-distant --set-password <nom>` (Ubuntu ; version portable :
+`texte-distant.exe` ou `./texte-distant` ; Windows installé : `node.exe texte-distant.cjs
+--set-password <nom>` dans `C:\Program Files\Texte distant`). Un `TEXTE_DISTANT_DOCK_PASSWORD` de la version 1.0 devient au premier démarrage
+le compte administrateur `admin`, avec ce mot de passe.
 
 Le **port** se change aussi sans éditer le fichier : à l'installation sous Windows, ou dans la page
 **Paramètres** du dock (section **Serveur**), qui l'écrit dans `server.env`. Une variable

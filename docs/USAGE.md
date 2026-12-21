@@ -42,12 +42,12 @@ et réglages sont conservés d'un lancement à l'autre.
 Réglages utiles (variables d'environnement ou fichier `server.env`, détail dans
 [`INSTALL.md`](INSTALL.md#3-réglages)) :
 
-| Variable                      | Effet                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| `TEXTE_DISTANT_LANG`          | `fr` ou `en` : langue du serveur et des textes par défaut                       |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | protège le dock par un mot de passe                                             |
-| `TEXTE_DISTANT_HOST`          | adresse d'écoute (`0.0.0.0` pour un dock sur un autre PC, avec un mot de passe) |
-| `TEXTE_DISTANT_PORT`          | port (8787 par défaut)                                                          |
+| Variable                      | Effet                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `TEXTE_DISTANT_LANG`          | `fr` ou `en` : langue du serveur et des textes par défaut                     |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | crée le compte administrateur `admin` (sinon : page **Utilisateurs** du dock) |
+| `TEXTE_DISTANT_HOST`          | adresse d'écoute (`0.0.0.0` pour un dock sur un autre PC, avec des comptes)   |
+| `TEXTE_DISTANT_PORT`          | port (8787 par défaut)                                                        |
 
 ## 2. Ouvrir le dock
 

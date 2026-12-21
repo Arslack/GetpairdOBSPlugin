@@ -22,18 +22,26 @@ Pour une prise en main pas à pas avec captures, voir le [guide d'utilisation](U
 Si le dock n'a pas été construit, `/dock/` répond une page d'erreur qui l'indique.
 `TEXTE_DISTANT_DOCK_DIR` sert un dock construit ailleurs.
 
-Avec `TEXTE_DISTANT_DOCK_PASSWORD`, le dock demande le mot de passe puis garde la session dans le
-navigateur jusqu'à « Fermer la session » (page Paramètres) ou l'arrêt du serveur.
+Tant qu'aucun compte n'existe, le dock est ouvert à qui peut joindre le serveur. La page
+**Utilisateurs** crée le premier administrateur ; ensuite chaque dock demande un nom et un mot de
+passe, et garde la session 30 jours dans le navigateur, jusqu'à « Fermer la session » (page
+Paramètres), la suppression du compte ou le changement de son mot de passe.
+
+| Rôle               | Peut                                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Administrateur** | Tout : Sources, Postes, Utilisateurs, port du serveur                                                                        |
+| **Opérateur**      | Page Direct (valeurs, cibles, verrous, demandes), **Se connecter** et **Tester** une Source, son mot de passe, voir le reste |
 
 ## 2. Les pages
 
-| Page           | Contenu                                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Direct**     | Choix du poste, état de la Source, champs du tournoi puis de chaque slot, cible de chaque slot, « À l'antenne », « Tout passer en manuel », demandes de saisie      |
-| **Sources**    | Ajout et réglage des Sources (URL de l'overlay, cookie, rejeu, intervalles, profil de jeu), test de connexion, « Oublier la connexion »                             |
-| **Postes**     | Postes et leur Source, slots (featured 1/2/3 ou numéro de table, comportement à chaque ronde), modèles de ligne des listes, identifiant et jeton pour le plugin OBS |
-| **Profils**    | Profils de jeu chargés (lecture seule en V1)                                                                                                                        |
-| **Paramètres** | Langue du dock (français, anglais ou celle du navigateur), session, port du serveur (pris en compte au redémarrage), version du serveur                             |
+| Page             | Contenu                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Direct**       | Choix du poste, état de la Source, champs du tournoi puis de chaque slot, cible de chaque slot, « À l'antenne », « Tout passer en manuel », demandes de saisie          |
+| **Sources**      | Ajout et réglage des Sources (URL de l'overlay, cookie, rejeu, intervalles, profil de jeu), test de connexion, « Oublier la connexion »                                 |
+| **Postes**       | Postes et leur Source, slots (featured 1/2/3 ou numéro de table, comportement à chaque ronde), modèles de ligne des listes, identifiant et jeton pour le plugin OBS     |
+| **Profils**      | Profils de jeu chargés (lecture seule en V1)                                                                                                                            |
+| **Utilisateurs** | Comptes du dock (administrateurs) : ajout, rôle, nouveau mot de passe, suppression ; dock ouvert : création du premier administrateur                                   |
+| **Paramètres**   | Langue du dock (français, anglais ou celle du navigateur), compte connecté, son mot de passe, port du serveur (administrateurs, pris en compte au redémarrage), version |
 
 La pastille en haut à droite est verte quand le dock est connecté au serveur. Sinon, un bandeau
 l'indique et le dock se reconnecte tout seul (1 s, 2 s, 5 s puis toutes les 10 s).

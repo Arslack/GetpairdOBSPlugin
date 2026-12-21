@@ -19,7 +19,7 @@ also be written in `server.env`, in the data folder (a variable already set wins
 | ----------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `TEXTE_DISTANT_HOST`          | `127.0.0.1`                    | Listening address; `0.0.0.0` opens the server to the other PCs on the network                                   |
 | `TEXTE_DISTANT_PORT`          | `8787`                         | HTTP and WebSocket port                                                                                         |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | _(none)_                       | Dock password; without it, the dock is open to anyone who can reach it                                          |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | _(none)_                       | Creates the administrator account `admin` with this password while no account exists                            |
 | `TEXTE_DISTANT_DATA_DIR`      | see [`SOURCES.md`](SOURCES.md) | Data folder                                                                                                     |
 | `TEXTE_DISTANT_LANG`          | system language                | `fr` or `en`: language of the messages                                                                          |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(none)_                       | Server names accepted besides IP addresses, `localhost` and this PC's name (e.g. `pc-obs.lan`), comma-separated |
@@ -28,10 +28,13 @@ also be written in `server.env`, in the data folder (a variable already set wins
 | `TEXTE_DISTANT_BROWSER`       | Chrome, Edge or Chromium found | Path of the browser of the **Log in** window                                                                    |
 
 Program options: `--version` prints the version; `--open-dock` opens the dock of this PC's server in
-the browser, at the port of the settings (**Texte distant (dock)** shortcuts).
+the browser, at the port of the settings (**Texte distant (dock)** shortcuts);
+`--set-password <name> [--role admin|operator]` creates a dock account (administrator by default)
+or changes its password, asked in the terminal (server stopped: see
+[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)).
 
-By default, only this PC can reach the server. When it is open to the network without a password,
-the server says so at startup: anyone on the local network could then change the texts.
+By default, only this PC can reach the server. When it is open to the network without a dock
+account, the server says so at startup: anyone on the local network could then change the texts.
 
 The web dock is served on `/dock/` (`/` leads to it): see [`DOCK.md`](DOCK.md).
 
@@ -47,18 +50,44 @@ Prefix `/api`, JSON bodies. An error always answers:
 | ------ | ------------------------------------------ | -------------------------------------------------------------------- |
 | 400    | `INVALID_REQUEST`                          | Invalid body (the message says which field)                          |
 | 400    | `REFUSED`, or the code of the domain error | Refused action (unknown slot, Source in use…)                        |
-| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`             | Missing or invalid dock session, wrong password                      |
+| 401    | `UNAUTHORIZED`, `BAD_LOGIN`                | Missing or invalid dock session, wrong name or password              |
+| 403    | `FORBIDDEN`                                | Only administrators can do this (session of an operator)             |
 | 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`       | Request from a page of another site, or unknown server name (see §4) |
 | 404    | `NOT_FOUND`                                | Unknown address, Source, station, field or profile                   |
 | 500    | `INTERNAL`                                 | Unexpected error (details in the server console)                     |
 
-### Dock authentication
+### Dock accounts
 
-Without `TEXTE_DISTANT_DOCK_PASSWORD`, nothing is asked. With it, every route except `/api/health`,
-`/api/version` and `/api/login` requires the header `Authorization: Bearer <session>`:
+While no account exists, nothing is asked: the dock is open, as in 1.0. As soon as an account
+exists, every route except `/api/health`, `/api/version`, `/api/login` and `/api/me` requires the
+header `Authorization: Bearer <session>` (401 `UNAUTHORIZED` otherwise):
 
-1. `POST /api/login` `{ "password": "…" }` → `{ "token": "<session>" }` (401 `BAD_PASSWORD`).
-2. The session is valid until `POST /api/logout` or the server stops.
+1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (name in any
+   case; 401 `BAD_LOGIN`).
+2. The session lasts 30 days, restarts included, until `POST /api/logout`, the removal of the
+   account or a change of its password.
+
+Roles: `admin` does everything. `operator` reads everything but the accounts, and can only run the
+show: values, settings of a field, answers to prompts, lock and target of a slot, "all manual",
+**Log in** and **Test** a Source, its own password. Any other action answers 403 `FORBIDDEN`.
+
+Accounts and sessions are kept in `users.json` (data folder, readable by its owner only):
+passwords hashed with scrypt, sessions kept by their SHA-256 digest. A password has 8 characters
+at least, a name 1 to 32 characters.
+
+| Method and path         | Answer                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `POST /api/login`       | `{ "token", "user" }`; 400 `NO_ACCOUNTS` while no account exists                      |
+| `POST /api/logout`      | 204                                                                                   |
+| `GET /api/me`           | `{ "accounts": true \| false, "user": { "id", "name", "role" } \| null }`             |
+| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`); closes the other sessions     |
+| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }`: first administrator (open dock) |
+| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrators)                                         |
+| `POST /api/users`       | `{ "name", "role", "password" }` → 201; 400 `NAME_TAKEN`                              |
+| `PUT /api/users/:id`    | Keys given among `name`, `role`, `password`; a new password closes its sessions       |
+| `DELETE /api/users/:id` | 204; 400 `LAST_ADMIN` for the last administrator (and when demoting it)               |
+
+`POST /api/setup` answers 400 `ALREADY_SET_UP` as soon as an account exists.
 
 ### Server
 
@@ -66,8 +95,6 @@ Without `TEXTE_DISTANT_DOCK_PASSWORD`, nothing is asked. With it, every route ex
 | ------------------ | ---------------------------------------------------------- |
 | `GET /api/health`  | `{ "status": "ok" }`                                       |
 | `GET /api/version` | `{ "version": "…", "protocolVersion": 1, "update": null }` |
-| `POST /api/login`  | `{ "token" }`; 400 `NO_PASSWORD` when no password is set   |
-| `POST /api/logout` | 204                                                        |
 
 `GET /api/settings/server` → `{ "port", "savedPort", "file", "portFromEnvironment" }`: running
 port, port saved in `server.env` (`null` when none), path of the file, and whether an environment
@@ -162,7 +189,7 @@ The client first sends `hello`:
 | Field       | Plugin                                                             | Dock                                                      |
 | ----------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
 | `stationId` | Required                                                           | Optional: station whose values, prompts and slots it gets |
-| `token`     | Station token                                                      | Session from `POST /api/login` (with a password)          |
+| `token`     | Station token                                                      | Session from `POST /api/login` (when accounts exist)      |
 | `subscribe` | `"all"` (default) or a list of fields                              | Ignored: the dock gets everything                         |
 | `language`  | `fr` or `en`: labels of the `catalog` (server language by default) | Ignored                                                   |
 
@@ -209,14 +236,14 @@ server answers `pong`. After a disconnection, the client reconnects and sends `h
 
 ### Errors
 
-| `code`              | Close code                       | Case                                                                                                         |
-| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `BAD_MESSAGE`       | 4400 before `welcome`, else none | Invalid JSON, unknown `type`, invalid field                                                                  |
-| `HELLO_REQUIRED`    | 4400                             | Another message than `hello` (or `ping`) before `welcome`                                                    |
-| `AUTH_FAILED`       | 4401                             | Wrong station token or dock session; plugin: also unknown station; dock: session closed (`POST /api/logout`) |
-| `STATION_NOT_FOUND` | 4404                             | Dock: unknown station; all: station removed while connected                                                  |
-| `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one                                                           |
-| `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server                                                          |
+| `code`              | Close code                       | Case                                                                                                      |
+| ------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `BAD_MESSAGE`       | 4400 before `welcome`, else none | Invalid JSON, unknown `type`, invalid field                                                               |
+| `HELLO_REQUIRED`    | 4400                             | Another message than `hello` (or `ping`) before `welcome`                                                 |
+| `AUTH_FAILED`       | 4401                             | Wrong station token or dock session; plugin: also unknown station; dock: session closed (logout, account) |
+| `STATION_NOT_FOUND` | 4404                             | Dock: unknown station; all: station removed while connected                                               |
+| `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one                                                        |
+| `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server                                                       |
 
 A client must not reconnect in a loop after 4401, 4409 or 4426: a user action is needed (new
 token, update).
@@ -227,12 +254,14 @@ token, update).
   the `login` message).
 - Tokens and passwords are compared in constant time; the server does not log requests (they
   carry the session or the token).
-- On a local network, set `TEXTE_DISTANT_DOCK_PASSWORD`. A station token only gives read access to
-  the values of that station.
+- On a local network, create accounts (**Users** page of the dock). A station token only gives
+  read access to the values of that station.
+- A closed session (logout, account removed, password changed) closes at once the WebSocket
+  connections of the docks using it (4401 `AUTH_FAILED`).
 - A web page of another site open on the server PC cannot drive it: any request whose `Origin`
   header is not the server itself is refused (403 `FORBIDDEN_ORIGIN`), and so is a `Host` header
   that is neither an IP address, nor `localhost`, nor this PC's name, nor a name from
   `TEXTE_DISTANT_ALLOWED_HOSTS` (403 `FORBIDDEN_HOST`, against DNS rebinding). OBS and `curl` send
   no `Origin`.
 - Authentication is decided on the matched route, never on the raw URL (an encoded path such as
-  `/%61pi/…` does not bypass the password).
+  `/%61pi/…` does not bypass the accounts).

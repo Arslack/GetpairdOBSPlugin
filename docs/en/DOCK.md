@@ -21,8 +21,15 @@ For a step-by-step walkthrough with screenshots, see the [user guide](USAGE.md).
 If the dock has not been built, `/dock/` answers an error page saying so.
 `TEXTE_DISTANT_DOCK_DIR` serves a dock built elsewhere.
 
-With `TEXTE_DISTANT_DOCK_PASSWORD`, the dock asks for the password, then keeps the session in the
-browser until "Close the session" (Settings page) or until the server stops.
+While no account exists, the dock is open to anyone who can reach the server. The **Users** page
+creates the first administrator; then every dock asks for a name and a password, and keeps the
+session for 30 days in the browser, until "Close the session" (Settings page), the removal of the
+account or a change of its password.
+
+| Role              | Can                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| **Administrator** | Everything: Sources, Stations, Users, server port                                                         |
+| **Operator**      | Live page (values, targets, locks, prompts), **Log in** and **Test** a Source, own password, see the rest |
 
 ## 2. Pages
 
@@ -32,7 +39,8 @@ browser until "Close the session" (Settings page) or until the server stops.
 | **Sources**  | Adding and setting up Sources (overlay URL, cookie, replay, intervals, game profile), connection test, "Forget the login"                        |
 | **Stations** | Stations and their Source, slots (featured 1/2/3 or table number, behaviour at each round), list line templates, id and token for the OBS plugin |
 | **Profiles** | Loaded game profiles (read only in V1)                                                                                                           |
-| **Settings** | Dock language (French, English or the browser's), session, server port (applied on restart), server version                                      |
+| **Users**    | Dock accounts (administrators): add, role, new password, removal; open dock: creation of the first administrator                                 |
+| **Settings** | Dock language (French, English or the browser's), logged-in account, its password, server port (administrators, applied on restart), version     |
 
 The dot at the top right is green while the dock is connected to the server. Otherwise a banner
 says so and the dock reconnects by itself (1 s, 2 s, 5 s, then every 10 s).

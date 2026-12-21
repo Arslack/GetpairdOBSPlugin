@@ -17,6 +17,7 @@ Can be changed with the `TEXTE_DISTANT_DATA_DIR` variable (or `--data-dir` for t
 | `config.json`                | Sources (name, type, URL, intervals) and stations, without any secret; `config.vN.json`: copy kept before a format update |
 | `state.json`                 | Last values and targets of each station, used again on restart                                                            |
 | `secrets.json`               | Cookies of the Sources and tokens of the stations, **encrypted** (AES-256-GCM)                                            |
+| `users.json`                 | Dock accounts: names, roles, hashed passwords (scrypt), sessions (mode 600 on Linux)                                      |
 | `secret.key`                 | Encryption key, generated on first start (mode 600 on Linux)                                                              |
 | `browser-profiles/<source>/` | Profile of the login browser (holds the getpaird session)                                                                 |
 | `server.env`                 | Settings of the server, optional (see [`INSTALL.md`](INSTALL.md#3-settings))                                              |

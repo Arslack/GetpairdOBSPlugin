@@ -12,17 +12,18 @@
 
 ### Dock
 
-| Situation                       | What to do                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Server unreachable" banner     | Check that the server is running; the dock reconnects by itself (1 s, 2 s, 5 s then every 10 s)                                             |
-| "Login needed" banner           | Click **Log in**: a Chrome (or Edge) window opens on the server PC, log in to getpaird there; the result shows at the bottom of the dock    |
-| Source **Unstable** or **Down** | **Test the connection** in Sources; check the URL. During the outage, fields follow their **When missing** rule and the timer keeps running |
-| "Target missing from the round" | The followed table does not exist in the round: choose another **Target**                                                                   |
-| The dock asks for a password    | It is the one of `TEXTE_DISTANT_DOCK_PASSWORD`                                                                                              |
-| "Dock not found" page           | From the sources: run `pnpm build` then reload; installed server: install again (missing `dock` folder)                                     |
-| "New version" banner            | **Download** then install over the old version, OBS plugin included (see [`INSTALL.md`](INSTALL.md#4-updates))                              |
-| OBS: "Refused by the server"    | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
-| OBS: empty field list           | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
+| Situation                         | What to do                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Server unreachable" banner       | Check that the server is running; the dock reconnects by itself (1 s, 2 s, 5 s then every 10 s)                                             |
+| "Login needed" banner             | Click **Log in**: a Chrome (or Edge) window opens on the server PC, log in to getpaird there; the result shows at the bottom of the dock    |
+| Source **Unstable** or **Down**   | **Test the connection** in Sources; check the URL. During the outage, fields follow their **When missing** rule and the timer keeps running |
+| "Target missing from the round"   | The followed table does not exist in the round: choose another **Target**                                                                   |
+| The dock asks for a name          | Account created by an administrator (**Users** page); forgotten password: see the frequent questions                                        |
+| "Dock not found" page             | From the sources: run `pnpm build` then reload; installed server: install again (missing `dock` folder)                                     |
+| "New version" banner              | **Download** then install over the old version, OBS plugin included (see [`INSTALL.md`](INSTALL.md#4-updates))                              |
+| OBS: "Refused by the server"      | Wrong or replaced token: copy the station id and token again in **Tools → Texte distant…** (**New token** if the token is lost)             |
+| "Only administrators can do this" | Session of an operator: ask an administrator                                                                                                |
+| OBS: empty field list             | Check the status in **Tools → Texte distant…**, then **Refresh the field list** in the source                                               |
 
 ### OBS plugin
 
@@ -37,7 +38,8 @@ there.
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Port 8787 is already in use"                   | Another Texte distant server already runs (startup shortcut, service): close it, or choose another port ([`INSTALL.md`](INSTALL.md#3-settings)) |
 | "Invalid port in TEXTE_DISTANT_PORT"            | Fix `server.env` or the variable: a number between 1 and 65535                                                                                  |
-| "Warning: no dock password…"                    | Server open to the network without `TEXTE_DISTANT_DOCK_PASSWORD`: set one                                                                       |
+| "Warning: no dock account…"                     | Server open to the network without an account: create the first administrator (**Users** page of the dock)                                      |
+| "Dock accounts unreadable"                      | `users.json` damaged: repair it, or delete it then create the accounts again (the server refuses to start so as not to open the dock)           |
 | "Server name refused"                           | Open the dock with the IP address of the server, or add this name to `TEXTE_DISTANT_ALLOWED_HOSTS`                                              |
 | "Unreadable data file"                          | File damaged or edited by hand in the data folder: fix it, or remove it to start from scratch                                                   |
 | "… comes from a newer version of Texte distant" | Going back to an older version: put back the copy named by the message ([`INSTALL.md`](INSTALL.md#going-back-to-an-earlier-version))            |
@@ -47,8 +49,8 @@ there.
 
 - **Everything on one PC** (server, OBS, dock): nothing to open, the server listens on
   `127.0.0.1` (this PC only).
-- **OBS or the dock on other PCs**: in `server.env`, `TEXTE_DISTANT_HOST=0.0.0.0` and a
-  `TEXTE_DISTANT_DOCK_PASSWORD` password (see [`INSTALL.md`](INSTALL.md#3-settings)), then open
+- **OBS or the dock on other PCs**: in `server.env`, `TEXTE_DISTANT_HOST=0.0.0.0`, dock accounts
+  (see [`INSTALL.md`](INSTALL.md#3-settings)), then open
   the port of the server (8787 by default) **on the server PC only**; the OBS PCs have nothing to
   open, they connect to the server.
   - Windows: on the first start, Windows asks to allow Node.js (installed server) or
@@ -80,12 +82,18 @@ of the other settings. Sharing the roles (one person on Sources and Stations, th
 avoids changing the same setting twice. Game profiles are read-only in the dock;
 the dock language belongs to each browser.
 
+**Forgotten dock password?** An administrator gives a new one on the **Users** page. If no
+administrator can log in any more: stop the server, run `texte-distant --set-password <name>` in a
+terminal (see [`INSTALL.md`](INSTALL.md#3-settings)), type the new password, then start the server
+again. An unknown name creates a new administrator.
+
 **Several OBS?** One station per OBS (or per scene showing its own matches), each with its token;
 all of them can follow the same Source.
 
 **Where is my data, how do I back it up?** In the data folder shown when the server starts
 ([`INSTALL.md`](INSTALL.md#3-settings)). Copy it with the server stopped; keep `secret.key` with
-`secrets.json`, otherwise cookies and tokens must be entered again.
+`secrets.json`, otherwise cookies and tokens must be entered again; `users.json` keeps the dock
+accounts.
 
 **Does the timer keep running when getpaird no longer answers?** Yes: the server computes it
 every second. The other fields follow their **When missing** rule ([`FIELDS.md`](FIELDS.md)).

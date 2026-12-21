@@ -17,6 +17,7 @@ Modifiable avec la variable `TEXTE_DISTANT_DATA_DIR` (ou `--data-dir` pour la co
 | `config.json`                | Sources (nom, type, URL, intervalles) et postes, sans aucun secret ; `config.vN.json` : copie gardée avant une mise à jour du format |
 | `state.json`                 | Dernières valeurs et cibles de chaque poste, reprises au redémarrage                                                                 |
 | `secrets.json`               | Cookies des Sources et jetons des postes, **chiffrés** (AES-256-GCM)                                                                 |
+| `users.json`                 | Comptes du dock : noms, rôles, mots de passe hachés (scrypt), sessions (droits 600 sous Linux)                                       |
 | `secret.key`                 | Clé de chiffrement, générée au premier lancement (droits 600 sous Linux)                                                             |
 | `browser-profiles/<source>/` | Profil du navigateur de connexion (contient la session getpaird)                                                                     |
 | `server.env`                 | Réglages du serveur, facultatif (voir [`INSTALL.md`](INSTALL.md#3-réglages))                                                         |
