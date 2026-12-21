@@ -5,6 +5,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { msg } from '@texte-distant/shared';
 import { errorDetail, UserError } from '../util.js';
 
+/** Owner read/write only (Linux / macOS; ignored on Windows, where the profile folder is private). */
+export const PRIVATE_MODE = 0o600;
+
 /** Storage failure; see `UserError`. */
 export class StorageError extends UserError {
   override readonly name = 'StorageError';

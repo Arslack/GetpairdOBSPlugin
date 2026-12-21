@@ -219,9 +219,14 @@ Option : --data-dir <dossier>`,
     listening: (url: string): string => `Serveur Texte distant en écoute : ${url}`,
     lanOpen: (host: string): string =>
       `Écoute sur ${host} : le serveur est joignable depuis le réseau local (postes OBS sur d'autres PC).`,
-    passwordOn: 'Dock protégé par mot de passe (TEXTE_DISTANT_DOCK_PASSWORD).',
-    passwordOffLan:
-      'Attention : aucun mot de passe pour le dock alors que le serveur est ouvert au réseau local. Définissez TEXTE_DISTANT_DOCK_PASSWORD.',
+    accountsOn: (count: number): string =>
+      `Dock protégé par des comptes (${count} compte${count > 1 ? 's' : ''}).`,
+    accountsOffLan:
+      'Attention : aucun compte pour le dock alors que le serveur est ouvert au réseau local. Créez le premier administrateur dans le dock (page Utilisateurs).',
+    envAdminCreated:
+      'Compte administrateur « admin » créé avec le mot de passe de TEXTE_DISTANT_DOCK_PASSWORD.',
+    envAdminIgnored:
+      'TEXTE_DISTANT_DOCK_PASSWORD ignoré : des comptes existent déjà (page Utilisateurs du dock).',
     invalidPort: (value: string): string =>
       `Port invalide dans TEXTE_DISTANT_PORT : « ${value} » (nombre entre 1 et 65535).`,
     portInUse: (port: number): string =>
@@ -246,9 +251,8 @@ Option : --data-dir <dossier>`,
     forbiddenHost: (host: string): string =>
       `Nom de serveur refusé : ${host}. Utilisez l'adresse IP du serveur, ou ajoutez ce nom à TEXTE_DISTANT_ALLOWED_HOSTS.`,
     forbiddenOrigin: 'Requête refusée : elle vient d’une page d’un autre site.',
-    unauthorized: 'Connexion au dock requise : ouvrez une session avec le mot de passe.',
-    badPassword: 'Mot de passe incorrect.',
-    noPassword: "Aucun mot de passe n'est défini pour le dock : la connexion n'est pas nécessaire.",
+    unauthorized: 'Connexion au dock requise : ouvrez une session.',
+    forbidden: 'Action réservée aux administrateurs.',
     invalidBody: (detail: string): string => `Requête invalide : ${detail}`,
     internal: 'Erreur interne du serveur (détails dans la console du serveur).',
   },
@@ -261,6 +265,36 @@ Option : --data-dir <dossier>`,
     tokenChanged:
       'Le jeton de ce poste a été régénéré : saisissez le nouveau jeton dans le plugin.',
   },
+  users: {
+    nameRequired: 'Le nom est obligatoire.',
+    nameTooLong: (max: number): string => `Nom trop long (${max} caractères au plus).`,
+    passwordTooShort: (min: number): string =>
+      `Mot de passe trop court (${min} caractères au moins).`,
+    nameTaken: (name: string): string => `Le nom « ${name} » est déjà pris.`,
+    notFound: (id: string): string => `Compte introuvable : ${id}`,
+    lastAdmin: 'Il faut garder au moins un administrateur.',
+    alreadySetUp: 'Un compte existe déjà : connectez-vous.',
+    badLogin: 'Nom ou mot de passe incorrect.',
+    badCurrentPassword: 'Mot de passe actuel incorrect.',
+    noAccounts: "Aucun compte n'existe : le dock est ouvert, la connexion n'est pas nécessaire.",
+    roles: { admin: 'administrateur', operator: 'opérateur' },
+    unreadable: (file: string, detail: string): string =>
+      `Comptes du dock illisibles (${file}) : ${detail}. Le serveur ne démarre pas pour ne pas ouvrir le dock à tous : réparez ou supprimez ce fichier (les comptes seront à recréer).`,
+  },
+  setPassword: {
+    usage: 'Usage : texte-distant --set-password <nom> [--role admin|operator]',
+    invalidRole: (value: string): string =>
+      `Rôle inconnu : « ${value} » (valeurs possibles : admin, operator).`,
+    serverRunning: (url: string): string =>
+      `Le serveur tourne (${url}) : arrêtez-le d'abord, sinon il écraserait le changement.`,
+    prompt: (name: string): string => `Nouveau mot de passe pour « ${name} » : `,
+    confirm: 'Confirmez le mot de passe : ',
+    mismatch: 'Les deux mots de passe diffèrent.',
+    cancelled: 'Annulé.',
+    created: (name: string, role: string): string => `Compte « ${name} » créé (${role}).`,
+    changed: (name: string): string =>
+      `Mot de passe de « ${name} » changé ; ses sessions ouvertes sont fermées.`,
+  },
   dock: {
     title: 'Texte distant',
     subtitle: (protocolVersion: number): string =>
@@ -271,6 +305,7 @@ Option : --data-dir <dossier>`,
       sources: 'Sources',
       stations: 'Postes',
       profiles: 'Profils',
+      users: 'Utilisateurs',
       settings: 'Paramètres',
     },
     connection: {
@@ -296,7 +331,8 @@ Option : --data-dir <dossier>`,
     },
     login: {
       title: 'Connexion au dock',
-      help: 'Ce serveur demande le mot de passe du dock (TEXTE_DISTANT_DOCK_PASSWORD).',
+      help: 'Connectez-vous avec votre compte du dock (créé par un administrateur).',
+      name: 'Nom',
       password: 'Mot de passe',
       submit: 'Ouvrir le dock',
     },
@@ -456,9 +492,15 @@ Option : --data-dir <dossier>`,
       version: (server: string, protocol: number): string =>
         `Serveur ${server} — protocole v${protocol}`,
       session: 'Accès',
-      protected: 'Dock protégé par mot de passe.',
-      open: 'Aucun mot de passe : le dock est ouvert à qui peut joindre le serveur.',
+      signedIn: (name: string, role: string): string => `Connecté : ${name} (${role}).`,
+      open: 'Aucun compte : le dock est ouvert à qui peut joindre le serveur. Créez le premier administrateur dans la page Utilisateurs.',
       logout: 'Fermer la session',
+      changePassword: 'Changer mon mot de passe',
+      currentPassword: 'Mot de passe actuel',
+      newPassword: 'Nouveau mot de passe',
+      confirmPassword: 'Confirmez le nouveau mot de passe',
+      passwordMismatch: 'Les deux mots de passe diffèrent.',
+      passwordChanged: 'Mot de passe changé ; vos autres sessions sont fermées.',
       server: 'Serveur',
       port: 'Port',
       portRunning: (port: number): string => `Le serveur écoute sur le port ${port}.`,
@@ -467,6 +509,28 @@ Option : --data-dir <dossier>`,
       portFromEnvironment:
         'La variable d’environnement TEXTE_DISTANT_PORT impose le port : ce réglage ne s’appliquera qu’une fois retirée.',
       settingsFile: (file: string): string => `Fichier de réglages : ${file}`,
+    },
+    users: {
+      title: 'Utilisateurs',
+      help: 'Administrateur : tous les réglages. Opérateur : page Direct, connexion et test des Sources, sans changer les réglages.',
+      setupTitle: 'Créer le premier administrateur',
+      setupHelp:
+        'Le dock est ouvert à tous tant qu’aucun compte n’existe. Une fois l’administrateur créé, chaque dock devra se connecter.',
+      setupSubmit: 'Créer et me connecter',
+      add: 'Ajouter un compte',
+      name: 'Nom',
+      password: 'Mot de passe',
+      passwordHint: (min: number): string => `${min} caractères au moins.`,
+      role: 'Rôle',
+      roles: { admin: 'Administrateur', operator: 'Opérateur' },
+      you: '(vous)',
+      resetPassword: 'Nouveau mot de passe',
+      resetPrompt: (name: string, min: number): string =>
+        `Nouveau mot de passe pour « ${name} » (${min} caractères au moins) :`,
+      deleteConfirm: (name: string): string => `Supprimer le compte « ${name} » ?`,
+      created: (name: string): string => `Compte « ${name} » créé.`,
+      passwordReset: (name: string): string =>
+        `Mot de passe de « ${name} » changé : ses sessions sont fermées.`,
     },
   },
 };

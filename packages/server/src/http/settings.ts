@@ -6,7 +6,7 @@ export interface ServerSettings {
   /** `127.0.0.1` by default (this PC only); `0.0.0.0` opens it to the local network. */
   host: string;
   port: number;
-  /** Password of the dock; `null`: the dock is open. */
+  /** Password of the first administrator, `admin`, created while no account exists. */
   dockPassword: string | null;
   /** Server names accepted in `Host` besides IP addresses, `localhost` and this PC's name. */
   allowedHosts: string[];

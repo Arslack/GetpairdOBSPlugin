@@ -10,7 +10,7 @@ export function openCommand(url: string, platform: NodeJS.Platform = process.pla
 }
 
 /** The server answers on `serverUrl`. */
-async function answers(serverUrl: string, fetcher: typeof fetch): Promise<boolean> {
+export async function answers(serverUrl: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     return (await fetcher(`${serverUrl}/api/health`, { signal: AbortSignal.timeout(1000) })).ok;
   } catch {
