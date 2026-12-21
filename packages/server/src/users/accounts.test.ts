@@ -144,14 +144,14 @@ describe('Accounts', () => {
 
   it('keeps the session changing its own password, after checking the current one', async () => {
     const accounts = await open();
-    await accounts.create({ name: 'Bob', role: 'operator', password: 'secret12' });
+    const bob = await accounts.create({ name: 'Bob', role: 'operator', password: 'secret12' });
     const kept = await accounts.login('Bob', 'secret12');
     const other = await accounts.login('Bob', 'secret12');
     const token = kept?.token ?? '';
-    await expect(accounts.changeOwnPassword(token, 'wrong', 'nouveau12')).rejects.toMatchObject({
-      code: 'BAD_PASSWORD',
-    });
-    await accounts.changeOwnPassword(token, 'secret12', 'nouveau12');
+    await expect(
+      accounts.changeOwnPassword(bob.id, token, 'wrong', 'nouveau12'),
+    ).rejects.toMatchObject({ code: 'BAD_PASSWORD' });
+    await accounts.changeOwnPassword(bob.id, token, 'secret12', 'nouveau12');
     expect(accounts.authenticate(token)?.user?.name).toBe('Bob');
     expect(accounts.authenticate(other?.token)).toBeNull();
   });

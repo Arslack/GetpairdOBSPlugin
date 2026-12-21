@@ -31,6 +31,7 @@ import type { SourceManager } from '../sources/source-manager.js';
 import type { ServerSettingsFile } from '../storage/settings-file.js';
 import type { StationManager } from '../stations/station-manager.js';
 import type { Accounts, Principal } from '../users/accounts.js';
+import { LoginThrottle } from '../users/login-throttle.js';
 import { isAllowed } from '../users/permissions.js';
 import { getVersionInfo } from '../version.js';
 import { ApiError, orNotFound, parseBody } from './errors.js';
@@ -153,11 +154,20 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   const noAccounts = () => new ApiError(400, 'NO_ACCOUNTS', msg.users.noAccounts);
 
-  app.post('/api/login', async (request) => {
+  const throttle = new LoginThrottle();
+  app.post('/api/login', async (request, reply) => {
     const { name, password } = parseBody(loginSchema, request.body);
     if (!accounts.enabled) throw noAccounts();
+    const waitMs = throttle.waitMs(request.ip);
+    if (waitMs > 0) {
+      const minutes = Math.ceil(waitMs / 60_000);
+      void reply.header('retry-after', Math.ceil(waitMs / 1000));
+      throw new ApiError(429, 'TOO_MANY_ATTEMPTS', msg.users.tooManyAttempts(minutes));
+    }
+    throttle.attempt(request.ip);
     const result = await accounts.login(name, password);
     if (result === null) throw new ApiError(401, 'BAD_LOGIN', msg.users.badLogin);
+    throttle.succeeded(request.ip);
     return result;
   });
 
@@ -174,9 +184,10 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   app.put('/api/me/password', async (request, reply) => {
     const { current, password } = parseBody(passwordChangeSchema, request.body);
+    const user = request.principal?.user;
     const session = bearer(request);
-    if (session === undefined || !accounts.enabled) throw noAccounts();
-    await accounts.changeOwnPassword(session, current, password);
+    if (!user || session === undefined) throw noAccounts();
+    await accounts.changeOwnPassword(user.id, session, current, password);
     return reply.code(204).send();
   });
 
@@ -307,7 +318,13 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     url: '/api/stations/:id/slots/:slotId',
     handler: (request) => {
       const patch = parseBody(slotPatchSchema, request.body);
-      return stations.setSlot(request.params.id, { ...patch, id: request.params.slotId });
+      const { id, slotId } = request.params;
+      // An operator only chooses what an existing slot shows: adding one is a setting.
+      const exists = stations.get(id)?.slots.some((s) => s.id === slotId) ?? false;
+      if (request.principal?.role === 'operator' && !exists) {
+        throw new ApiError(403, 'FORBIDDEN', msg.api.forbidden);
+      }
+      return stations.setSlot(id, { ...patch, id: slotId });
     },
   });
   app.delete<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId', (request) =>

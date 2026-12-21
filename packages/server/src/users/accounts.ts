@@ -5,6 +5,8 @@ import {
   msg,
   userRoleSchema,
   type LoginResult,
+  type userInputSchema,
+  type userPatchSchema,
   type UserRole,
   type UserView,
 } from '@texte-distant/shared';
@@ -16,7 +18,15 @@ import {
   StorageError,
   writeFileAtomic,
 } from '../storage/files.js';
-import { errorDetail, NOT_FOUND, randomToken, slugId, UserError } from '../util.js';
+import {
+  errorDetail,
+  findByIdOrThrow,
+  NOT_FOUND,
+  randomToken,
+  slugId,
+  UserError,
+  withoutUndefined,
+} from '../util.js';
 
 export const USERS_FILE = 'users.json';
 /** A dock session lasts 30 days from its login. */
@@ -66,17 +76,8 @@ export interface Principal {
 
 const OPEN_DOCK: Principal = { user: null, role: 'admin' };
 
-export interface NewUser {
-  name: string;
-  role: UserRole;
-  password: string;
-}
-
-export interface UserChange {
-  name?: string | undefined;
-  role?: UserRole | undefined;
-  password?: string | undefined;
-}
+export type NewUser = z.output<typeof userInputSchema>;
+export type UserChange = z.output<typeof userPatchSchema>;
 
 export interface AccountsOptions {
   cost?: HashCost;
@@ -164,6 +165,7 @@ export class Accounts extends EventEmitter<{ change: [] }> {
 
   async logout(token: string): Promise<void> {
     const hash = tokenHash(token);
+    if (!this.sessions.some((s) => s.hash === hash)) return;
     await this.change(() => {
       this.sessions = this.sessions.filter((s) => s.hash !== hash);
     });
@@ -200,9 +202,7 @@ export class Accounts extends EventEmitter<{ change: [] }> {
       if (change.role === 'operator' && record.role === 'admin') this.keepAnAdmin(id);
       const updated: UserRecord = {
         ...record,
-        ...(name === undefined ? {} : { name }),
-        ...(change.role === undefined ? {} : { role: change.role }),
-        ...(password === undefined ? {} : { password }),
+        ...withoutUndefined({ name, role: change.role, password }),
       };
       this.records = this.records.map((u) => (u.id === id ? updated : u));
       if (password !== undefined) {
@@ -213,16 +213,17 @@ export class Accounts extends EventEmitter<{ change: [] }> {
     });
   }
 
-  /** Changes the password of the session's account, after checking its current one. */
-  async changeOwnPassword(token: string, current: string, password: string): Promise<void> {
-    const user = this.authenticate(token)?.user;
-    if (user === undefined || user === null) {
-      throw new UserError(msg.users.noAccounts, { code: 'NO_ACCOUNTS' });
-    }
-    if (!(await verifyPassword(current, this.record(user.id).password))) {
+  /** Changes the password of `id` from its session `token`, after checking the current one. */
+  async changeOwnPassword(
+    id: string,
+    token: string,
+    current: string,
+    password: string,
+  ): Promise<void> {
+    if (!(await verifyPassword(current, this.record(id).password))) {
       throw new UserError(msg.users.badCurrentPassword, { code: 'BAD_PASSWORD' });
     }
-    await this.update(user.id, { password }, token);
+    await this.update(id, { password }, token);
   }
 
   async remove(id: string): Promise<void> {
@@ -268,9 +269,11 @@ export class Accounts extends EventEmitter<{ change: [] }> {
   }
 
   private record(id: string): UserRecord {
-    const record = this.records.find((u) => u.id === id);
-    if (record === undefined) throw new UserError(msg.users.notFound(id), { code: NOT_FOUND });
-    return record;
+    return findByIdOrThrow(
+      this.records,
+      id,
+      () => new UserError(msg.users.notFound(id), { code: NOT_FOUND }),
+    );
   }
 
   private byName(name: string, exceptId?: string): UserRecord | undefined {

@@ -11,7 +11,6 @@ describe('isAllowed', () => {
     expect(isAllowed('operator', 'GET', '/api/sources', undefined)).toBe(true);
     expect(isAllowed('operator', 'GET', '/api/stations/:id/fields', undefined)).toBe(true);
     expect(isAllowed('operator', 'GET', '/api/users', undefined)).toBe(false);
-    expect(isAllowed('operator', 'GET', '/api/users/:id', undefined)).toBe(false);
   });
 
   it('lets an operator run the show, log a Source in and test it', () => {

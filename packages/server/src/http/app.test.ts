@@ -470,6 +470,7 @@ describe('dock accounts', () => {
       (await app.inject({ method: 'PUT', url: slot, headers, payload: target })).statusCode,
     ).toBe(200);
     for (const [method, url, payload] of [
+      ['PUT', `/api/stations/${station.id}/slots/NEW`, target],
       ['PUT', slot, { ...target, label: 'Renamed' }],
       ['DELETE', slot, undefined],
       ['POST', '/api/sources', { name: 'x', config: { url: 'https://x' } }],
@@ -482,6 +483,15 @@ describe('dock accounts', () => {
       expect(reply.statusCode, `${method} ${url}`).toBe(403);
       expect(reply.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
     }
+  });
+
+  it('makes a client wait after too many failed logins', async () => {
+    await setup('adminpass');
+    for (let i = 0; i < 5; i++) expect((await login('wrong')).statusCode).toBe(401);
+    const refused = await login('adminpass');
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toMatchObject({ error: { code: 'TOO_MANY_ATTEMPTS' } });
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
   });
 
   it('changes the own password after checking the current one', async () => {

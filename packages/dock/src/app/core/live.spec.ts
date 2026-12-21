@@ -143,15 +143,12 @@ describe('Live', () => {
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
-  it('tries the new session when an older one is refused', () => {
+  it('reconnects with a new session as soon as it is set', () => {
     const session = TestBed.inject(Session);
     live.start();
-    socketAt(sockets, 0).open();
-    // The first account was created meanwhile: the dock got its session after its hello.
+    connect();
     session.set('new');
-    socketAt(sockets, 0).receive({ type: 'error', code: 'AUTH_FAILED', message: 'refused' });
-    expect(live.failure()).toBeNull();
-    expect(session.token()).toBe('new');
+    TestBed.tick();
     expect(sockets).toHaveLength(2);
     socketAt(sockets, 1).open();
     expect(socketAt(sockets, 1).sent[0]).toMatchObject({ token: 'new' });

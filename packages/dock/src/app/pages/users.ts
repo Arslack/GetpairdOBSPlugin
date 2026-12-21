@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  type OnInit,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -35,40 +42,22 @@ const emptyDraft = (): UserDraft => ({ name: '', role: 'operator', password: '' 
     <h1>{{ t().users.title }}</h1>
     <p class="hint">{{ t().users.help }}</p>
 
-    @if (account.info()?.accounts === false) {
-      <form class="card form" (ngSubmit)="setup()">
-        <h2>{{ t().users.setupTitle }}</h2>
+    <form class="card form" (ngSubmit)="open() ? setup() : create()">
+      <h2>{{ open() ? t().users.setupTitle : t().users.add }}</h2>
+      @if (open()) {
         <p class="hint">{{ t().users.setupHelp }}</p>
-        <label>
+      }
+      <div class="row">
+        <label class="grow">
           {{ t().users.name }}
-          <input name="name" autocomplete="username" required [(ngModel)]="draft.name" />
-        </label>
-        <label>
-          {{ t().users.password }}
           <input
-            type="password"
-            name="password"
-            autocomplete="new-password"
+            name="name"
+            [attr.autocomplete]="open() ? 'username' : 'off'"
             required
-            [minlength]="passwordMin"
-            [(ngModel)]="draft.password"
+            [(ngModel)]="draft.name"
           />
-          <span class="hint">{{ t().users.passwordHint(passwordMin) }}</span>
         </label>
-        <div class="row">
-          <button class="primary" type="submit" [disabled]="busy()">
-            {{ t().users.setupSubmit }}
-          </button>
-        </div>
-      </form>
-    } @else {
-      <form class="card form" (ngSubmit)="create()">
-        <h2>{{ t().users.add }}</h2>
-        <div class="row">
-          <label class="grow">
-            {{ t().users.name }}
-            <input name="name" autocomplete="off" required [(ngModel)]="draft.name" />
-          </label>
+        @if (!open()) {
           <label>
             {{ t().users.role }}
             <select name="role" [(ngModel)]="draft.role">
@@ -77,51 +66,93 @@ const emptyDraft = (): UserDraft => ({ name: '', role: 'operator', password: '' 
               }
             </select>
           </label>
-        </div>
-        <label>
-          {{ t().users.password }}
-          <input
-            type="password"
-            name="password"
-            autocomplete="new-password"
-            required
-            [minlength]="passwordMin"
-            [(ngModel)]="draft.password"
-          />
-          <span class="hint">{{ t().users.passwordHint(passwordMin) }}</span>
-        </label>
-        <div class="row">
-          <button class="primary" type="submit" [disabled]="busy()">{{ t().common.save }}</button>
-        </div>
-      </form>
+        }
+      </div>
+      <label>
+        {{ t().users.password }}
+        <input
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          required
+          [minlength]="passwordMin"
+          [(ngModel)]="draft.password"
+        />
+        <span class="hint">{{ t().users.passwordHint(passwordMin) }}</span>
+      </label>
+      <div class="row">
+        <button class="primary" type="submit" [disabled]="busy()">
+          {{ open() ? t().users.setupSubmit : t().common.save }}
+        </button>
+      </div>
+    </form>
 
+    @if (!open()) {
       @for (user of users(); track user.id) {
-        <section class="card row spread user">
-          <strong>
-            {{ user.name }}
-            @if (user.id === account.user()?.id) {
-              <span class="muted">{{ t().users.you }}</span>
-            }
-          </strong>
-          <span class="row">
-            <select
-              [attr.aria-label]="t().users.role"
-              (change)="setRole(user, $any($event.target).value)"
-            >
-              @for (role of roles; track role) {
-                <option [value]="role" [selected]="role === user.role">
-                  {{ t().users.roles[role] }}
-                </option>
+        <section class="card form">
+          <div class="row spread user">
+            <strong>
+              {{ user.name }}
+              @if (user.id === account.user()?.id) {
+                <span class="muted">{{ t().users.you }}</span>
               }
-            </select>
-            <!-- One's own password is changed in Settings, after the current one. -->
-            @if (user.id !== account.user()?.id) {
-              <button class="small" (click)="resetPassword(user)">
-                {{ t().users.resetPassword }}
+            </strong>
+            <span class="row">
+              <select
+                [attr.aria-label]="t().users.role"
+                (change)="setRole(user, $any($event.target).value)"
+              >
+                @for (role of roles; track role) {
+                  <option [value]="role" [selected]="role === user.role">
+                    {{ t().users.roles[role] }}
+                  </option>
+                }
+              </select>
+              <!-- One's own password is changed in Settings, after the current one. -->
+              @if (user.id !== account.user()?.id) {
+                <button class="small" (click)="startReset(user)">
+                  {{ t().users.resetPassword }}
+                </button>
+              }
+              <button class="small danger" (click)="remove(user)">
+                {{ t().common.delete }}
               </button>
-            }
-            <button class="small danger" (click)="remove(user)">{{ t().common.delete }}</button>
-          </span>
+            </span>
+          </div>
+          @if (resetting()?.id === user.id) {
+            <form class="form" (ngSubmit)="resetPassword(user)">
+              <label>
+                {{ t().users.resetPassword }}
+                <input
+                  type="password"
+                  name="reset"
+                  autocomplete="new-password"
+                  required
+                  [minlength]="passwordMin"
+                  [(ngModel)]="reset.password"
+                />
+                <span class="hint">{{ t().users.passwordHint(passwordMin) }}</span>
+              </label>
+              <label>
+                {{ t().settings.confirmPassword }}
+                <input
+                  type="password"
+                  name="confirm"
+                  autocomplete="new-password"
+                  required
+                  [(ngModel)]="reset.confirm"
+                />
+              </label>
+              <div class="row spread">
+                <button type="button" (click)="resetting.set(null)">
+                  {{ t().common.cancel }}
+                </button>
+                <button class="primary" type="submit" [disabled]="busy()">
+                  {{ t().common.save }}
+                </button>
+              </div>
+            </form>
+          }
         </section>
       }
     }
@@ -129,6 +160,9 @@ const emptyDraft = (): UserDraft => ({ name: '', role: 'operator', password: '' 
   styles: `
     .user select {
       width: auto;
+    }
+    .user + form {
+      margin-top: 0.75rem;
     }
   `,
 })
@@ -145,9 +179,13 @@ export class Users implements OnInit {
   protected readonly users = signal<readonly UserView[]>([]);
   protected readonly busy = signal(false);
   protected draft = emptyDraft();
+  /** No account yet: the form creates the first administrator. */
+  protected readonly open = computed(() => this.account.info()?.accounts === false);
+  /** Account whose new password is being typed. */
+  protected readonly resetting = signal<UserView | null>(null);
+  protected reset = { password: '', confirm: '' };
 
   ngOnInit(): void {
-    void this.account.refresh();
     void this.reload();
   }
 
@@ -158,9 +196,7 @@ export class Users implements OnInit {
     const result = await this.submit(this.api.setup(this.draft.name, this.draft.password));
     if (result !== undefined) this.session.set(result.token);
     this.live.reconnect();
-    if (result === undefined) return;
-    await this.account.refresh();
-    await this.reload();
+    if (result !== undefined) await this.reload();
   }
 
   protected async create(): Promise<void> {
@@ -178,12 +214,23 @@ export class Users implements OnInit {
     if (!this.account.admin()) void this.router.navigate(['/direct']);
   }
 
+  protected startReset(user: UserView): void {
+    this.reset = { password: '', confirm: '' };
+    this.resetting.set(user);
+  }
+
   protected async resetPassword(user: UserView): Promise<void> {
-    const password = prompt(this.t().users.resetPrompt(user.name, this.passwordMin));
-    if (password === null || password === '') return;
-    if (await this.notices.run(this.api.updateUser(user.id, { password }))) {
-      this.notices.show('ok', this.t().users.passwordReset(user.name));
+    const { password, confirm } = this.reset;
+    if (password !== confirm) {
+      this.notices.show('error', this.t().settings.passwordMismatch);
+      return;
     }
+    this.busy.set(true);
+    const done = await this.notices.run(this.api.updateUser(user.id, { password }));
+    this.busy.set(false);
+    if (!done) return;
+    this.resetting.set(null);
+    this.notices.show('ok', this.t().users.passwordReset(user.name));
   }
 
   protected async remove(user: UserView): Promise<void> {
@@ -202,7 +249,7 @@ export class Users implements OnInit {
   }
 
   private async reload(): Promise<void> {
-    const users = await this.api.users().catch(() => undefined);
+    const users = await this.notices.attempt(this.api.users());
     if (users !== undefined) this.users.set(users);
   }
 }

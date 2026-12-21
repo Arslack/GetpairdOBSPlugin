@@ -275,9 +275,10 @@ Option : --data-dir <dossier>`,
     lastAdmin: 'Il faut garder au moins un administrateur.',
     alreadySetUp: 'Un compte existe déjà : connectez-vous.',
     badLogin: 'Nom ou mot de passe incorrect.',
+    tooManyAttempts: (minutes: number): string =>
+      `Trop d’essais de connexion depuis ce poste : réessayez dans ${minutes} min.`,
     badCurrentPassword: 'Mot de passe actuel incorrect.',
     noAccounts: "Aucun compte n'existe : le dock est ouvert, la connexion n'est pas nécessaire.",
-    roles: { admin: 'administrateur', operator: 'opérateur' },
     unreadable: (file: string, detail: string): string =>
       `Comptes du dock illisibles (${file}) : ${detail}. Le serveur ne démarre pas pour ne pas ouvrir le dock à tous : réparez ou supprimez ce fichier (les comptes seront à recréer).`,
   },
@@ -525,8 +526,6 @@ Option : --data-dir <dossier>`,
       roles: { admin: 'Administrateur', operator: 'Opérateur' },
       you: '(vous)',
       resetPassword: 'Nouveau mot de passe',
-      resetPrompt: (name: string, min: number): string =>
-        `Nouveau mot de passe pour « ${name} » (${min} caractères au moins) :`,
       deleteConfirm: (name: string): string => `Supprimer le compte « ${name} » ?`,
       created: (name: string): string => `Compte « ${name} » créé.`,
       passwordReset: (name: string): string =>

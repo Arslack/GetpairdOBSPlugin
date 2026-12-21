@@ -55,6 +55,7 @@ Préfixe `/api`, corps en JSON. Une erreur répond toujours :
 | 403    | `FORBIDDEN`                              | Action réservée aux administrateurs (session d'un opérateur)                  |
 | 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`     | Requête venue d'une page d'un autre site, ou nom de serveur inconnu (voir §4) |
 | 404    | `NOT_FOUND`                              | Adresse, Source, poste, champ ou profil inconnu                               |
+| 429    | `TOO_MANY_ATTEMPTS`                      | Trop d'essais de connexion depuis cette adresse (en-tête `Retry-After`)       |
 | 500    | `INTERNAL`                               | Erreur inattendue (détail dans la console du serveur)                         |
 
 ### Comptes du dock
@@ -64,12 +65,13 @@ compte existe, toutes les routes sauf `/api/health`, `/api/version`, `/api/login
 exigent l'en-tête `Authorization: Bearer <session>` (401 `UNAUTHORIZED` sinon) :
 
 1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (nom sans
-   distinction de majuscules ; 401 `BAD_LOGIN`).
+   distinction de majuscules ; 401 `BAD_LOGIN`). Au-delà de 5 essais en 15 minutes depuis une même
+   adresse, sans connexion réussie : 429 `TOO_MANY_ATTEMPTS` jusqu'à la fin de la fenêtre.
 2. La session vaut 30 jours, redémarrages compris, jusqu'à `POST /api/logout`, la suppression du
    compte ou le changement de son mot de passe.
 
 Rôles : `admin` fait tout. `operator` lit tout sauf les comptes, et ne peut que piloter : valeurs,
-réglages d'un champ, réponses aux demandes, verrou et cible d'un slot, « tout en manuel »,
+réglages d'un champ, réponses aux demandes, verrou et cible d'un slot existant, « tout en manuel »,
 **Se connecter** et **Tester** une Source, son propre mot de passe. Toute autre action répond 403
 `FORBIDDEN`.
 
