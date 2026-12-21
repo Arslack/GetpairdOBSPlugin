@@ -17,12 +17,12 @@ describe('LoginThrottle', () => {
     expect(throttle.waitMs('a')).toBe(0);
   });
 
-  it('keeps only the most recent keys', () => {
-    const throttle = new LoginThrottle(1, 1000, () => 0);
-    throttle.attempt('first');
-    for (let i = 0; i < 10_000; i++) throttle.attempt(`k${i}`);
-    expect(throttle.waitMs('first')).toBe(0);
-    expect(throttle.waitMs('k9999')).toBe(1000);
+  it('forgets the keys with the fewest attempts first, never one near its limit', () => {
+    const throttle = new LoginThrottle(2, 1000, () => 0);
+    throttle.attempt('target');
+    throttle.attempt('target');
+    for (let i = 0; i < 10_001; i++) throttle.attempt(`k${i}`);
+    expect(throttle.waitMs('target')).toBe(1000);
   });
 
   it('forgets the attempts of an address that logs in', () => {

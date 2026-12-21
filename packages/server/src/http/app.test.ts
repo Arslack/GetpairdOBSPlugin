@@ -506,6 +506,7 @@ describe('dock accounts', () => {
 
   it('makes an account wait after too many failed logins, whatever the address', async () => {
     await setup('adminpass');
+    expect((await login('adminpass')).statusCode).toBe(200); // from 127.0.0.1
     for (let i = 0; i < 20; i++) {
       const reply = await app.inject({
         method: 'POST',
@@ -515,13 +516,16 @@ describe('dock accounts', () => {
       });
       expect(reply.statusCode).toBe(401);
     }
-    const refused = await app.inject({
-      method: 'POST',
-      url: '/api/login',
-      remoteAddress: '10.0.1.1',
-      payload: { name: 'ADMIN', password: 'adminpass' },
-    });
-    expect(refused.statusCode).toBe(429);
+    const loginFrom = (remoteAddress: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/login',
+        remoteAddress,
+        payload: { name: 'ADMIN', password: 'adminpass' },
+      });
+    expect((await loginFrom('10.0.1.1')).statusCode).toBe(429);
+    // The address the administrator already logged in from is not locked out.
+    expect((await loginFrom('127.0.0.1')).statusCode).toBe(200);
   });
 
   it('changes the own password after checking the current one', async () => {

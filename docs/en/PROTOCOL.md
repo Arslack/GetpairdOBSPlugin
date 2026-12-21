@@ -64,7 +64,7 @@ exists, every route except `/api/health`, `/api/version`, `/api/login` and `/api
 header `Authorization: Bearer <session>` (401 `UNAUTHORIZED` otherwise):
 
 1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (name in any
-   case; 401 `BAD_LOGIN`). Beyond 5 attempts in 15 minutes from one address, or 20 on one name, without a
+   case; 401 `BAD_LOGIN`). Beyond 5 attempts in 15 minutes from one address, or 20 on one name (except from an address that already logged in), without a
    successful login: 429 `TOO_MANY_ATTEMPTS` until the window ends.
 2. The session lasts 30 days, restarts included, until `POST /api/logout`, the removal of the
    account or a change of its password.

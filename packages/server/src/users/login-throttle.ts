@@ -1,4 +1,4 @@
-/** Keys followed at most; beyond, the oldest go (a guesser changing its address each time). */
+/** Keys followed at most; beyond, those with the fewest attempts go (never one near its limit). */
 const MAX_KEYS = 10_000;
 
 /**
@@ -8,7 +8,6 @@ const MAX_KEYS = 10_000;
  * it starts, so parallel requests do not get around the limit; a success clears the key.
  */
 export class LoginThrottle {
-  /** In the order of the last attempt: the first key is the one tried longest ago. */
   private readonly attempts = new Map<string, number[]>();
 
   constructor(
@@ -26,16 +25,22 @@ export class LoginThrottle {
   /** An attempt starts: it counts until `succeeded`. */
   attempt(key: string): void {
     const recent = [...this.recent(key), this.now()];
-    this.attempts.delete(key); // moved to the end: tried last
     this.attempts.set(key, recent);
-    for (const oldest of this.attempts.keys()) {
-      if (this.attempts.size <= MAX_KEYS) break;
-      this.attempts.delete(oldest);
-    }
+    while (this.attempts.size > MAX_KEYS) this.forgetLeastTried(key);
   }
 
   succeeded(key: string): void {
     this.attempts.delete(key);
+  }
+
+  /** Forgets the key with the fewest attempts, other than `kept`. */
+  private forgetLeastTried(kept: string): void {
+    let least: string | undefined;
+    let fewest = Infinity;
+    for (const [key, times] of this.attempts) {
+      if (key !== kept && times.length < fewest) [least, fewest] = [key, times.length];
+    }
+    if (least !== undefined) this.attempts.delete(least);
   }
 
   /** Attempts of `key` still in the window; older ones are forgotten. */

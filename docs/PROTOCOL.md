@@ -66,7 +66,7 @@ exigent l'en-tête `Authorization: Bearer <session>` (401 `UNAUTHORIZED` sinon) 
 
 1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (nom sans
    distinction de majuscules ; 401 `BAD_LOGIN`). Au-delà de 5 essais en 15 minutes depuis une même
-   adresse, ou de 20 sur un même nom, sans connexion réussie : 429 `TOO_MANY_ATTEMPTS` jusqu'à la fin de la fenêtre.
+   adresse, ou de 20 sur un même nom (sauf depuis une adresse déjà connectée), sans connexion réussie : 429 `TOO_MANY_ATTEMPTS` jusqu'à la fin de la fenêtre.
 2. La session vaut 30 jours, redémarrages compris, jusqu'à `POST /api/logout`, la suppression du
    compte ou le changement de son mot de passe.
 

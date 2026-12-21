@@ -155,14 +155,17 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   const noAccounts = () => new ApiError(400, 'NO_ACCOUNTS', msg.users.noAccounts);
 
-  // Per address against one guesser, per account against a guesser changing its address.
+  // Per address against one guesser, per account against a guesser changing its address. An
+  // address that already logged in is spared the account limit: a guesser cannot lock it out.
   const byAddress = new LoginThrottle(5);
   const byAccount = new LoginThrottle(20);
+  const knownAddresses = new Set<string>();
   app.post('/api/login', PUBLIC, async (request, reply) => {
     const { name, password } = parseBody(loginSchema, request.body);
     if (!accounts.enabled) throw noAccounts();
     const account = name.trim().normalize('NFC').toLowerCase();
-    const waitMs = Math.max(byAddress.waitMs(request.ip), byAccount.waitMs(account));
+    const known = knownAddresses.has(request.ip);
+    const waitMs = Math.max(byAddress.waitMs(request.ip), known ? 0 : byAccount.waitMs(account));
     if (waitMs > 0) {
       const minutes = Math.ceil(waitMs / 60_000);
       void reply.header('retry-after', Math.ceil(waitMs / 1000));
@@ -174,6 +177,12 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     if (result === null) throw new ApiError(401, 'BAD_LOGIN', msg.users.badLogin);
     byAddress.succeeded(request.ip);
     byAccount.succeeded(account);
+    knownAddresses.delete(request.ip); // moved to the end: the oldest is forgotten first
+    knownAddresses.add(request.ip);
+    for (const oldest of knownAddresses) {
+      if (knownAddresses.size <= 1000) break;
+      knownAddresses.delete(oldest);
+    }
     return result;
   });
 
