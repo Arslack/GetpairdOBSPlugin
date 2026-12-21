@@ -93,9 +93,8 @@ and, if there is one, the settings file read.
 Example of `server.env`:
 
 ```ini
-# Server reachable from the other PCs of the network, protected dock
+# Server reachable from the other PCs of the network
 TEXTE_DISTANT_HOST=0.0.0.0
-TEXTE_DISTANT_DOCK_PASSWORD=a-password
 TEXTE_DISTANT_PORT=8787
 ```
 
@@ -103,15 +102,23 @@ TEXTE_DISTANT_PORT=8787
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | `TEXTE_DISTANT_PORT`          | port (8787 by default)                                                         |
 | `TEXTE_DISTANT_HOST`          | listening address: `127.0.0.1` (this PC, default) or `0.0.0.0` (local network) |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | password of the dock (advised as soon as the server is open to the network)    |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | creates the administrator account `admin` while no account exists              |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | server names accepted besides IP addresses (`pc-obs,control.local`)            |
 | `TEXTE_DISTANT_LANG`          | `fr` or `en`: language of the server                                           |
 | `TEXTE_DISTANT_BROWSER`       | browser of the **Log in** window (path of Chrome, Edge or Chromium)            |
 | `TEXTE_DISTANT_UPDATE_CHECK`  | `on` (default) or `off`: looking for a new version                             |
 | `TEXTE_DISTANT_DATA_DIR`      | other data folder (environment variable only)                                  |
 
-> 🔒 `server.env` may hold the password of the dock: it stays in the data folder, never in the
-> repository. Cookies and tokens are in `secrets.json`, encrypted.
+> 🔒 Cookies and tokens are in `secrets.json`, encrypted; the dock accounts in `users.json`
+> (hashed passwords). These files stay in the data folder, never in the repository.
+
+**Dock accounts**: as soon as the server is open to the network, create the first administrator on
+the **Users** page of the dock; every dock then asks for a name and a password
+([`DOCK.md`](DOCK.md#1-open-the-dock)). Without a dock at hand (server without a screen), create it
+in a terminal, server stopped: `texte-distant --set-password <name>` (Ubuntu; portable version:
+`texte-distant.exe` or `./texte-distant`; installed on Windows: `node.exe texte-distant.cjs
+--set-password <name>` in `C:\Program Files\Texte distant`). A `TEXTE_DISTANT_DOCK_PASSWORD` from version 1.0 becomes at the first start
+the administrator account `admin`, with this password.
 
 The **port** can also be changed without editing the file: when installing on Windows, or in the
 **Settings** page of the dock (**Server** section), which writes it in `server.env`. A

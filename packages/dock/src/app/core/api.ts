@@ -6,6 +6,7 @@ import type {
   CreatedStation,
   FieldConfigChange,
   FieldDetail,
+  LoginResult,
   ProfileView,
   SlotTarget,
   SourceView,
@@ -13,6 +14,10 @@ import type {
   StationTemplatesPatch,
   TableInfo,
   ServerSettingsView,
+  SessionInfo,
+  UserInput,
+  UserPatch,
+  UserView,
   VersionInfo,
 } from '@texte-distant/shared';
 import { I18n } from './i18n';
@@ -59,8 +64,22 @@ export class Api {
   serverSettings = () => this.request<ServerSettingsView>('GET', 'settings/server');
   setServerPort = (port: number) =>
     this.request<ServerSettingsView>('PUT', 'settings/server', { port });
-  login = (password: string) => this.request<{ token: string }>('POST', 'login', { password });
+
+  // --- Accounts ----------------------------------------------------------------------------
+
+  login = (name: string, password: string) =>
+    this.request<LoginResult>('POST', 'login', { name, password });
   logout = () => this.request<undefined>('POST', 'logout');
+  me = () => this.request<SessionInfo>('GET', 'me');
+  changePassword = (current: string, password: string) =>
+    this.request<undefined>('PUT', 'me/password', { current, password });
+  setup = (name: string, password: string) =>
+    this.request<LoginResult>('POST', 'setup', { name, password });
+  users = () => this.request<UserView[]>('GET', 'users');
+  createUser = (input: UserInput) => this.request<UserView>('POST', 'users', input);
+  updateUser = (id: string, patch: UserPatch) =>
+    this.request<UserView>('PUT', `users/${enc(id)}`, patch);
+  deleteUser = (id: string) => this.request<undefined>('DELETE', `users/${enc(id)}`);
 
   // --- Sources -----------------------------------------------------------------------------
 

@@ -31,8 +31,8 @@ interface Client {
   /** `null` until the `hello` is accepted. */
   role: ClientRole | null;
   stationId: string | null;
-  /** Dock session given in the `hello`, closed on logout. */
-  session: string | null;
+  /** Dock session given in the `hello`, checked again when the accounts change. */
+  session: string | undefined;
   /** Fields sent to a plugin (`null`: all). */
   fields: ReadonlySet<string> | null;
   /** Language of the field labels sent to a plugin (`undefined`: the server's). */
@@ -104,9 +104,10 @@ export class WsHub {
         }
       }
     });
-    this.listen(this.deps.auth, 'logout', (session) => {
+    // Logout, removed account, new password, first account: docks without a valid session go.
+    this.listen(this.deps.accounts, 'change', () => {
       for (const client of this.clients) {
-        if (client.role === 'dock' && client.session === session) {
+        if (client.role === 'dock' && this.deps.accounts.authenticate(client.session) === null) {
           this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
         }
       }
@@ -137,7 +138,7 @@ export class WsHub {
       socket,
       role: null,
       stationId: null,
-      session: null,
+      session: undefined,
       fields: null,
       language: undefined,
       alive: true,
@@ -180,7 +181,7 @@ export class WsHub {
   }
 
   private hello(client: Client, hello: HelloMessage): void {
-    const { stations, sources, auth, version } = this.deps;
+    const { stations, sources, accounts, version } = this.deps;
     if (client.role !== null) {
       this.reject(client, msg.ws.badMessage('hello'));
       return;
@@ -196,7 +197,7 @@ export class WsHub {
     const allowed =
       hello.role === 'plugin'
         ? known && hello.token !== undefined && stations.verifyToken(stationId, hello.token)
-        : auth.allows(hello.token);
+        : accounts.authenticate(hello.token) !== null;
     if (!allowed) {
       this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
       return;
@@ -208,7 +209,7 @@ export class WsHub {
 
     client.role = hello.role;
     client.stationId = stationId;
-    client.session = hello.role === 'dock' ? (hello.token ?? null) : null;
+    client.session = hello.role === 'dock' ? hello.token : undefined;
     // Only a plugin chooses its fields: the dock shows them all.
     client.fields =
       hello.role === 'plugin' && hello.subscribe !== 'all' ? new Set(hello.subscribe) : null;

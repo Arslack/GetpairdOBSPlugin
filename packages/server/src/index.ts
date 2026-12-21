@@ -3,10 +3,9 @@ import { msg } from '@texte-distant/shared';
 import { appFiles } from './app-files.js';
 import { BrowserLoginService } from './browser/login.js';
 import { buildApp } from './http/app.js';
-import { DockAuth } from './http/dock-auth.js';
 import { isOpenToNetwork, readServerSettings, serverUrls } from './http/settings.js';
 import { initLanguage, LANGUAGE_VARIABLE } from './language.js';
-import { openDock } from './open-dock.js';
+import { answers, openDock } from './open-dock.js';
 import { loadProfiles } from './profiles/loader.js';
 import { createDefaultRegistry } from './providers/registry.js';
 import { SourceManager } from './sources/source-manager.js';
@@ -22,6 +21,8 @@ import {
 } from './storage/settings-file.js';
 import { StateStore } from './storage/state-store.js';
 import { UpdateChecker } from './updates.js';
+import { Accounts } from './users/accounts.js';
+import { parseSetPasswordArgs, setPassword, terminalIo } from './users/set-password.js';
 import { UserError } from './util.js';
 
 async function main(): Promise<number> {
@@ -45,10 +46,20 @@ async function main(): Promise<number> {
     if (!(await openDock(urls.local))) console.warn(msg.server.notAnswering(urls.local));
     return 0;
   }
-  const [config, secrets, state, profiles] = await Promise.all([
+  const setPasswordArgs = parseSetPasswordArgs(process.argv);
+  if (setPasswordArgs !== null) {
+    if (await answers(urls.local)) {
+      console.error(msg.setPassword.serverRunning(urls.local));
+      return 1;
+    }
+    await setPassword(await Accounts.open(dataDir), setPasswordArgs, terminalIo());
+    return 0;
+  }
+  const [config, secrets, state, accounts, profiles] = await Promise.all([
     ConfigStore.open(dataDir),
     SecretStore.open(dataDir),
     StateStore.open(dataDir),
+    Accounts.open(dataDir),
     loadProfiles(),
   ]);
   if (state.warning !== null) console.warn(state.warning);
@@ -60,7 +71,15 @@ async function main(): Promise<number> {
     browser: new BrowserLoginService(dataDir),
   });
   const stations = new StationManager({ config, secrets, state, sources, profiles });
-  const auth = new DockAuth(settings.dockPassword);
+  if (settings.dockPassword !== null) {
+    if (accounts.enabled) {
+      console.log(msg.server.envAdminIgnored);
+    } else {
+      // Kept from 1.0 (single password): it becomes the first administrator.
+      await accounts.create({ name: 'admin', role: 'admin', password: settings.dockPassword });
+      console.log(msg.server.envAdminCreated);
+    }
+  }
   const updates = new UpdateChecker({
     current: files.version,
     onFound: (release) => console.log(msg.server.updateAvailable(release.version, release.url)),
@@ -69,7 +88,7 @@ async function main(): Promise<number> {
     sources,
     stations,
     profiles,
-    auth,
+    accounts,
     version: files.version,
     updates,
     serverSettings: new ServerSettingsFile(dataDir, settings.port, portFromEnvironment),
@@ -97,8 +116,8 @@ async function main(): Promise<number> {
   if (fileValues !== null) console.log(msg.server.settingsFile(path.join(dataDir, SETTINGS_FILE)));
   const open = isOpenToNetwork(settings.host);
   if (open) console.log(msg.server.lanOpen(settings.host));
-  if (auth.required) console.log(msg.server.passwordOn);
-  else if (open) console.log(msg.server.passwordOffLan);
+  if (accounts.enabled) console.log(msg.server.accountsOn(accounts.users.length));
+  else if (open) console.log(msg.server.accountsOffLan);
   // Run from the repository, the server is not a release: nothing to compare with.
   if (settings.checkUpdates && files.packaged) updates.start();
 

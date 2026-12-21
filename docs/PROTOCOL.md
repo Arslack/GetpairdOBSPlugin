@@ -20,7 +20,7 @@ l'emporte sur le fichier).
 | ----------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `TEXTE_DISTANT_HOST`          | `127.0.0.1`                     | Adresse d'écoute ; `0.0.0.0` ouvre le serveur aux autres PC du réseau                                                            |
 | `TEXTE_DISTANT_PORT`          | `8787`                          | Port HTTP et WebSocket                                                                                                           |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | _(aucun)_                       | Mot de passe du dock ; sans lui, le dock est ouvert à qui peut le joindre                                                        |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | _(aucun)_                       | Crée le compte administrateur `admin` avec ce mot de passe tant qu'aucun compte n'existe                                         |
 | `TEXTE_DISTANT_DATA_DIR`      | voir [`SOURCES.md`](SOURCES.md) | Dossier de données                                                                                                               |
 | `TEXTE_DISTANT_LANG`          | langue du système               | `fr` ou `en` : langue des messages                                                                                               |
 | `TEXTE_DISTANT_ALLOWED_HOSTS` | _(aucun)_                       | Noms du serveur acceptés en plus des adresses IP, de `localhost` et du nom de ce PC (ex. `pc-obs.lan`), séparés par des virgules |
@@ -29,9 +29,12 @@ l'emporte sur le fichier).
 | `TEXTE_DISTANT_BROWSER`       | Chrome, Edge ou Chromium trouvé | Chemin du navigateur de la fenêtre **Se connecter**                                                                              |
 
 Options du programme : `--version` affiche la version ; `--open-dock` ouvre le dock du serveur de ce
-PC dans le navigateur, au port des réglages (raccourcis **Texte distant (dock)**).
+PC dans le navigateur, au port des réglages (raccourcis **Texte distant (dock)**) ;
+`--set-password <nom> [--role admin|operator]` crée un compte du dock (administrateur par défaut)
+ou change son mot de passe, demandé dans le terminal (serveur arrêté : voir
+[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)).
 
-Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans mot de passe, le serveur le
+Par défaut, seul ce PC peut joindre le serveur. Ouvert au réseau sans compte du dock, le serveur le
 signale au démarrage : n'importe qui sur le réseau local pourrait alors changer les textes.
 
 Le dock web est servi sur `/dock/` (`/` y mène) : voir [`DOCK.md`](DOCK.md).
@@ -48,27 +51,52 @@ Préfixe `/api`, corps en JSON. Une erreur répond toujours :
 | ------ | ---------------------------------------- | ----------------------------------------------------------------------------- |
 | 400    | `INVALID_REQUEST`                        | Corps invalide (le message dit quel champ)                                    |
 | 400    | `REFUSED`, ou le code de l'erreur métier | Action refusée (slot inconnu, Source utilisée…)                               |
-| 401    | `UNAUTHORIZED`, `BAD_PASSWORD`           | Session du dock absente ou invalide, mauvais mot de passe                     |
+| 401    | `UNAUTHORIZED`, `BAD_LOGIN`              | Session du dock absente ou invalide, mauvais nom ou mot de passe              |
+| 403    | `FORBIDDEN`                              | Action réservée aux administrateurs (session d'un opérateur)                  |
 | 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`     | Requête venue d'une page d'un autre site, ou nom de serveur inconnu (voir §4) |
 | 404    | `NOT_FOUND`                              | Adresse, Source, poste, champ ou profil inconnu                               |
 | 500    | `INTERNAL`                               | Erreur inattendue (détail dans la console du serveur)                         |
 
-### Authentification du dock
+### Comptes du dock
 
-Sans `TEXTE_DISTANT_DOCK_PASSWORD`, rien n'est demandé. Avec, toutes les routes sauf `/api/health`,
-`/api/version` et `/api/login` exigent l'en-tête `Authorization: Bearer <session>` :
+Tant qu'aucun compte n'existe, rien n'est demandé : le dock est ouvert, comme en 1.0. Dès qu'un
+compte existe, toutes les routes sauf `/api/health`, `/api/version`, `/api/login` et `/api/me`
+exigent l'en-tête `Authorization: Bearer <session>` (401 `UNAUTHORIZED` sinon) :
 
-1. `POST /api/login` `{ "password": "…" }` → `{ "token": "<session>" }` (401 `BAD_PASSWORD`).
-2. La session vaut jusqu'à `POST /api/logout` ou l'arrêt du serveur.
+1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (nom sans
+   distinction de majuscules ; 401 `BAD_LOGIN`).
+2. La session vaut 30 jours, redémarrages compris, jusqu'à `POST /api/logout`, la suppression du
+   compte ou le changement de son mot de passe.
+
+Rôles : `admin` fait tout. `operator` lit tout sauf les comptes, et ne peut que piloter : valeurs,
+réglages d'un champ, réponses aux demandes, verrou et cible d'un slot, « tout en manuel »,
+**Se connecter** et **Tester** une Source, son propre mot de passe. Toute autre action répond 403
+`FORBIDDEN`.
+
+Comptes et sessions sont gardés dans `users.json` (dossier de données, lisible par son seul
+propriétaire) : mots de passe hachés avec scrypt, sessions gardées par leur empreinte SHA-256.
+Un mot de passe fait 8 caractères au moins, un nom 1 à 32 caractères.
+
+| Méthode et chemin       | Réponse                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `POST /api/login`       | `{ "token", "user" }` ; 400 `NO_ACCOUNTS` tant qu'aucun compte n'existe                      |
+| `POST /api/logout`      | 204                                                                                          |
+| `GET /api/me`           | `{ "accounts": true \| false, "user": { "id", "name", "role" } \| null }`                    |
+| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`) ; ferme les autres sessions du compte |
+| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }` : premier administrateur (dock ouvert)  |
+| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrateurs)                                               |
+| `POST /api/users`       | `{ "name", "role", "password" }` → 201 ; 400 `NAME_TAKEN`                                    |
+| `PUT /api/users/:id`    | Clés données parmi `name`, `role`, `password` ; un nouveau mot de passe ferme ses sessions   |
+| `DELETE /api/users/:id` | 204 ; 400 `LAST_ADMIN` pour le dernier administrateur (de même pour le rétrograder)          |
+
+`POST /api/setup` répond 400 `ALREADY_SET_UP` dès qu'un compte existe.
 
 ### Serveur
 
-| Méthode et chemin  | Réponse                                                       |
-| ------------------ | ------------------------------------------------------------- |
-| `GET /api/health`  | `{ "status": "ok" }`                                          |
-| `GET /api/version` | `{ "version": "…", "protocolVersion": 1, "update": null }`    |
-| `POST /api/login`  | `{ "token" }` ; 400 `NO_PASSWORD` sans mot de passe configuré |
-| `POST /api/logout` | 204                                                           |
+| Méthode et chemin  | Réponse                                                    |
+| ------------------ | ---------------------------------------------------------- |
+| `GET /api/health`  | `{ "status": "ok" }`                                       |
+| `GET /api/version` | `{ "version": "…", "protocolVersion": 1, "update": null }` |
 
 `GET /api/settings/server` → `{ "port", "savedPort", "file", "portFromEnvironment" }` : port en
 cours, port enregistré dans `server.env` (`null` sans), chemin du fichier, et si une variable
@@ -163,7 +191,7 @@ Le client envoie d'abord `hello` :
 | Champ       | Plugin                                                              | Dock                                                         |
 | ----------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `stationId` | Obligatoire                                                         | Facultatif : poste dont il reçoit valeurs, demandes et slots |
-| `token`     | Jeton du poste                                                      | Session de `POST /api/login` (si mot de passe)               |
+| `token`     | Jeton du poste                                                      | Session de `POST /api/login` (s'il existe des comptes)       |
 | `subscribe` | `"all"` (défaut) ou liste de champs                                 | Ignoré : le dock reçoit tout                                 |
 | `language`  | `fr` ou `en` : libellés du `catalog` (langue du serveur par défaut) | Ignoré                                                       |
 
@@ -210,14 +238,14 @@ serveur répond `pong`. Après une coupure, le client se reconnecte et renvoie `
 
 ### Erreurs
 
-| `code`              | Fermeture                          | Cas                                                                                                                   |
-| ------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `BAD_MESSAGE`       | 4400 avant `welcome`, sinon aucune | JSON invalide, `type` inconnu, champ invalide                                                                         |
-| `HELLO_REQUIRED`    | 4400                               | Autre message que `hello` (ou `ping`) avant `welcome`                                                                 |
-| `AUTH_FAILED`       | 4401                               | Mauvais jeton de poste ou session du dock ; plugin : aussi poste inconnu ; dock : session fermée (`POST /api/logout`) |
-| `STATION_NOT_FOUND` | 4404                               | Dock : poste inconnu ; tous : poste supprimé pendant la connexion                                                     |
-| `TOKEN_CHANGED`     | 4409                               | Jeton régénéré : le plugin doit utiliser le nouveau                                                                   |
-| `PROTOCOL_VERSION`  | 4426                               | Versions différentes : mettre à jour le plugin ou le serveur                                                          |
+| `code`              | Fermeture                          | Cas                                                                                                                    |
+| ------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `BAD_MESSAGE`       | 4400 avant `welcome`, sinon aucune | JSON invalide, `type` inconnu, champ invalide                                                                          |
+| `HELLO_REQUIRED`    | 4400                               | Autre message que `hello` (ou `ping`) avant `welcome`                                                                  |
+| `AUTH_FAILED`       | 4401                               | Mauvais jeton de poste ou session du dock ; plugin : aussi poste inconnu ; dock : session fermée (déconnexion, compte) |
+| `STATION_NOT_FOUND` | 4404                               | Dock : poste inconnu ; tous : poste supprimé pendant la connexion                                                      |
+| `TOKEN_CHANGED`     | 4409                               | Jeton régénéré : le plugin doit utiliser le nouveau                                                                    |
+| `PROTOCOL_VERSION`  | 4426                               | Versions différentes : mettre à jour le plugin ou le serveur                                                           |
 
 Un client ne doit pas se reconnecter en boucle après 4401, 4409 ou 4426 : il faut une action de
 l'utilisateur (nouveau jeton, mise à jour).
@@ -228,12 +256,14 @@ l'utilisateur (nouveau jeton, mise à jour).
   le message `login`).
 - Jetons et mots de passe sont comparés en temps constant ; le serveur ne journalise pas les
   requêtes (elles portent la session ou le jeton).
-- En réseau local, définir `TEXTE_DISTANT_DOCK_PASSWORD`. Le jeton d'un poste ne donne accès qu'aux
-  valeurs de ce poste, en lecture.
+- En réseau local, créer des comptes (page **Utilisateurs** du dock). Le jeton d'un poste ne donne
+  accès qu'aux valeurs de ce poste, en lecture.
+- Une session fermée (déconnexion, compte supprimé, mot de passe changé) ferme aussitôt les
+  connexions WebSocket des docks qui l'utilisaient (4401 `AUTH_FAILED`).
 - Une page web d'un autre site ouverte sur le PC du serveur ne peut pas le piloter : toute requête
   dont l'en-tête `Origin` n'est pas le serveur lui-même est refusée (403 `FORBIDDEN_ORIGIN`), de même
   qu'un en-tête `Host` qui n'est ni une adresse IP, ni `localhost`, ni le nom de ce PC, ni un nom de
   `TEXTE_DISTANT_ALLOWED_HOSTS` (403 `FORBIDDEN_HOST`, contre le « DNS rebinding »). OBS et `curl`
   n'envoient pas d'`Origin`.
 - L'authentification se décide sur la route reconnue, jamais sur l'URL brute (un chemin encodé
-  comme `/%61pi/…` ne contourne pas le mot de passe).
+  comme `/%61pi/…` ne contourne pas les comptes).

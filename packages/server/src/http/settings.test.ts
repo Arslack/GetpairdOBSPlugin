@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { sameSecret } from '../util.js';
-import { DockAuth } from './dock-auth.js';
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -69,26 +68,7 @@ describe('readServerSettings', () => {
   });
 });
 
-describe('DockAuth', () => {
-  it('allows everything without password and refuses logins', () => {
-    const auth = new DockAuth(null);
-    expect(auth.required).toBe(false);
-    expect(auth.allows(undefined)).toBe(true);
-    expect(auth.login('x')).toBeNull();
-  });
-
-  it('gives a session for the right password until logout', () => {
-    const auth = new DockAuth('pass');
-    expect(auth.allows(undefined)).toBe(false);
-    expect(auth.login('wrong')).toBeNull();
-    const session = auth.login('pass');
-    expect(session).not.toBeNull();
-    expect(auth.allows(session ?? '')).toBe(true);
-    expect(auth.allows('other')).toBe(false);
-    auth.logout(session ?? '');
-    expect(auth.allows(session ?? '')).toBe(false);
-  });
-
+describe('sameSecret', () => {
   it('compares secrets of different lengths', () => {
     expect(sameSecret('abc', 'abc')).toBe(true);
     expect(sameSecret('abc', 'abcd')).toBe(false);

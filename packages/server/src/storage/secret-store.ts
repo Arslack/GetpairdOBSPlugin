@@ -2,7 +2,13 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { msg } from '@texte-distant/shared';
 import * as z from 'zod';
-import { readFileIfExists, SerialQueue, StorageError, writeFileAtomic } from './files.js';
+import {
+  PRIVATE_MODE,
+  readFileIfExists,
+  SerialQueue,
+  StorageError,
+  writeFileAtomic,
+} from './files.js';
 
 export const SECRETS_FILE = 'secrets.json';
 export const KEY_FILE = 'secret.key';
@@ -10,8 +16,6 @@ export const KEY_FILE = 'secret.key';
 const ALGORITHM = 'aes-256-gcm';
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
-/** Owner read/write only (Linux / macOS; ignored on Windows, where the profile folder is private). */
-const PRIVATE_MODE = 0o600;
 
 const encryptedFileSchema = z.object({
   version: z.literal(1),

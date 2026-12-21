@@ -3,12 +3,16 @@ import {
   FEATURED_SLOTS,
   lineTemplatesPatchSchema,
   localize,
+  loginSchema,
   msg,
+  passwordChangeSchema,
   parseLanguage,
   pollingSettingsSchema,
   slotSchema,
   sourceSchema,
   stationSchema,
+  userInputSchema,
+  userPatchSchema,
   type CreatedStation,
   type GameProfile,
   type Language,
@@ -16,6 +20,7 @@ import {
   type SourceView,
   type StationLiveState,
   type ReleaseInfo,
+  type SessionInfo,
   type TableInfo,
   type Source,
   type TournamentSnapshot,
@@ -25,15 +30,16 @@ import * as z from 'zod';
 import type { SourceManager } from '../sources/source-manager.js';
 import type { ServerSettingsFile } from '../storage/settings-file.js';
 import type { StationManager } from '../stations/station-manager.js';
+import type { Accounts, Principal } from '../users/accounts.js';
+import { isAllowed } from '../users/permissions.js';
 import { getVersionInfo } from '../version.js';
-import type { DockAuth } from './dock-auth.js';
 import { ApiError, orNotFound, parseBody } from './errors.js';
 
 export interface ApiDeps {
   sources: SourceManager;
   stations: StationManager;
   profiles: readonly GameProfile[];
-  auth: DockAuth;
+  accounts: Accounts;
   version: string;
   /** Newer release on GitHub (`UpdateChecker`); absent: not checked. */
   updates?: { readonly latest: ReleaseInfo | null };
@@ -57,8 +63,15 @@ interface LangQuery {
   lang?: string;
 }
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Who makes an API request (`null`: no valid session); set before the handlers. */
+    principal: Principal | null;
+  }
+}
+
 /** Routes reachable without a dock session. */
-const PUBLIC_ROUTES = new Set(['/api/health', '/api/version', '/api/login']);
+const PUBLIC_ROUTES = new Set(['/api/health', '/api/version', '/api/login', '/api/me']);
 
 const serverSettingsSchema = z.strictObject({ port: z.number().int().min(1).max(65_535) });
 
@@ -96,21 +109,32 @@ const slotPatchSchema = z.object({
   locked: slot.locked.unwrap().optional(),
 });
 const textSchema = z.object({ text: z.string() });
-const loginSchema = z.object({ password: z.string() });
+const setupSchema = userInputSchema.pick({ name: true, password: true });
 
 /**
  * REST API (PLAN.md §13.1, docs/PROTOCOL.md). The managers check the ids: an unknown one
  * throws a `NOT_FOUND` error, answered 404 (`errors.ts`).
  */
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
-  const { sources, stations, profiles, auth } = deps;
+  const { sources, stations, profiles, accounts } = deps;
 
   // Decided on the matched route, never on the raw URL (`/%61pi/…` reaches `/api/…` routes).
+  // The session is checked before the body is read; the role once it is (slot changes).
+  app.decorateRequest('principal', null);
   app.addHook('onRequest', async (request) => {
     const route = request.routeOptions.url;
-    if (route === undefined || !route.startsWith('/api/') || PUBLIC_ROUTES.has(route)) return;
-    if (!auth.allows(bearer(request))) {
+    if (route === undefined || !route.startsWith('/api/')) return;
+    request.principal = accounts.authenticate(bearer(request));
+    if (request.principal === null && !PUBLIC_ROUTES.has(route)) {
       throw new ApiError(401, 'UNAUTHORIZED', msg.api.unauthorized);
+    }
+  });
+  app.addHook('preHandler', async (request) => {
+    const route = request.routeOptions.url;
+    const { principal } = request;
+    if (route === undefined || principal === null || PUBLIC_ROUTES.has(route)) return;
+    if (!isAllowed(principal.role, request.method, route, request.body)) {
+      throw new ApiError(403, 'FORBIDDEN', msg.api.forbidden);
     }
   });
 
@@ -119,24 +143,63 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   app.get('/api/health', () => ({ status: 'ok' }));
   app.get('/api/version', () => getVersionInfo(deps.version, deps.updates?.latest ?? null));
 
-  app.post('/api/login', (request) => {
-    const { password } = parseBody(loginSchema, request.body);
-    if (!auth.required) throw new ApiError(400, 'NO_PASSWORD', msg.api.noPassword);
-    const token = auth.login(password);
-    if (token === null) throw new ApiError(401, 'BAD_PASSWORD', msg.api.badPassword);
-    return { token };
-  });
-
-  app.post('/api/logout', async (request, reply) => {
-    const session = bearer(request);
-    if (session !== undefined) auth.logout(session);
-    return reply.code(204).send();
-  });
-
   app.get('/api/settings/server', () => deps.serverSettings.view());
   app.put('/api/settings/server', (request) => {
     const { port } = parseBody(serverSettingsSchema, request.body);
     return deps.serverSettings.setPort(port);
+  });
+
+  // --- Accounts ----------------------------------------------------------------------------
+
+  const noAccounts = () => new ApiError(400, 'NO_ACCOUNTS', msg.users.noAccounts);
+
+  app.post('/api/login', async (request) => {
+    const { name, password } = parseBody(loginSchema, request.body);
+    if (!accounts.enabled) throw noAccounts();
+    const result = await accounts.login(name, password);
+    if (result === null) throw new ApiError(401, 'BAD_LOGIN', msg.users.badLogin);
+    return result;
+  });
+
+  app.post('/api/logout', async (request, reply) => {
+    const session = bearer(request);
+    if (session !== undefined) await accounts.logout(session);
+    return reply.code(204).send();
+  });
+
+  app.get('/api/me', (request): SessionInfo => ({
+    accounts: accounts.enabled,
+    user: request.principal?.user ?? null,
+  }));
+
+  app.put('/api/me/password', async (request, reply) => {
+    const { current, password } = parseBody(passwordChangeSchema, request.body);
+    const session = bearer(request);
+    if (session === undefined || !accounts.enabled) throw noAccounts();
+    await accounts.changeOwnPassword(session, current, password);
+    return reply.code(204).send();
+  });
+
+  // First administrator, while the dock is still open.
+  app.post('/api/setup', async (request, reply) => {
+    const result = await accounts.setup(parseBody(setupSchema, request.body));
+    return reply.code(201).send(result);
+  });
+
+  app.get('/api/users', () => accounts.users);
+
+  app.post('/api/users', async (request, reply) => {
+    const created = await accounts.create(parseBody(userInputSchema, request.body));
+    return reply.code(201).send(created);
+  });
+
+  app.put<{ Params: IdParams }>('/api/users/:id', (request) =>
+    accounts.update(request.params.id, parseBody(userPatchSchema, request.body)),
+  );
+
+  app.delete<{ Params: IdParams }>('/api/users/:id', async (request, reply) => {
+    await accounts.remove(request.params.id);
+    return reply.code(204).send();
   });
 
   // --- Sources -----------------------------------------------------------------------------

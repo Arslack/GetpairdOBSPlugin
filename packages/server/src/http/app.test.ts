@@ -25,8 +25,8 @@ import { ConfigStore } from '../storage/config-store.js';
 import { ServerSettingsFile } from '../storage/settings-file.js';
 import { SecretStore } from '../storage/secret-store.js';
 import { StateStore } from '../storage/state-store.js';
+import { Accounts } from '../users/accounts.js';
 import { buildApp } from './app.js';
-import { DockAuth } from './dock-auth.js';
 
 const COOKIE = 'session=secret-value';
 let fixture: TournamentSnapshot;
@@ -43,11 +43,13 @@ let dir: string;
 let app: FastifyInstance;
 let sources: SourceManager;
 let stations: StationManager;
+let accounts: Accounts;
 
 beforeAll(() => {
   fixture = normalizeGetpaird(loadFixture('round-active-life.json'), new Date());
 });
 
+/** Server; with `password`, an administrator account `admin` exists. */
 async function setup(password: string | null = null, dockDir: string | null = null) {
   const [config, secrets, state, profiles] = await Promise.all([
     ConfigStore.open(dir),
@@ -55,6 +57,8 @@ async function setup(password: string | null = null, dockDir: string | null = nu
     StateStore.open(dir),
     loadProfiles(),
   ]);
+  accounts = await Accounts.open(dir, { cost: { N: 16, r: 1, p: 1 } });
+  if (password !== null) await accounts.create({ name: 'admin', role: 'admin', password });
   sources = new SourceManager({
     registry: new ProviderRegistry().register(fakeProvider),
     config,
@@ -67,7 +71,7 @@ async function setup(password: string | null = null, dockDir: string | null = nu
     sources,
     stations,
     profiles,
-    auth: new DockAuth(password),
+    accounts,
     version: '1.2.3',
     serverSettings: new ServerSettingsFile(dir, 8787, false),
     dockDir,
@@ -105,8 +109,15 @@ async function createStation(headers: Record<string, string> = {}) {
 }
 
 /** `POST /api/login`. */
-function login(password: string) {
-  return app.inject({ method: 'POST', url: '/api/login', payload: { password } });
+function login(password: string, name = 'admin') {
+  return app.inject({ method: 'POST', url: '/api/login', payload: { name, password } });
+}
+
+/** `Authorization` header of a new session. */
+async function sessionHeaders(password: string, name = 'admin') {
+  const reply = await login(password, name);
+  expect(reply.statusCode).toBe(200);
+  return { authorization: `Bearer ${reply.json<{ token: string }>().token}` };
 }
 
 const hello = (extra: Partial<HelloMessage>): ClientMessage => ({
@@ -363,12 +374,135 @@ describe('REST API', () => {
       expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(401);
     });
 
-    it('refuses a login when no password is set', async () => {
+    it('refuses a login when no account exists', async () => {
       await setup();
       const reply = await login('x');
       expect(reply.statusCode).toBe(400);
-      expect(reply.json()).toMatchObject({ error: { code: 'NO_PASSWORD' } });
+      expect(reply.json()).toMatchObject({ error: { code: 'NO_ACCOUNTS' } });
     });
+  });
+});
+
+describe('dock accounts', () => {
+  it('creates the first administrator from the open dock, then asks for a session', async () => {
+    await setup();
+    expect((await app.inject('/api/me')).json()).toEqual({ accounts: false, user: null });
+    const short = await app.inject({
+      method: 'POST',
+      url: '/api/setup',
+      payload: { name: 'Alice', password: 'short' },
+    });
+    expect(short.statusCode).toBe(400);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/setup',
+      payload: { name: 'Alice', password: 'secret12' },
+    });
+    expect(created.statusCode).toBe(201);
+    const { token, user } = created.json<{ token: string; user: { role: string } }>();
+    expect(user.role).toBe('admin');
+    const headers = { authorization: `Bearer ${token}` };
+
+    expect((await app.inject('/api/stations')).statusCode).toBe(401);
+    expect((await app.inject('/api/me')).json()).toEqual({ accounts: true, user: null });
+    expect((await app.inject({ url: '/api/me', headers })).json()).toMatchObject({
+      accounts: true,
+      user: { name: 'Alice', role: 'admin' },
+    });
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/setup',
+      headers,
+      payload: { name: 'Bob', password: 'secret12' },
+    });
+    expect(again.json()).toMatchObject({ error: { code: 'ALREADY_SET_UP' } });
+  });
+
+  it('lets an administrator manage the accounts, never removing the last one', async () => {
+    await setup('adminpass');
+    const headers = await sessionHeaders('adminpass');
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers,
+      payload: { name: 'Régie', password: 'secret12' },
+    });
+    expect(created.statusCode).toBe(201);
+    const operator = created.json<{ id: string; role: string }>();
+    expect(operator.role).toBe('operator');
+    expect(created.body).not.toContain('secret12');
+
+    const list = await app.inject({ url: '/api/users', headers });
+    expect(list.json<{ name: string }[]>().map((u) => u.name)).toEqual(['admin', 'Régie']);
+    expect(list.body).not.toContain('scrypt');
+
+    const renamed = await app.inject({
+      method: 'PUT',
+      url: `/api/users/${operator.id}`,
+      headers,
+      payload: { name: 'Régie 2' },
+    });
+    expect(renamed.json()).toMatchObject({ name: 'Régie 2', role: 'operator' });
+
+    const self = accounts.findByName('admin')?.id ?? '';
+    const last = await app.inject({ method: 'DELETE', url: `/api/users/${self}`, headers });
+    expect(last.json()).toMatchObject({ error: { code: 'LAST_ADMIN' } });
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/users/${operator.id}`,
+      headers,
+    });
+    expect(removed.statusCode).toBe(204);
+  });
+
+  it('lets an operator run the show but not change the settings', async () => {
+    await setup('adminpass');
+    const admin = await sessionHeaders('adminpass');
+    const { station } = await createStation(admin);
+    await accounts.create({ name: 'Régie', role: 'operator', password: 'secret12' });
+    const headers = await sessionHeaders('secret12', 'régie');
+    const slot = `/api/stations/${station.id}/slots/A`;
+
+    expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/api/sources', headers })).statusCode).toBe(200);
+    const target = { target: { kind: 'featured', n: 1 } };
+    expect(
+      (await app.inject({ method: 'PUT', url: slot, headers, payload: target })).statusCode,
+    ).toBe(200);
+    for (const [method, url, payload] of [
+      ['PUT', slot, { ...target, label: 'Renamed' }],
+      ['DELETE', slot, undefined],
+      ['POST', '/api/sources', { name: 'x', config: { url: 'https://x' } }],
+      ['DELETE', `/api/stations/${station.id}`, undefined],
+      ['POST', `/api/stations/${station.id}/token`, undefined],
+      ['GET', '/api/users', undefined],
+      ['PUT', '/api/settings/server', { port: 9000 }],
+    ] as const) {
+      const reply = await app.inject({ method, url, headers, payload });
+      expect(reply.statusCode, `${method} ${url}`).toBe(403);
+      expect(reply.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
+    }
+  });
+
+  it('changes the own password after checking the current one', async () => {
+    await setup('adminpass');
+    const headers = await sessionHeaders('adminpass');
+    const other = await sessionHeaders('adminpass');
+    const change = (current: string, password: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/me/password',
+        headers,
+        payload: { current, password },
+      });
+    expect((await change('wrong', 'nouveau12')).json()).toMatchObject({
+      error: { code: 'BAD_PASSWORD' },
+    });
+    expect((await change('adminpass', 'nouveau12')).statusCode).toBe(204);
+    expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
+    expect((await app.inject({ url: '/api/stations', headers: other })).statusCode).toBe(401);
+    expect((await login('adminpass')).statusCode).toBe(401);
+    expect((await login('nouveau12')).statusCode).toBe(200);
   });
 });
 
@@ -525,6 +659,30 @@ describe('WebSocket', () => {
     while (message.type !== 'error') message = await dock.next();
     expect(message).toMatchObject({ code: 'AUTH_FAILED' });
     expect(await dock.closed).toBe(4401);
+  });
+
+  it('closes the docks of a removed account, and the open docks at the first account', async () => {
+    await setup();
+    const open = await connect();
+    open.send(hello({ role: 'dock' }));
+    expect(await open.next()).toMatchObject({ type: 'welcome' });
+    const { token } = await accounts.setup({ name: 'Alice', password: 'secret12' });
+    let message = await open.next();
+    while (message.type !== 'error') message = await open.next();
+    expect(message).toMatchObject({ code: 'AUTH_FAILED' });
+
+    const bob = await accounts.create({ name: 'Bob', role: 'operator', password: 'secret12' });
+    const session = await accounts.login('Bob', 'secret12');
+    const [alice, dock] = [await connect(), await connect()];
+    alice.send(hello({ role: 'dock', token }));
+    dock.send(hello({ role: 'dock', token: session?.token ?? '' }));
+    expect(await alice.next()).toMatchObject({ type: 'welcome' });
+    expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    await accounts.remove(bob.id);
+    message = await dock.next();
+    while (message.type !== 'error') message = await dock.next();
+    expect(message).toMatchObject({ code: 'AUTH_FAILED' });
+    alice.close();
   });
 
   it('sends every field to a dock, whatever its subscribe', async () => {

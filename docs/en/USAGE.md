@@ -42,12 +42,12 @@ from one run to the next.
 Useful settings (environment variables or `server.env` file, details in
 [`INSTALL.md`](INSTALL.md#3-settings)):
 
-| Variable                      | Effect                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| `TEXTE_DISTANT_LANG`          | `fr` or `en`: language of the server and of the default texts           |
-| `TEXTE_DISTANT_DOCK_PASSWORD` | protects the dock with a password                                       |
-| `TEXTE_DISTANT_HOST`          | listening address (`0.0.0.0` for a dock on another PC, with a password) |
-| `TEXTE_DISTANT_PORT`          | port (8787 by default)                                                  |
+| Variable                      | Effect                                                                |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `TEXTE_DISTANT_LANG`          | `fr` or `en`: language of the server and of the default texts         |
+| `TEXTE_DISTANT_DOCK_PASSWORD` | creates the administrator account `admin` (else: dock **Users** page) |
+| `TEXTE_DISTANT_HOST`          | listening address (`0.0.0.0` for a dock on another PC, with accounts) |
+| `TEXTE_DISTANT_PORT`          | port (8787 by default)                                                |
 
 ## 2. Open the dock
 

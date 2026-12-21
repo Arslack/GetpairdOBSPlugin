@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import type { BrowserLoginOutcome } from '@texte-distant/shared';
+import { Account } from './core/account';
 import { I18n } from './core/i18n';
 import { Live } from './core/live';
 import { Notices } from './core/notices';
@@ -21,8 +22,13 @@ import { Updates } from './core/updates';
         <nav>
           <a routerLink="/direct" routerLinkActive="active">{{ t().nav.direct }}</a>
           <a routerLink="/sources" routerLinkActive="active">{{ t().nav.sources }}</a>
-          <a routerLink="/stations" routerLinkActive="active">{{ t().nav.stations }}</a>
+          @if (account.admin()) {
+            <a routerLink="/stations" routerLinkActive="active">{{ t().nav.stations }}</a>
+          }
           <a routerLink="/profiles" routerLinkActive="active">{{ t().nav.profiles }}</a>
+          @if (account.admin()) {
+            <a routerLink="/users" routerLinkActive="active">{{ t().nav.users }}</a>
+          }
           <a routerLink="/settings" routerLinkActive="active">{{ t().nav.settings }}</a>
         </nav>
         <span
@@ -64,6 +70,7 @@ export class App {
   protected readonly live = inject(Live);
   protected readonly notices = inject(Notices);
   protected readonly updates = inject(Updates);
+  protected readonly account = inject(Account);
   private readonly router = inject(Router);
   private readonly sources = inject(SourceList);
   protected readonly onLogin = toSignal(
