@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import type { BrowserLoginOutcome } from '@texte-distant/shared';
+import { ADMIN_PAGES } from './app.routes';
 import { Account } from './core/account';
 import { I18n } from './core/i18n';
 import { Live } from './core/live';
@@ -73,16 +74,25 @@ export class App {
   protected readonly account = inject(Account);
   private readonly router = inject(Router);
   private readonly sources = inject(SourceList);
-  protected readonly onLogin = toSignal(
+  private readonly url = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(() => this.router.url.startsWith('/login')),
+      map(() => this.router.url),
     ),
-    { initialValue: false },
+    { initialValue: '' },
   );
+  protected readonly onLogin = computed(() => this.url().startsWith('/login'));
 
   constructor() {
     this.live.start();
+    // Role taken away by another administrator: its pages close at once.
+    effect(() => {
+      const url = this.url();
+      if (this.account.info() === null || this.account.admin()) return;
+      if (ADMIN_PAGES.some((page) => url === page || url.startsWith(`${page}/`))) {
+        void this.router.navigate(['/direct']);
+      }
+    });
     // Result of a « Se connecter » window, whichever page is open.
     this.live.logins
       .pipe(takeUntilDestroyed())

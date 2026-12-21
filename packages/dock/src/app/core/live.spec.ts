@@ -154,6 +154,32 @@ describe('Live', () => {
     expect(socketAt(sockets, 1).sent[0]).toMatchObject({ token: 'new' });
   });
 
+  it('keeps the rights the server sends', () => {
+    live.start();
+    const socket = connect();
+    const account = { accounts: true, user: null, role: 'admin' } as const;
+    socket.receive({ type: 'account', account });
+    expect(live.account()).toEqual(account);
+  });
+
+  it('waits for the new session once accounts are created', () => {
+    vi.useFakeTimers();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const session = TestBed.inject(Session);
+    live.start();
+    const socket = connect();
+    socket.receive({ type: 'error', code: 'AUTH_REQUIRED', message: 'log in' });
+    socket.drop();
+    expect(live.failure()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    session.set('first-admin');
+    TestBed.tick();
+    expect(sockets).toHaveLength(2);
+    socketAt(sockets, 1).open();
+    expect(socketAt(sockets, 1).sent[0]).toMatchObject({ token: 'first-admin' });
+  });
+
   it('carries on without a station that was removed', () => {
     live.watch('gone');
     live.start();

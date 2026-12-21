@@ -30,12 +30,14 @@ export interface UserView {
   role: UserRole;
 }
 
-/** `GET /api/me`. */
+/** `GET /api/me`, and the `account` WebSocket message of the dock. */
 export interface SessionInfo {
   /** At least one account exists: the dock asks for a login. */
   accounts: boolean;
   /** Account of the session; `null`: no session, or no account (open dock). */
   user: UserView | null;
+  /** What the session may do: its account's role, `admin` for an open dock, `null` without a session. */
+  role: UserRole | null;
 }
 
 /** `POST /api/login` and `POST /api/setup`. */

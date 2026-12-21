@@ -7,7 +7,6 @@ import {
   type OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import {
   PASSWORD_MIN_LENGTH,
   USER_ROLES,
@@ -17,7 +16,6 @@ import {
 import { Account } from '../core/account';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
-import { Live } from '../core/live';
 import { Notices } from '../core/notices';
 import { Session } from '../core/session';
 
@@ -49,7 +47,7 @@ const emptyDraft = (): UserDraft => ({ name: '', role: 'operator', password: '' 
       }
       <div class="row">
         <label class="grow">
-          {{ t().users.name }}
+          {{ t().login.name }}
           <input
             name="name"
             [attr.autocomplete]="open() ? 'username' : 'off'"
@@ -69,7 +67,7 @@ const emptyDraft = (): UserDraft => ({ name: '', role: 'operator', password: '' 
         }
       </div>
       <label>
-        {{ t().users.password }}
+        {{ t().login.password }}
         <input
           type="password"
           name="password"
@@ -172,8 +170,6 @@ export class Users implements OnInit {
   private readonly api = inject(Api);
   private readonly notices = inject(Notices);
   private readonly session = inject(Session);
-  private readonly live = inject(Live);
-  private readonly router = inject(Router);
   protected readonly roles = USER_ROLES;
   protected readonly passwordMin = PASSWORD_MIN_LENGTH;
   protected readonly users = signal<readonly UserView[]>([]);
@@ -190,13 +186,11 @@ export class Users implements OnInit {
   }
 
   protected async setup(): Promise<void> {
-    // The server closes the open docks once the account exists: this one leaves first, so that
-    // the refusal does not send it to the login page, then comes back with its session.
-    this.live.disconnect();
+    // The live connection follows the new session by itself.
     const result = await this.submit(this.api.setup(this.draft.name, this.draft.password));
-    if (result !== undefined) this.session.set(result.token);
-    this.live.reconnect();
-    if (result !== undefined) await this.reload();
+    if (result === undefined) return;
+    this.session.set(result.token);
+    await this.reload();
   }
 
   protected async create(): Promise<void> {
@@ -209,9 +203,6 @@ export class Users implements OnInit {
   protected async setRole(user: UserView, role: UserRole): Promise<void> {
     await this.notices.run(this.api.updateUser(user.id, { role }));
     await this.reload();
-    if (user.id !== this.account.user()?.id) return;
-    await this.account.refresh();
-    if (!this.account.admin()) void this.router.navigate(['/direct']);
   }
 
   protected startReset(user: UserView): void {

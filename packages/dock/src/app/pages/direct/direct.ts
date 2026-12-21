@@ -228,7 +228,7 @@ export class Direct {
     const target = parseTargetKey(key);
     const station = this.station();
     if (target !== null && station !== undefined) {
-      void this.notices.run(this.api.setSlot(station.id, slot.id, { target }));
+      void this.notices.run(this.api.setTarget(station.id, slot.id, target));
     }
   }
 

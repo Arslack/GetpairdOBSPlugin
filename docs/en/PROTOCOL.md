@@ -70,24 +70,24 @@ header `Authorization: Bearer <session>` (401 `UNAUTHORIZED` otherwise):
    account or a change of its password.
 
 Roles: `admin` does everything. `operator` reads everything but the accounts, and can only run the
-show: values, settings of a field, answers to prompts, lock and target of an existing slot, "all manual",
+show: values, settings of a field, answers to prompts, lock and target of an existing slot (`PUT …/slots/:slot/target`), "all manual",
 **Log in** and **Test** a Source, its own password. Any other action answers 403 `FORBIDDEN`.
 
 Accounts and sessions are kept in `users.json` (data folder, readable by its owner only):
 passwords hashed with scrypt, sessions kept by their SHA-256 digest. A password has 8 characters
 at least, a name 1 to 32 characters.
 
-| Method and path         | Answer                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `POST /api/login`       | `{ "token", "user" }`; 400 `NO_ACCOUNTS` while no account exists                      |
-| `POST /api/logout`      | 204                                                                                   |
-| `GET /api/me`           | `{ "accounts": true \| false, "user": { "id", "name", "role" } \| null }`             |
-| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`); closes the other sessions     |
-| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }`: first administrator (open dock) |
-| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrators)                                         |
-| `POST /api/users`       | `{ "name", "role", "password" }` → 201; 400 `NAME_TAKEN`                              |
-| `PUT /api/users/:id`    | Keys given among `name`, `role`, `password`; a new password closes its sessions       |
-| `DELETE /api/users/:id` | 204; 400 `LAST_ADMIN` for the last administrator (and when demoting it)               |
+| Method and path         | Answer                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/login`       | `{ "token", "user" }`; 400 `NO_ACCOUNTS` while no account exists                                                                 |
+| `POST /api/logout`      | 204                                                                                                                              |
+| `GET /api/me`           | `{ "accounts", "user": { "id", "name", "role" } \| null, "role" }`: `role` is `admin` for an open dock, `null` without a session |
+| `PUT /api/me/password`  | `{ "current", "password" }` → 204 (400 `BAD_PASSWORD`); closes the other sessions                                                |
+| `POST /api/setup`       | `{ "name", "password" }` → 201 `{ "token", "user" }`: first administrator (open dock)                                            |
+| `GET /api/users`        | `[{ "id", "name", "role" }]` (administrators)                                                                                    |
+| `POST /api/users`       | `{ "name", "role", "password" }` → 201; 400 `NAME_TAKEN`                                                                         |
+| `PUT /api/users/:id`    | Keys given among `name`, `role`, `password`; a new password closes its sessions                                                  |
+| `DELETE /api/users/:id` | 204; 400 `LAST_ADMIN` for the last administrator (and when demoting it)                                                          |
 
 `POST /api/setup` answers 400 `ALREADY_SET_UP` as soon as an account exists.
 
@@ -142,6 +142,7 @@ The token of a station is only given at creation and regeneration, never by a `G
 | Method and path                               | Body / answer                                         |
 | --------------------------------------------- | ----------------------------------------------------- |
 | `POST` or `PUT /api/stations/:id/slots/:slot` | `{ label?, target?, onNewRound?, locked? }` → station |
+| `PUT /api/stations/:id/slots/:slot/target`    | `{ target }` → station; existing slot only            |
 | `DELETE /api/stations/:id/slots/:slot`        | Station                                               |
 | `POST /api/stations/:id/slots/:slot/lock`     | "On air": values frozen                               |
 | `POST /api/stations/:id/slots/:slot/unlock`   | End of the freeze                                     |
@@ -197,7 +198,7 @@ The client first sends `hello`:
 
 The server answers `welcome`, then:
 
-- **dock**: `stations`, one `sourceStatus` per Source, then the `snapshot` of the chosen station
+- **dock**: `account` (its rights), `stations`, one `sourceStatus` per Source, then the `snapshot` of the chosen station
   (with `prompts` and `slots`);
 - **plugin**: `snapshot` (values of the subscribed fields only), then `catalog` (fields of the
   station).
@@ -223,6 +224,7 @@ The OBS plugin of this repository sends `subscribe: "all"` and the language of O
 | `sourceStatus` | docks                       | `sourceId`, `state`                                                                                                                 |
 | `login`        | docks                       | `sourceId`, `result`: `{ ok, message }` or `{ ok: false, reason, message }`; never the cookie                                       |
 | `ping`, `pong` | all                         | Keep-alive                                                                                                                          |
+| `account`      | docks                       | `account`: answer of `GET /api/me`; sent again whenever the accounts change (new role…)                                             |
 | `error`        | all                         | `code`, `message`                                                                                                                   |
 
 A value (`values`, `snapshot`) has the shape `{ text, origin, updatedAt }`: `text` is the string
@@ -245,6 +247,7 @@ server answers `pong`. After a disconnection, the client reconnects and sends `h
 | `AUTH_FAILED`       | 4401                             | Wrong station token or dock session; plugin: also unknown station; dock: session closed (logout, account) |
 | `STATION_NOT_FOUND` | 4404                             | Dock: unknown station; all: station removed while connected                                               |
 | `TOKEN_CHANGED`     | 4409                             | Token regenerated: the plugin must use the new one                                                        |
+| `AUTH_REQUIRED`     | 4403                             | Open dock, without a session, when a first account was just created: reconnect with a session             |
 | `PROTOCOL_VERSION`  | 4426                             | Different versions: update the plugin or the server                                                       |
 
 A client must not reconnect in a loop after 4401, 4409 or 4426: a user action is needed (new
@@ -259,7 +262,8 @@ token, update).
 - On a local network, create accounts (**Users** page of the dock). A station token only gives
   read access to the values of that station.
 - A closed session (logout, account removed, password changed) closes at once the WebSocket
-  connections of the docks using it (4401 `AUTH_FAILED`).
+  connections of the docks using it (4401 `AUTH_FAILED`); a dock whose role changes is told at
+  once (`account`).
 - A web page of another site open on the server PC cannot drive it: any request whose `Origin`
   header is not the server itself is refused (403 `FORBIDDEN_ORIGIN`), and so is a `Host` header
   that is neither an IP address, nor `localhost`, nor this PC's name, nor a name from

@@ -104,12 +104,16 @@ export class WsHub {
         }
       }
     });
-    // Logout, removed account, new password, first account: docks without a valid session go.
+    // Docks learn their new rights (role changed); those without a valid session go: logout,
+    // removed account, new password, or first account for a dock that was open.
     this.listen(this.deps.accounts, 'change', () => {
       for (const client of this.clients) {
-        if (client.role === 'dock' && this.deps.accounts.authenticate(client.session) === null) {
-          this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
-        }
+        if (client.role !== 'dock') continue;
+        const account = this.deps.accounts.authenticate(client.session);
+        if (account !== null) send(client, { type: 'account', account });
+        else if (client.session === undefined) {
+          this.fail(client, 'AUTH_REQUIRED', msg.ws.authRequired);
+        } else this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
       }
     });
     this.listen(sources, 'state', (sourceId, state) =>
@@ -194,10 +198,11 @@ export class WsHub {
     // Authentication first: an unknown station must not be told apart from a wrong token.
     const stationId = hello.stationId ?? null;
     const known = stationId !== null && stations.get(stationId) !== undefined;
+    const account = hello.role === 'dock' ? accounts.authenticate(hello.token) : null;
     const allowed =
       hello.role === 'plugin'
         ? known && hello.token !== undefined && stations.verifyToken(stationId, hello.token)
-        : accounts.authenticate(hello.token) !== null;
+        : account !== null;
     if (!allowed) {
       this.fail(client, 'AUTH_FAILED', msg.ws.authFailed);
       return;
@@ -216,7 +221,8 @@ export class WsHub {
     client.language = hello.language;
     send(client, { type: 'welcome', serverVersion: version, protocolVersion: PROTOCOL_VERSION });
 
-    if (client.role === 'dock') {
+    if (account !== null) {
+      send(client, { type: 'account', account });
       send(client, { type: 'stations', stations: stations.stations });
       for (const source of sources.sources) {
         const state = sources.getState(source.id);

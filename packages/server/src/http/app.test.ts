@@ -386,7 +386,11 @@ describe('REST API', () => {
 describe('dock accounts', () => {
   it('creates the first administrator from the open dock, then asks for a session', async () => {
     await setup();
-    expect((await app.inject('/api/me')).json()).toEqual({ accounts: false, user: null });
+    expect((await app.inject('/api/me')).json()).toEqual({
+      accounts: false,
+      user: null,
+      role: 'admin',
+    });
     const short = await app.inject({
       method: 'POST',
       url: '/api/setup',
@@ -404,10 +408,15 @@ describe('dock accounts', () => {
     const headers = { authorization: `Bearer ${token}` };
 
     expect((await app.inject('/api/stations')).statusCode).toBe(401);
-    expect((await app.inject('/api/me')).json()).toEqual({ accounts: true, user: null });
+    expect((await app.inject('/api/me')).json()).toEqual({
+      accounts: true,
+      user: null,
+      role: null,
+    });
     expect((await app.inject({ url: '/api/me', headers })).json()).toMatchObject({
       accounts: true,
       user: { name: 'Alice', role: 'admin' },
+      role: 'admin',
     });
     const again = await app.inject({
       method: 'POST',
@@ -466,12 +475,13 @@ describe('dock accounts', () => {
     expect((await app.inject({ url: '/api/stations', headers })).statusCode).toBe(200);
     expect((await app.inject({ url: '/api/sources', headers })).statusCode).toBe(200);
     const target = { target: { kind: 'featured', n: 1 } };
-    expect(
-      (await app.inject({ method: 'PUT', url: slot, headers, payload: target })).statusCode,
-    ).toBe(200);
+    const put = (url: string) => app.inject({ method: 'PUT', url, headers, payload: target });
+    expect((await put(`${slot}/target`)).statusCode).toBe(200);
+    // Choosing what a slot shows never adds one.
+    expect((await put(`/api/stations/${station.id}/slots/NEW/target`)).statusCode).toBe(400);
     for (const [method, url, payload] of [
+      ['PUT', slot, target],
       ['PUT', `/api/stations/${station.id}/slots/NEW`, target],
-      ['PUT', slot, { ...target, label: 'Renamed' }],
       ['DELETE', slot, undefined],
       ['POST', '/api/sources', { name: 'x', config: { url: 'https://x' } }],
       ['DELETE', `/api/stations/${station.id}`, undefined],
@@ -638,6 +648,10 @@ describe('WebSocket', () => {
     const dock = await connect();
     dock.send(hello({ role: 'dock', stationId: station.id }));
     expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    expect(await dock.next()).toEqual({
+      type: 'account',
+      account: { accounts: false, user: null, role: 'admin' },
+    });
     expect(await dock.next()).toMatchObject({ type: 'stations' });
     expect(await dock.next()).toMatchObject({ type: 'sourceStatus' });
     const snapshot = await dock.next();
@@ -679,7 +693,7 @@ describe('WebSocket', () => {
     const { token } = await accounts.setup({ name: 'Alice', password: 'secret12' });
     let message = await open.next();
     while (message.type !== 'error') message = await open.next();
-    expect(message).toMatchObject({ code: 'AUTH_FAILED' });
+    expect(message).toMatchObject({ code: 'AUTH_REQUIRED' });
 
     const bob = await accounts.create({ name: 'Bob', role: 'operator', password: 'secret12' });
     const session = await accounts.login('Bob', 'secret12');
@@ -688,6 +702,12 @@ describe('WebSocket', () => {
     dock.send(hello({ role: 'dock', token: session?.token ?? '' }));
     expect(await alice.next()).toMatchObject({ type: 'welcome' });
     expect(await dock.next()).toMatchObject({ type: 'welcome' });
+    // A new role reaches the docks of the account at once.
+    await accounts.update(bob.id, { role: 'admin' });
+    message = await dock.next();
+    while (message.type !== 'account' || message.account.role !== 'admin') {
+      message = await dock.next();
+    }
     await accounts.remove(bob.id);
     message = await dock.next();
     while (message.type !== 'error') message = await dock.next();

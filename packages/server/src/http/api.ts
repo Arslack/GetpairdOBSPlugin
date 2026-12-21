@@ -9,6 +9,7 @@ import {
   parseLanguage,
   pollingSettingsSchema,
   slotSchema,
+  slotTargetSchema,
   sourceSchema,
   stationSchema,
   userInputSchema,
@@ -30,9 +31,9 @@ import * as z from 'zod';
 import type { SourceManager } from '../sources/source-manager.js';
 import type { ServerSettingsFile } from '../storage/settings-file.js';
 import type { StationManager } from '../stations/station-manager.js';
-import type { Accounts, Principal } from '../users/accounts.js';
+import { SIGNED_OUT, type Accounts } from '../users/accounts.js';
 import { LoginThrottle } from '../users/login-throttle.js';
-import { isAllowed } from '../users/permissions.js';
+import { mayCall, routeAccess, type RouteAccess } from '../users/permissions.js';
 import { getVersionInfo } from '../version.js';
 import { ApiError, orNotFound, parseBody } from './errors.js';
 
@@ -66,13 +67,18 @@ interface LangQuery {
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** Who makes an API request (`null`: no valid session); set before the handlers. */
-    principal: Principal | null;
+    /** Rights of the session making an API request; set before the handlers of non-public routes. */
+    principal: SessionInfo | null;
+  }
+  interface FastifyContextConfig {
+    /** Who may call the route (`routeAccess` gives the default). */
+    access?: RouteAccess;
   }
 }
 
-/** Routes reachable without a dock session. */
-const PUBLIC_ROUTES = new Set(['/api/health', '/api/version', '/api/login', '/api/me']);
+const PUBLIC = { config: { access: 'public' } } as const;
+const OPERATOR = { config: { access: 'operator' } } as const;
+const ADMIN = { config: { access: 'admin' } } as const;
 
 const serverSettingsSchema = z.strictObject({ port: z.number().int().min(1).max(65_535) });
 
@@ -110,6 +116,7 @@ const slotPatchSchema = z.object({
   locked: slot.locked.unwrap().optional(),
 });
 const textSchema = z.object({ text: z.string() });
+const targetSchema = z.object({ target: slotTargetSchema });
 const setupSchema = userInputSchema.pick({ name: true, password: true });
 
 /**
@@ -119,30 +126,24 @@ const setupSchema = userInputSchema.pick({ name: true, password: true });
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   const { sources, stations, profiles, accounts } = deps;
 
-  // Decided on the matched route, never on the raw URL (`/%61pi/…` reaches `/api/…` routes).
-  // The session is checked before the body is read; the role once it is (slot changes).
+  // Decided on the matched route, never on the raw URL (`/%61pi/…` reaches `/api/…` routes),
+  // before the body is read.
   app.decorateRequest('principal', null);
   app.addHook('onRequest', async (request) => {
-    const route = request.routeOptions.url;
-    if (route === undefined || !route.startsWith('/api/')) return;
-    request.principal = accounts.authenticate(bearer(request));
-    if (request.principal === null && !PUBLIC_ROUTES.has(route)) {
-      throw new ApiError(401, 'UNAUTHORIZED', msg.api.unauthorized);
-    }
-  });
-  app.addHook('preHandler', async (request) => {
-    const route = request.routeOptions.url;
-    const { principal } = request;
-    if (route === undefined || principal === null || PUBLIC_ROUTES.has(route)) return;
-    if (!isAllowed(principal.role, request.method, route, request.body)) {
-      throw new ApiError(403, 'FORBIDDEN', msg.api.forbidden);
-    }
+    const { url, config } = request.routeOptions;
+    if (url === undefined || !url.startsWith('/api/')) return;
+    const access = routeAccess(request.method, config.access);
+    if (access === 'public') return;
+    const principal = accounts.authenticate(bearer(request));
+    if (principal === null) throw new ApiError(401, 'UNAUTHORIZED', msg.api.unauthorized);
+    if (!mayCall(principal.role, access)) throw new ApiError(403, 'FORBIDDEN', msg.api.forbidden);
+    request.principal = principal;
   });
 
   // --- Server ------------------------------------------------------------------------------
 
-  app.get('/api/health', () => ({ status: 'ok' }));
-  app.get('/api/version', () => getVersionInfo(deps.version, deps.updates?.latest ?? null));
+  app.get('/api/health', PUBLIC, () => ({ status: 'ok' }));
+  app.get('/api/version', PUBLIC, () => getVersionInfo(deps.version, deps.updates?.latest ?? null));
 
   app.get('/api/settings/server', () => deps.serverSettings.view());
   app.put('/api/settings/server', (request) => {
@@ -155,7 +156,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   const noAccounts = () => new ApiError(400, 'NO_ACCOUNTS', msg.users.noAccounts);
 
   const throttle = new LoginThrottle();
-  app.post('/api/login', async (request, reply) => {
+  app.post('/api/login', PUBLIC, async (request, reply) => {
     const { name, password } = parseBody(loginSchema, request.body);
     if (!accounts.enabled) throw noAccounts();
     const waitMs = throttle.waitMs(request.ip);
@@ -171,18 +172,15 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     return result;
   });
 
-  app.post('/api/logout', async (request, reply) => {
+  app.post('/api/logout', OPERATOR, async (request, reply) => {
     const session = bearer(request);
     if (session !== undefined) await accounts.logout(session);
     return reply.code(204).send();
   });
 
-  app.get('/api/me', (request): SessionInfo => ({
-    accounts: accounts.enabled,
-    user: request.principal?.user ?? null,
-  }));
+  app.get('/api/me', PUBLIC, (request) => accounts.authenticate(bearer(request)) ?? SIGNED_OUT);
 
-  app.put('/api/me/password', async (request, reply) => {
+  app.put('/api/me/password', OPERATOR, async (request, reply) => {
     const { current, password } = parseBody(passwordChangeSchema, request.body);
     const user = request.principal?.user;
     const session = bearer(request);
@@ -197,7 +195,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     return reply.code(201).send(result);
   });
 
-  app.get('/api/users', () => accounts.users);
+  app.get('/api/users', ADMIN, () => accounts.users);
 
   app.post('/api/users', async (request, reply) => {
     const created = await accounts.create(parseBody(userInputSchema, request.body));
@@ -245,7 +243,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     return reply.code(204).send();
   });
 
-  app.post<{ Params: IdParams }>('/api/sources/:id/test', (request) =>
+  app.post<{ Params: IdParams }>('/api/sources/:id/test', OPERATOR, (request) =>
     sources.test(request.params.id),
   );
 
@@ -260,7 +258,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   });
 
   // The window can stay open for minutes: the result comes as a `login` WebSocket message.
-  app.post<{ Params: IdParams }>('/api/sources/:id/login', async (request, reply) => {
+  app.post<{ Params: IdParams }>('/api/sources/:id/login', OPERATOR, async (request, reply) => {
     const { id } = knownSource(request.params.id);
     if (!sources.supportsLogin(id)) {
       throw new ApiError(400, 'LOGIN_UNSUPPORTED', msg.sources.loginUnsupported);
@@ -307,7 +305,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     prompts: stations.prompts(request.params.id),
   }));
 
-  app.post<{ Params: IdParams }>('/api/stations/:id/manual', (request) =>
+  app.post<{ Params: IdParams }>('/api/stations/:id/manual', OPERATOR, (request) =>
     stations.allManual(request.params.id),
   );
 
@@ -318,22 +316,21 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     url: '/api/stations/:id/slots/:slotId',
     handler: (request) => {
       const patch = parseBody(slotPatchSchema, request.body);
-      const { id, slotId } = request.params;
-      // An operator only chooses what an existing slot shows: adding one is a setting.
-      const exists = stations.get(id)?.slots.some((s) => s.id === slotId) ?? false;
-      if (request.principal?.role === 'operator' && !exists) {
-        throw new ApiError(403, 'FORBIDDEN', msg.api.forbidden);
-      }
-      return stations.setSlot(id, { ...patch, id: slotId });
+      return stations.setSlot(request.params.id, { ...patch, id: request.params.slotId });
     },
   });
   app.delete<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId', (request) =>
     stations.removeSlot(request.params.id, request.params.slotId),
   );
-  app.post<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId/lock', (request) =>
+  // What an existing slot shows: the only slot change of an operator.
+  app.put<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId/target', OPERATOR, (request) => {
+    const { target } = parseBody(targetSchema, request.body);
+    return stations.setTarget(request.params.id, request.params.slotId, target);
+  });
+  app.post<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId/lock', OPERATOR, (request) =>
     stations.setLocked(request.params.id, request.params.slotId, true),
   );
-  app.post<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId/unlock', (request) =>
+  app.post<{ Params: SlotParams }>('/api/stations/:id/slots/:slotId/unlock', OPERATOR, (request) =>
     stations.setLocked(request.params.id, request.params.slotId, false),
   );
 
@@ -353,22 +350,29 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   // Settings of one level (a field id, or a field without its slot: `p1.name`): the keys given
   // replace the stored ones, a `null` key is removed; a `null` body removes the level.
-  app.patch<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId', (request) => {
+  app.patch<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId', OPERATOR, (request) => {
     const change = request.body === null ? null : parseBody(fieldConfigChangeSchema, request.body);
     return stations.setFieldConfig(request.params.id, request.params.fieldId, change);
   });
 
-  app.put<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId/value', (request) => {
-    const { text } = parseBody(textSchema, request.body);
-    return stations.setManualValue(request.params.id, request.params.fieldId, text);
-  });
+  app.put<{ Params: FieldParams }>(
+    '/api/stations/:id/fields/:fieldId/value',
+    OPERATOR,
+    (request) => {
+      const { text } = parseBody(textSchema, request.body);
+      return stations.setManualValue(request.params.id, request.params.fieldId, text);
+    },
+  );
 
-  app.delete<{ Params: FieldParams }>('/api/stations/:id/fields/:fieldId/value', (request) =>
-    stations.resetField(request.params.id, request.params.fieldId),
+  app.delete<{ Params: FieldParams }>(
+    '/api/stations/:id/fields/:fieldId/value',
+    OPERATOR,
+    (request) => stations.resetField(request.params.id, request.params.fieldId),
   );
 
   app.post<{ Params: FieldParams }>(
     '/api/stations/:id/fields/:fieldId/answer',
+    OPERATOR,
     async (request, reply) => {
       const { text } = parseBody(textSchema, request.body);
       stations.answerPrompt(request.params.id, request.params.fieldId, text);

@@ -1,60 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowed } from './permissions.js';
+import { mayCall, routeAccess } from './permissions.js';
 
-describe('isAllowed', () => {
-  it('lets an administrator do everything', () => {
-    expect(isAllowed('admin', 'DELETE', '/api/sources/:id', undefined)).toBe(true);
-    expect(isAllowed('admin', 'POST', '/api/users', {})).toBe(true);
+describe('routeAccess', () => {
+  it('lets an operator read and keeps changes for administrators by default', () => {
+    expect(routeAccess('GET', undefined)).toBe('operator');
+    expect(routeAccess('HEAD', undefined)).toBe('operator');
+    expect(routeAccess('POST', undefined)).toBe('admin');
+    expect(routeAccess('DELETE', undefined)).toBe('admin');
   });
 
-  it('lets an operator read everything but the accounts', () => {
-    expect(isAllowed('operator', 'GET', '/api/sources', undefined)).toBe(true);
-    expect(isAllowed('operator', 'GET', '/api/stations/:id/fields', undefined)).toBe(true);
-    expect(isAllowed('operator', 'GET', '/api/users', undefined)).toBe(false);
+  it('keeps the access declared on the route', () => {
+    expect(routeAccess('GET', 'admin')).toBe('admin');
+    expect(routeAccess('POST', 'operator')).toBe('operator');
+    expect(routeAccess('GET', 'public')).toBe('public');
+  });
+});
+
+describe('mayCall', () => {
+  it('lets anyone call a public route', () => {
+    expect(mayCall(null, 'public')).toBe(true);
   });
 
-  it('lets an operator run the show, log a Source in and test it', () => {
-    for (const [method, route] of [
-      ['PUT', '/api/stations/:id/fields/:fieldId/value'],
-      ['DELETE', '/api/stations/:id/fields/:fieldId/value'],
-      ['POST', '/api/stations/:id/fields/:fieldId/answer'],
-      ['PATCH', '/api/stations/:id/fields/:fieldId'],
-      ['POST', '/api/stations/:id/manual'],
-      ['POST', '/api/stations/:id/slots/:slotId/lock'],
-      ['POST', '/api/sources/:id/login'],
-      ['POST', '/api/sources/:id/test'],
-      ['PUT', '/api/me/password'],
-      ['POST', '/api/logout'],
-    ] as const) {
-      expect(isAllowed('operator', method, route, {}), `${method} ${route}`).toBe(true);
-    }
+  it('needs a session for the other routes', () => {
+    expect(mayCall(null, 'operator')).toBe(false);
+    expect(mayCall(null, 'admin')).toBe(false);
   });
 
-  it('refuses an operator the settings', () => {
-    for (const [method, route] of [
-      ['POST', '/api/sources'],
-      ['PUT', '/api/sources/:id'],
-      ['POST', '/api/sources/:id/logout'],
-      ['DELETE', '/api/stations/:id'],
-      ['POST', '/api/stations/:id/token'],
-      ['DELETE', '/api/stations/:id/slots/:slotId'],
-      ['PUT', '/api/settings/server'],
-      ['POST', '/api/users'],
-      ['POST', '/api/setup'],
-    ] as const) {
-      expect(isAllowed('operator', method, route, {}), `${method} ${route}`).toBe(false);
-    }
-  });
-
-  it('lets an operator change only the target of a slot', () => {
-    const route = '/api/stations/:id/slots/:slotId';
-    expect(isAllowed('operator', 'PUT', route, { target: { kind: 'table', table: '3' } })).toBe(
-      true,
-    );
-    expect(isAllowed('operator', 'POST', route, { target: null })).toBe(true);
-    expect(isAllowed('operator', 'PUT', route, { target: null, label: 'x' })).toBe(false);
-    expect(isAllowed('operator', 'PUT', route, { onNewRound: 'keep' })).toBe(false);
-    expect(isAllowed('operator', 'PUT', route, null)).toBe(false);
-    expect(isAllowed('operator', 'PUT', route, [])).toBe(false);
+  it('lets an administrator call everything and an operator only its routes', () => {
+    expect(mayCall('admin', 'admin')).toBe(true);
+    expect(mayCall('admin', 'operator')).toBe(true);
+    expect(mayCall('operator', 'operator')).toBe(true);
+    expect(mayCall('operator', 'admin')).toBe(false);
   });
 });

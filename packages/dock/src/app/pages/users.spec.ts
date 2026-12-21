@@ -15,7 +15,7 @@ describe('Users', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
-    me = { accounts: false, user: null };
+    me = { accounts: false, user: null, role: 'admin' };
     requests = [];
     vi.stubGlobal(
       'fetch',
@@ -26,7 +26,7 @@ describe('Users', () => {
         if (url.endsWith('/api/me')) return Response.json(me);
         if (url.endsWith('/api/setup')) {
           const user: UserView = { id: 'alice-1', name: 'Alice', role: 'admin' };
-          me = { accounts: true, user };
+          me = { accounts: true, user, role: 'admin' };
           return Response.json({ token: 'new-session', user }, { status: 201 });
         }
         if (method === 'PUT') return Response.json(bob);
@@ -70,7 +70,11 @@ describe('Users', () => {
   });
 
   it('lists the accounts once they exist', async () => {
-    me = { accounts: true, user: { id: 'alice-1', name: 'Alice', role: 'admin' } };
+    me = {
+      accounts: true,
+      user: { id: 'alice-1', name: 'Alice', role: 'admin' },
+      role: 'admin',
+    };
     const page = await render();
     await vi.waitFor(() => expect(page.textContent).toContain('Alice'));
     expect(page.textContent).toContain('Ajouter un compte');
@@ -78,7 +82,11 @@ describe('Users', () => {
   });
 
   it('gives another account a new password typed twice, never in clear', async () => {
-    me = { accounts: true, user: { id: 'alice-1', name: 'Alice', role: 'admin' } };
+    me = {
+      accounts: true,
+      user: { id: 'alice-1', name: 'Alice', role: 'admin' },
+      role: 'admin',
+    };
     const page = await render();
     await vi.waitFor(() => expect(page.textContent).toContain('Bob'));
     const reset = [...page.querySelectorAll('button')].find((b) =>

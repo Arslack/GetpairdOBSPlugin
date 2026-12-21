@@ -93,7 +93,7 @@ export class PromptDialog {
     } else {
       const target = parseTargetKey(answer);
       if (target !== null) {
-        await this.notices.attempt(this.api.setSlot(stationId, prompt.slotId, { target }));
+        await this.notices.attempt(this.api.setTarget(stationId, prompt.slotId, target));
       }
     }
     this.busy.set(false);

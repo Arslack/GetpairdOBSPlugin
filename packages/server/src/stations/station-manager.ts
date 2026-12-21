@@ -18,6 +18,7 @@ import {
   templatesFor,
   type Pairing,
   type Slot,
+  type SlotTarget,
   type SlotStatusMessage,
   type SourceState,
   type SourceStatus,
@@ -329,6 +330,14 @@ export class StationManager extends EventEmitter<StationManagerEvents> {
       Object.entries(station.fields).filter(([key]) => !key.startsWith(slotPrefix(id))),
     );
     return this.replace({ ...station, slots: station.slots.filter((s) => s.id !== id), fields });
+  }
+
+  /** Chooses what an existing slot shows (the only slot change an operator may make). */
+  setTarget(stationId: string, slotId: string, target: SlotTarget): Promise<Station> {
+    if (!this.station(stationId).slots.some((s) => s.id === slotId)) {
+      throw new StationError(msg.stations.slotNotFound(slotId));
+    }
+    return this.setSlot(stationId, { id: slotId, target });
   }
 
   /** "À l'antenne": freezes the values of the slot. */

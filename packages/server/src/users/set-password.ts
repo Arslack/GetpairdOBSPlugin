@@ -36,7 +36,8 @@ export interface SetPasswordIo {
 /**
  * `texte-distant --set-password <name>`: creates the account (administrator by default) or
  * changes its password, for a forgotten password or a server without dock. The server must be
- * stopped: it keeps the accounts in memory and would overwrite the change.
+ * stopped: it reads the file again before its own changes, but checks the sessions in memory,
+ * so the sessions closed here would stay open until its next change.
  */
 export async function setPassword(
   accounts: Accounts,

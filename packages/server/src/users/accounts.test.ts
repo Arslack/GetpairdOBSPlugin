@@ -60,7 +60,11 @@ describe('Accounts', () => {
   it('is open while no account exists', async () => {
     const accounts = await open();
     expect(accounts.enabled).toBe(false);
-    expect(accounts.authenticate(undefined)).toEqual({ user: null, role: 'admin' });
+    expect(accounts.authenticate(undefined)).toEqual({
+      accounts: false,
+      user: null,
+      role: 'admin',
+    });
     expect(await accounts.login('admin', 'x')).toBeNull();
   });
 
@@ -68,7 +72,7 @@ describe('Accounts', () => {
     const accounts = await open();
     const { token, user } = await accounts.setup({ name: ' Alice ', password: 'secret12' });
     expect(user).toMatchObject({ name: 'Alice', role: 'admin' });
-    expect(accounts.authenticate(token)).toEqual({ user, role: 'admin' });
+    expect(accounts.authenticate(token)).toEqual({ accounts: true, user, role: 'admin' });
     expect(accounts.authenticate(undefined)).toBeNull();
     await expect(accounts.setup({ name: 'Bob', password: 'secret12' })).rejects.toMatchObject({
       code: 'ALREADY_SET_UP',
@@ -180,6 +184,16 @@ describe('Accounts', () => {
     expect(accounts.authenticate(session?.token)).toBeNull();
     expect(accounts.users.map((u) => u.name)).toEqual(['Alice']);
     await expect(accounts.remove(bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('keeps a change made meanwhile by another process (--set-password)', async () => {
+    const server = await open();
+    await server.create({ name: 'Alice', role: 'admin', password: 'secret12' });
+    const cli = await open();
+    await cli.create({ name: 'Bob', role: 'operator', password: 'secret12' });
+    expect(await server.login('Bob', 'secret12')).not.toBeNull();
+    await server.create({ name: 'Carol', role: 'operator', password: 'secret12' });
+    expect((await open()).users.map((u) => u.name)).toEqual(['Alice', 'Bob', 'Carol']);
   });
 
   it('refuses to start on an unreadable file rather than open the dock', async () => {

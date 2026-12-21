@@ -45,10 +45,14 @@ export function randomToken(): string {
   return randomBytes(24).toString('base64url');
 }
 
+/** SHA-256 digest of a secret (constant length, for comparisons and stored sessions). */
+export function sha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+
 /** Constant-time comparison of two secrets (station token, dock password…). */
 export function sameSecret(a: string, b: string): boolean {
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  return timingSafeEqual(digest(a), digest(b));
+  return timingSafeEqual(sha256(a), sha256(b));
 }
 
 /** Drops `undefined` entries: a field left out of a patch never overrides the current value. */

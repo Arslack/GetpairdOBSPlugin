@@ -7,6 +7,7 @@ import {
   type ClientMessage,
   type FieldValue,
   type ServerMessage,
+  type SessionInfo,
   type SlotStatusMessage,
   type SourceState,
   type Station,
@@ -46,6 +47,8 @@ export class Live implements OnDestroy {
   private readonly createSocket = inject(LIVE_SOCKET);
 
   readonly connected = signal(false);
+  /** Rights of the session, as the server last sent them (`account` message). */
+  readonly account = signal<SessionInfo | null>(null);
   /** Error that stopped the connection (`PROTOCOL_VERSION`…), `null` otherwise. */
   readonly failure = signal<{ code: string; message: string } | null>(null);
   readonly stations = signal<readonly Station[]>([]);
@@ -184,6 +187,9 @@ export class Live implements OnDestroy {
         } else if (message.code === 'STATION_NOT_FOUND') {
           this.watch(null); // removed meanwhile: carry on without a station
         }
+        return;
+      case 'account':
+        this.account.set(message.account);
         return;
       case 'stations':
         this.stations.set(message.stations);
