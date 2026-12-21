@@ -404,11 +404,14 @@ Temps réel via WS, aucune action ne nécessite de recharger la page.
 - **M9** — `README.md` complet + `docs/`, installateur Windows du plugin.
 
 **V2 — en ligne et confort** (planifiée avec l'utilisateur le 2026-12-20 ; V1 publiée en 1.0.0)
-- **M10** — Comptes du dock (#17) : utilisateurs `admin` (tout) ou `operator` (page Direct : modes et valeurs des
-  champs, cibles des slots, « À l'antenne », demandes, « Tout passer en manuel » ; le reste en lecture seule). Mots de
-  passe hachés (scrypt, `node:crypto`), sessions enregistrées (jeton haché, expiration) pour survivre à un
-  redémarrage ; premier admin par `cli user add` ou à la première ouverture du dock ; page **Utilisateurs** (admin).
-  En local sans compte, le dock reste ouvert comme en V1 ; `TEXTE_DISTANT_DOCK_PASSWORD` devient un compte admin.
+- **M10** — Comptes du dock (#39) : utilisateurs `admin` (tout) ou `operator` (page Direct : modes et valeurs des
+  champs, cibles des slots, « À l'antenne », demandes, « Tout passer en manuel », « Se connecter » et « Tester » d'une
+  Source sans en changer les réglages ; le reste en lecture seule). Comptes et sessions dans `users.json` (droits
+  600, hors `config.json` : un retour en 1.0 garde ses données, le dock y redevient ouvert) ; mots de passe hachés
+  (scrypt, `node:crypto`), sessions enregistrées (jeton haché, expiration) pour survivre à un redémarrage. Premier
+  admin créé depuis le dock tant qu'aucun compte n'existe ; en secours (mot de passe oublié, serveur sans écran),
+  `texte-distant --set-password <nom>` (la commande `cli` n'est pas livrée) ; page **Utilisateurs** (admin). En local
+  sans compte, le dock reste ouvert comme en V1 ; `TEXTE_DISTANT_DOCK_PASSWORD` devient un compte admin.
 - **M11** — Mode `online` (#17) : `TEXTE_DISTANT_MODE=online` et `TEXTE_DISTANT_PUBLIC_URL=https://…` ; comptes
   obligatoires (refus de démarrer sans admin) ; HTTPS par un proxy inverse (Caddy) : requête refusée si elle n'est
   pas arrivée en HTTPS (`X-Forwarded-Proto` du seul proxy de confiance) ; nom d'hôte et origine limités à l'URL
