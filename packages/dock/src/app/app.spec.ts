@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { PROTOCOL_VERSION } from '@texte-distant/shared';
+import { PROTOCOL_VERSION, type SessionInfo, type UserView } from '@texte-distant/shared';
 import { fakeSockets, socketAt, type FakeSocket } from '../testing/fake-socket';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -8,13 +8,19 @@ import { routes } from './app.routes';
 describe('App', () => {
   let sockets: FakeSocket[];
 
+  /** Server answers: the account (`null`: open dock), an empty list otherwise. */
+  function answerWith(user: UserView | null): void {
+    const me: SessionInfo = { accounts: user !== null, user };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => Response.json(url.endsWith('/api/me') ? me : [])),
+    );
+  }
+
   beforeEach(() => {
     localStorage.clear();
     // Pages ask the server for their data: an empty answer is enough here.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json([])),
-    );
+    answerWith(null);
     const fake = fakeSockets();
     sockets = fake.sockets;
     TestBed.configureTestingModule({ providers: [provideRouter(routes), fake.provider] });
@@ -41,6 +47,7 @@ describe('App', () => {
       'Sources',
       'Postes',
       'Profils',
+      'Utilisateurs',
       'Paramètres',
     ]);
     expect(page.querySelector('.banner')?.textContent).toContain('Serveur injoignable');
@@ -55,6 +62,22 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('.banner')).toBeNull();
+  });
+
+  it('shows an operator only the pages it may use', async () => {
+    answerWith({ id: 'regie-1', name: 'Régie', role: 'operator' });
+    const page = await render(['fr-FR']);
+    expect([...page.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual([
+      'Direct',
+      'Sources',
+      'Profils',
+      'Paramètres',
+    ]);
+    expect(page.textContent).toContain('Connecté : Régie (Opérateur).');
+    expect(page.textContent).not.toContain('Port');
+
+    await TestBed.inject(Router).navigateByUrl('/users');
+    expect(TestBed.inject(Router).url).toBe('/direct');
   });
 
   it('speaks the browser language', async () => {
@@ -74,7 +97,9 @@ describe('App', () => {
         Response.json(
           url.endsWith('/api/version')
             ? { version: '1.2.0', protocolVersion: PROTOCOL_VERSION, update: release }
-            : [],
+            : url.endsWith('/api/me')
+              ? { accounts: false, user: null }
+              : [],
         ),
       ),
     );

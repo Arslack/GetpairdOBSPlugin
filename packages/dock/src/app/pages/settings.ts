@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import {
   LANGUAGES,
+  PASSWORD_MIN_LENGTH,
   PROTOCOL_VERSION,
   parseLanguage,
   type ServerSettingsView,
 } from '@texte-distant/shared';
+import { Account } from '../core/account';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Live } from '../core/live';
@@ -13,11 +16,13 @@ import { Session } from '../core/session';
 import { Updates } from '../core/updates';
 
 /**
- * Dock language, access, port of the server (written in `server.env`, applied at the next start)
- * and version (PLAN.md §15.5); a newer release shows as a banner (`Updates`).
+ * Dock language, account (own password, logout), port of the server (administrators; written in
+ * `server.env`, applied at the next start) and version (PLAN.md §15.5); a newer release shows
+ * as a banner (`Updates`).
  */
 @Component({
   selector: 'td-settings',
+  imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ t().settings.title }}</h1>
@@ -36,18 +41,56 @@ import { Updates } from '../core/updates';
         </select>
       </label>
     </section>
-    <section class="card">
+    <section class="card form">
       <h2>{{ t().settings.session }}</h2>
-      @if (session.token() !== null) {
+      @if (account.user(); as user) {
         <div class="row spread">
-          <span>{{ t().settings.protected }}</span>
+          <span>{{ t().settings.signedIn(user.name, t().users.roles[user.role]) }}</span>
           <button (click)="logout()">{{ t().settings.logout }}</button>
         </div>
-      } @else {
+        <form class="form" (ngSubmit)="changePassword()">
+          <h3>{{ t().settings.changePassword }}</h3>
+          <label>
+            {{ t().settings.currentPassword }}
+            <input
+              type="password"
+              name="current"
+              autocomplete="current-password"
+              required
+              [(ngModel)]="current"
+            />
+          </label>
+          <label>
+            {{ t().settings.newPassword }}
+            <input
+              type="password"
+              name="password"
+              autocomplete="new-password"
+              required
+              [minlength]="passwordMin"
+              [(ngModel)]="password"
+            />
+            <span class="hint">{{ t().users.passwordHint(passwordMin) }}</span>
+          </label>
+          <label>
+            {{ t().settings.confirmPassword }}
+            <input
+              type="password"
+              name="confirm"
+              autocomplete="new-password"
+              required
+              [(ngModel)]="confirm"
+            />
+          </label>
+          <div class="row">
+            <button type="submit" [disabled]="busy()">{{ t().common.save }}</button>
+          </div>
+        </form>
+      } @else if (account.info()?.accounts === false) {
         <p class="muted">{{ t().settings.open }}</p>
       }
     </section>
-    @if (server(); as server) {
+    @if (account.admin() && server(); as server) {
       <section class="card form">
         <h2>{{ t().settings.server }}</h2>
         <p>{{ t().settings.portRunning(server.port) }}</p>
@@ -87,7 +130,8 @@ import { Updates } from '../core/updates';
 export class Settings {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
-  protected readonly session = inject(Session);
+  private readonly session = inject(Session);
+  protected readonly account = inject(Account);
   private readonly api = inject(Api);
   private readonly live = inject(Live);
   protected readonly languages = LANGUAGES;
@@ -95,11 +139,35 @@ export class Settings {
   protected readonly version = inject(Updates).info;
   private readonly notices = inject(Notices);
   protected readonly server = signal<ServerSettingsView | null>(null);
+  protected readonly passwordMin = PASSWORD_MIN_LENGTH;
+  protected current = '';
+  protected password = '';
+  protected confirm = '';
+  protected readonly busy = signal(false);
 
   constructor() {
-    void this.notices.attempt(this.api.serverSettings()).then((view) => {
-      if (view) this.server.set(view);
+    // Read by administrators only: the port is theirs to change.
+    effect(() => {
+      if (this.account.admin() && this.server() === null) void this.loadServer();
     });
+  }
+
+  private async loadServer(): Promise<void> {
+    const view = await this.notices.attempt(this.api.serverSettings());
+    if (view) this.server.set(view);
+  }
+
+  protected async changePassword(): Promise<void> {
+    if (this.password !== this.confirm) {
+      this.notices.show('error', this.t().settings.passwordMismatch);
+      return;
+    }
+    this.busy.set(true);
+    const done = await this.notices.run(this.api.changePassword(this.current, this.password));
+    this.busy.set(false);
+    if (!done) return;
+    this.current = this.password = this.confirm = '';
+    this.notices.show('ok', this.t().settings.passwordChanged);
   }
 
   protected async savePort(event: Event, port: number): Promise<void> {

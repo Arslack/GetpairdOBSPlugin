@@ -59,6 +59,8 @@ export class Live implements OnDestroy {
   readonly logins = new Subject<{ sourceId: string; result: BrowserLoginOutcome }>();
 
   private socket: LiveSocket | null = null;
+  /** Session given in the last `hello`. */
+  private sentToken: string | null = null;
   private attempt = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private started = false;
@@ -90,9 +92,14 @@ export class Live implements OnDestroy {
     this.connect();
   }
 
-  ngOnDestroy(): void {
+  /** Closes the connection until `reconnect()`. */
+  disconnect(): void {
     this.started = false;
     this.close();
+  }
+
+  ngOnDestroy(): void {
+    this.disconnect();
   }
 
   private connect(): void {
@@ -103,6 +110,7 @@ export class Live implements OnDestroy {
     socket.onopen = () => {
       const stationId = this.stationId();
       const token = this.session.token();
+      this.sentToken = token;
       this.send({
         type: 'hello',
         role: 'dock',
@@ -162,7 +170,10 @@ export class Live implements OnDestroy {
       case 'pong':
         return;
       case 'error':
-        if (FINAL_ERRORS.has(message.code)) {
+        if (message.code === 'AUTH_FAILED' && this.sentToken !== this.session.token()) {
+          // Refused an old session (the first account was just created here): try the new one.
+          this.reconnect();
+        } else if (FINAL_ERRORS.has(message.code)) {
           this.failure.set({ code: message.code, message: message.message });
           if (message.code === 'AUTH_FAILED') this.session.expire();
         } else if (message.code === 'STATION_NOT_FOUND') {

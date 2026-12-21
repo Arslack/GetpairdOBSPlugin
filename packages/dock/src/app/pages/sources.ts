@@ -8,6 +8,7 @@ import {
   type ProfileView,
   type SourceView,
 } from '@texte-distant/shared';
+import { Account } from '../core/account';
 import { Api, type SourceInput } from '../core/api';
 import { changes, isEmpty } from '../core/changes';
 import { I18n } from '../core/i18n';
@@ -30,7 +31,10 @@ export interface SourceDraft {
   profileId: string;
 }
 
-/** getpaird Sources (PLAN.md §15.2): URL, cookie, polling, game profile, test and login. */
+/**
+ * getpaird Sources (PLAN.md §15.2): URL, cookie, polling, game profile, test and login. An
+ * operator only sees them, tests them and logs them in.
+ */
 @Component({
   selector: 'td-sources',
   imports: [FormsModule, SourceStatus],
@@ -38,7 +42,9 @@ export interface SourceDraft {
   template: `
     <div class="row spread">
       <h1>{{ t().sources.title }}</h1>
-      <button class="primary" (click)="edit(null)">{{ t().sources.add }}</button>
+      @if (admin()) {
+        <button class="primary" (click)="edit(null)">{{ t().sources.add }}</button>
+      }
     </div>
 
     @if (editing(); as draft) {
@@ -120,12 +126,16 @@ export interface SourceDraft {
       <section class="card">
         <td-source-status [source]="source" />
         <div class="row">
-          <button class="small" (click)="edit(source)">{{ t().common.edit }}</button>
-          <button class="small" (click)="test(source)">{{ t().sources.test }}</button>
-          @if (source.canLogin) {
-            <button class="small" (click)="logout(source)">{{ t().sources.logout }}</button>
+          @if (admin()) {
+            <button class="small" (click)="edit(source)">{{ t().common.edit }}</button>
           }
-          <button class="small danger" (click)="remove(source)">{{ t().common.delete }}</button>
+          <button class="small" (click)="test(source)">{{ t().sources.test }}</button>
+          @if (admin()) {
+            @if (source.canLogin) {
+              <button class="small" (click)="logout(source)">{{ t().sources.logout }}</button>
+            }
+            <button class="small danger" (click)="remove(source)">{{ t().common.delete }}</button>
+          }
         </div>
       </section>
     } @empty {
@@ -138,6 +148,7 @@ export class Sources implements OnInit {
   protected readonly t = this.i18n.t;
   private readonly api = inject(Api);
   private readonly notices = inject(Notices);
+  protected readonly admin = inject(Account).admin;
   private readonly sourceList = inject(SourceList);
   protected readonly sources = this.sourceList.list;
   protected readonly mask = SECRET_MASK;
