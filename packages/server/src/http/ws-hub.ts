@@ -214,7 +214,8 @@ export class WsHub {
 
     client.role = hello.role;
     client.stationId = stationId;
-    client.session = hello.role === 'dock' ? hello.token : undefined;
+    // Only an account's session is checked again: an open dock may send an old one, ignored.
+    client.session = account?.user ? hello.token : undefined;
     // Only a plugin chooses its fields: the dock shows them all.
     client.fields =
       hello.role === 'plugin' && hello.subscribe !== 'all' ? new Set(hello.subscribe) : null;

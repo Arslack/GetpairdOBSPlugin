@@ -255,8 +255,7 @@ Option: --data-dir <folder>`,
     lastAdmin: 'At least one administrator must remain.',
     alreadySetUp: 'An account already exists: log in.',
     badLogin: 'Wrong name or password.',
-    tooManyAttempts: (minutes) =>
-      `Too many login attempts from this computer: try again in ${minutes} min.`,
+    tooManyAttempts: (minutes) => `Too many failed login attempts: try again in ${minutes} min.`,
     badCurrentPassword: 'Wrong current password.',
     noAccounts: 'No account exists: the dock is open, logging in is not needed.',
     unreadable: (file, detail) =>

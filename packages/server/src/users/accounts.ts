@@ -262,7 +262,10 @@ export class Accounts extends EventEmitter<{ change: [] }> {
   }
 
   private async reload(): Promise<void> {
-    this.data = await readUsers(this.file);
+    const data = await readUsers(this.file);
+    // A file gone (or emptied) while accounts exist never opens the dock: only a restart does,
+    // and the next save writes the accounts back.
+    if (data.users.size > 0 || !this.enabled) this.data = data;
   }
 
   private add(input: NewUser, password: string): UserRecord {

@@ -277,7 +277,7 @@ Option : --data-dir <dossier>`,
     alreadySetUp: 'Un compte existe déjà : connectez-vous.',
     badLogin: 'Nom ou mot de passe incorrect.',
     tooManyAttempts: (minutes: number): string =>
-      `Trop d’essais de connexion depuis ce poste : réessayez dans ${minutes} min.`,
+      `Trop d’essais de connexion ratés : réessayez dans ${minutes} min.`,
     badCurrentPassword: 'Mot de passe actuel incorrect.',
     noAccounts: "Aucun compte n'existe : le dock est ouvert, la connexion n'est pas nécessaire.",
     unreadable: (file: string, detail: string): string =>

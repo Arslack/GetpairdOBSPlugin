@@ -155,20 +155,25 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   const noAccounts = () => new ApiError(400, 'NO_ACCOUNTS', msg.users.noAccounts);
 
-  const throttle = new LoginThrottle();
+  // Per address against one guesser, per account against a guesser changing its address.
+  const byAddress = new LoginThrottle(5);
+  const byAccount = new LoginThrottle(20);
   app.post('/api/login', PUBLIC, async (request, reply) => {
     const { name, password } = parseBody(loginSchema, request.body);
     if (!accounts.enabled) throw noAccounts();
-    const waitMs = throttle.waitMs(request.ip);
+    const account = name.trim().normalize('NFC').toLowerCase();
+    const waitMs = Math.max(byAddress.waitMs(request.ip), byAccount.waitMs(account));
     if (waitMs > 0) {
       const minutes = Math.ceil(waitMs / 60_000);
       void reply.header('retry-after', Math.ceil(waitMs / 1000));
       throw new ApiError(429, 'TOO_MANY_ATTEMPTS', msg.users.tooManyAttempts(minutes));
     }
-    throttle.attempt(request.ip);
+    byAddress.attempt(request.ip);
+    byAccount.attempt(account);
     const result = await accounts.login(name, password);
     if (result === null) throw new ApiError(401, 'BAD_LOGIN', msg.users.badLogin);
-    throttle.succeeded(request.ip);
+    byAddress.succeeded(request.ip);
+    byAccount.succeeded(account);
     return result;
   });
 

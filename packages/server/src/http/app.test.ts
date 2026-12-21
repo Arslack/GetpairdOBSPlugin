@@ -504,6 +504,26 @@ describe('dock accounts', () => {
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  it('makes an account wait after too many failed logins, whatever the address', async () => {
+    await setup('adminpass');
+    for (let i = 0; i < 20; i++) {
+      const reply = await app.inject({
+        method: 'POST',
+        url: '/api/login',
+        remoteAddress: `10.0.0.${i}`,
+        payload: { name: 'admin', password: 'wrong' },
+      });
+      expect(reply.statusCode).toBe(401);
+    }
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/api/login',
+      remoteAddress: '10.0.1.1',
+      payload: { name: 'ADMIN', password: 'adminpass' },
+    });
+    expect(refused.statusCode).toBe(429);
+  });
+
   it('changes the own password after checking the current one', async () => {
     await setup('adminpass');
     const headers = await sessionHeaders('adminpass');
@@ -688,7 +708,8 @@ describe('WebSocket', () => {
   it('closes the docks of a removed account, and the open docks at the first account', async () => {
     await setup();
     const open = await connect();
-    open.send(hello({ role: 'dock' }));
+    // An old session left in the browser of an open dock changes nothing.
+    open.send(hello({ role: 'dock', token: 'old-session' }));
     expect(await open.next()).toMatchObject({ type: 'welcome' });
     const { token } = await accounts.setup({ name: 'Alice', password: 'secret12' });
     let message = await open.next();

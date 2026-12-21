@@ -196,6 +196,16 @@ describe('Accounts', () => {
     expect((await open()).users.map((u) => u.name)).toEqual(['Alice', 'Bob', 'Carol']);
   });
 
+  it('stays closed when its file disappears while it runs', async () => {
+    const accounts = await open();
+    await accounts.create({ name: 'Alice', role: 'admin', password: 'secret12' });
+    await rm(path.join(dir, USERS_FILE));
+    expect(await accounts.login('Alice', 'secret12')).not.toBeNull();
+    expect(accounts.enabled).toBe(true);
+    expect(accounts.authenticate(undefined)).toBeNull();
+    expect((await open()).users.map((u) => u.name)).toEqual(['Alice']);
+  });
+
   it('refuses to start on an unreadable file rather than open the dock', async () => {
     await writeFile(path.join(dir, USERS_FILE), '{"version":1,"users":[{"id":1}]}');
     await expect(open()).rejects.toBeInstanceOf(StorageError);

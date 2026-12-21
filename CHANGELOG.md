@@ -14,7 +14,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
   **Utilisateurs** pour les gérer et créer le premier administrateur tant que le dock est ouvert ;
   connexion par nom et mot de passe ; changement de son mot de passe dans **Paramètres**. Comptes et
   sessions (30 jours, gardées au redémarrage) dans `users.json`, mots de passe hachés avec scrypt.
-  Après 5 essais de connexion ratés en 15 minutes, un poste doit attendre la fin de ces 15 minutes.
+  Après 5 essais de connexion ratés en 15 minutes depuis un poste, ou 20 sur un même compte, il
+  faut attendre la fin de ces 15 minutes.
 - `texte-distant --set-password <nom> [--role admin|operator]` : crée un compte ou change son mot de
   passe depuis un terminal, serveur arrêté (mot de passe oublié, serveur sans écran).
 

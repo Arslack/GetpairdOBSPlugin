@@ -54,7 +54,7 @@ Prefix `/api`, JSON bodies. An error always answers:
 | 403    | `FORBIDDEN`                                | Only administrators can do this (session of an operator)             |
 | 403    | `FORBIDDEN_ORIGIN`, `FORBIDDEN_HOST`       | Request from a page of another site, or unknown server name (see §4) |
 | 404    | `NOT_FOUND`                                | Unknown address, Source, station, field or profile                   |
-| 429    | `TOO_MANY_ATTEMPTS`                        | Too many login attempts from this address (`Retry-After` header)     |
+| 429    | `TOO_MANY_ATTEMPTS`                        | Too many failed login attempts (`Retry-After` header)                |
 | 500    | `INTERNAL`                                 | Unexpected error (details in the server console)                     |
 
 ### Dock accounts
@@ -64,8 +64,8 @@ exists, every route except `/api/health`, `/api/version`, `/api/login` and `/api
 header `Authorization: Bearer <session>` (401 `UNAUTHORIZED` otherwise):
 
 1. `POST /api/login` `{ "name", "password" }` → `{ "token": "<session>", "user" }` (name in any
-   case; 401 `BAD_LOGIN`). Beyond 5 attempts in 15 minutes from one address without a successful
-   login: 429 `TOO_MANY_ATTEMPTS` until the window ends.
+   case; 401 `BAD_LOGIN`). Beyond 5 attempts in 15 minutes from one address, or 20 on one name, without a
+   successful login: 429 `TOO_MANY_ATTEMPTS` until the window ends.
 2. The session lasts 30 days, restarts included, until `POST /api/logout`, the removal of the
    account or a change of its password.
 
