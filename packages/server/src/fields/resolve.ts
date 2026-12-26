@@ -75,7 +75,8 @@ const present = (text: string | null | undefined): text is string =>
   text !== null && text !== undefined && text.trim() !== '';
 
 /**
- * Value to display (PLAN.md §12): `FORCED` → locked slot → `DEFAULT` → valid API value →
+ * Value to display (PLAN.md §12): `FORCED` or `API` with a manual value → locked slot →
+ * `DEFAULT` → valid API value →
  * fallback, asking for input when a `REQUIRED` field is empty. Pure function.
  */
 export function resolveField(input: ResolveInput): ResolveResult {
@@ -86,8 +87,11 @@ export function resolveField(input: ResolveInput): ResolveResult {
     return { value: { text, origin, updatedAt: same ? last.updatedAt : input.now }, needsInput };
   };
 
-  // A value typed by the operator is shown even on a slot "à l'antenne" (typo fixed on air).
-  if (config.mode === 'FORCED') return result(config.manualValue, 'manual');
+  // A value typed by the operator is shown even on a slot "à l'antenne" (typo fixed on air);
+  // in API mode, only when one was typed.
+  if (config.mode === 'FORCED' || (config.mode === 'API' && present(config.manualValue))) {
+    return result(config.manualValue, 'manual');
+  }
   // Frozen as displayed, with the date of the value.
   if (input.locked && last !== null) {
     return { value: { ...last, origin: 'locked' }, needsInput: false };

@@ -15,7 +15,7 @@ const lastApi: FieldValue = { text: 'Alice', origin: 'api', updatedAt: EARLIER }
 
 function resolve(config: Partial<FieldConfig>, input: Partial<ResolveInput> = {}) {
   return resolveField({
-    config: { ...DEFAULT_FIELD_CONFIG, manualValue: 'Manuel', defaultValue: 'Défaut', ...config },
+    config: { ...DEFAULT_FIELD_CONFIG, defaultValue: 'Défaut', ...config },
     apiAvailable: true,
     apiValue: 'Bob',
     last: lastApi,
@@ -35,14 +35,16 @@ const API_SITUATIONS = [
 ] as const;
 
 describe('resolveField — modes × API situations', () => {
-  // Expected [text, origin] for KEEP_LAST with a previous API value.
+  // Expected [text, origin] for KEEP_LAST with a previous API value; the manual value is set
+  // except for the first API row.
   const expected: Record<string, readonly (readonly [string, string])[]> = {
-    API: [
+    'API without manual value': [
       ['Bob', 'api'],
       ['Alice', 'last_known'],
       ['Alice', 'last_known'],
       ['Alice', 'last_known'],
     ],
+    'API with a manual value': Array(4).fill(['Manuel', 'manual']),
     FORCED: Array(4).fill(['Manuel', 'manual']),
     DEFAULT: Array(4).fill(['Défaut', 'default']),
     REQUIRED: [
@@ -52,13 +54,12 @@ describe('resolveField — modes × API situations', () => {
       ['Manuel', 'manual'],
     ],
   };
-  for (const [mode, results] of Object.entries(expected)) {
+  for (const [label, results] of Object.entries(expected)) {
+    const mode = label.split(' ')[0] as FieldConfig['mode'];
+    const manualValue = label === 'API without manual value' ? '' : 'Manuel';
     API_SITUATIONS.forEach(([situation, apiAvailable, apiValue], i) => {
-      it(`${mode}, API ${situation}`, () => {
-        const { value } = resolve(
-          { mode: mode as FieldConfig['mode'] },
-          { apiAvailable, apiValue },
-        );
+      it(`${label}, API ${situation}`, () => {
+        const { value } = resolve({ mode, manualValue }, { apiAvailable, apiValue });
         expect([value.text, value.origin]).toEqual(results[i]);
       });
     });
@@ -109,7 +110,9 @@ describe('resolveField — REQUIRED prompts', () => {
     const required = { mode: 'REQUIRED', manualValue: '' } as const;
     expect(resolve(required, { apiValue: '' }).needsInput).toBe(true);
     expect(resolve(required, { apiValue: 'Burn' }).needsInput).toBe(false);
-    expect(resolve({ mode: 'REQUIRED' }, { apiValue: '' }).needsInput).toBe(false);
+    expect(resolve({ mode: 'REQUIRED', manualValue: 'Manuel' }, { apiValue: '' }).needsInput).toBe(
+      false,
+    );
     expect(resolve(required, { apiValue: '', apiAvailable: false }).needsInput).toBe(false);
     expect(resolve({ mode: 'API', manualValue: '' }, { apiValue: '' }).needsInput).toBe(false);
   });
@@ -140,9 +143,20 @@ describe('resolveField — locked slot', () => {
     },
   );
 
-  it('still shows a value typed by the operator (typo fixed on air)', () => {
-    const { value } = resolve({ mode: 'FORCED', manualValue: 'Alicia' }, { locked: true });
-    expect(value).toMatchObject({ text: 'Alicia', origin: 'manual' });
+  it.each(['FORCED', 'API'] as const)(
+    'still shows a manual value (mode %s, typo fixed on air)',
+    (mode) => {
+      const { value } = resolve({ mode, manualValue: 'Alicia' }, { locked: true });
+      expect(value).toMatchObject({ text: 'Alicia', origin: 'manual' });
+    },
+  );
+
+  it('shows the site value again once the manual value is emptied', () => {
+    const last: FieldValue = { text: 'Alicia', origin: 'manual', updatedAt: EARLIER };
+    expect(resolve({ manualValue: '  ' }, { last }).value).toMatchObject({
+      text: 'Bob',
+      origin: 'api',
+    });
   });
 
   it('resolves normally when nothing was displayed yet', () => {

@@ -21,6 +21,8 @@ le [versionnement sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- En mode `API`, une valeur manuelle remplie s'affiche à la place de celle du site, même sur un
+  slot à l'antenne ; vide, c'est de nouveau la valeur du site (#42).
 - `TEXTE_DISTANT_DOCK_PASSWORD` crée au premier démarrage le compte administrateur `admin` avec ce
   mot de passe, au lieu d'un mot de passe unique ; il est ignoré dès qu'un compte existe.
 - `POST /api/login` attend `{ "name", "password" }` et renvoie aussi le compte ; nouvelles routes

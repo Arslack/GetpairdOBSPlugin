@@ -270,13 +270,13 @@ interface FieldConfig { mode: FieldMode; manualValue?: string; defaultValue?: st
 
 | Mode | Comportement |
 |---|---|
-| `API` | valeur de l'API ; si absente ou API en panne → règle de secours |
+| `API` | `manualValue` si elle est remplie (#42) ; sinon valeur de l'API ; si absente ou API en panne → règle de secours |
 | `FORCED` | toujours `manualValue` |
 | `REQUIRED` | valeur de l'API si non vide, sinon `manualValue` ; si les deux sont vides → **pop-up** de saisie dans les docks du poste |
 | `DEFAULT` | toujours `defaultValue` |
 
 - Héritage des réglages : **préréglage du profil → réglage du poste → réglage du champ dans le slot** (le plus précis l'emporte).
-- **Ordre de résolution** : slot verrouillé (dernière valeur affichée) → `FORCED` / `DEFAULT` → valeur API valide → règle de secours → pop-up si `REQUIRED` et vide.
+- **Ordre de résolution** : `FORCED` ou `API` avec `manualValue` (même sur un slot verrouillé, #42) → slot verrouillé (dernière valeur affichée) → `DEFAULT` → valeur API valide → règle de secours → pop-up si `REQUIRED` et vide.
 - Chaque valeur résolue porte son **origine** (`api`, `manual`, `default`, `last_known`, `locked`, `empty`) et son âge, pour l'affichage dans le dock.
 - Modifier une valeur dans le dock la passe en `FORCED` ; un bouton ↺ revient au mode précédent.
 - Bouton global **« Tout passer en manuel »** par poste (panne prolongée).

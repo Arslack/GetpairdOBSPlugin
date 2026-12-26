@@ -75,12 +75,12 @@ The default templates follow the server language (in French: `Table {table} : {p
 
 ## Field settings
 
-| Mode       | Displayed value                                                                                     |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| `API`      | value from the site; if it is missing or the site is down → fallback rule                           |
-| `FORCED`   | always the manual value                                                                             |
-| `REQUIRED` | value from the site if not empty, else the manual value; if both are empty, the dock asks for input |
-| `DEFAULT`  | always the default value                                                                            |
+| Mode       | Displayed value                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `API`      | the manual value when it is filled in, else the value from the site; if that one is missing or the site is down → fallback rule |
+| `FORCED`   | always the manual value                                                                                                         |
+| `REQUIRED` | value from the site if not empty, else the manual value; if both are empty, the dock asks for input                             |
+| `DEFAULT`  | always the default value                                                                                                        |
 
 | Fallback rule | Effect                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------ |
@@ -88,7 +88,7 @@ The default templates follow the server language (in French: `Table {table} : {p
 | `DEFAULT`     | default value                                                                              |
 | `EMPTY`       | empty                                                                                      |
 
-- **Order**: `FORCED` (typed value, even on a locked slot) → locked slot → `DEFAULT` → value from the site → fallback rule.
+- **Order**: `FORCED` or `API` with a manual value (even on a locked slot) → locked slot → `DEFAULT` → value from the site → fallback rule.
 - **Inheritance** (the most precise wins): profile preset → station setting (`p1.name`, every
   slot) → slot setting (`slot.A.p1.name`).
 - **Outage**: the site is considered down when the Source is `DOWN` (or has not answered since

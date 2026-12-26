@@ -76,12 +76,12 @@ poste est gardé tel quel quelle que soit la langue.
 
 ## Réglages d'un champ
 
-| Mode       | Valeur affichée                                                                                           |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `API`      | valeur du site ; si elle est absente ou si le site est en panne → règle de secours                        |
-| `FORCED`   | toujours la valeur manuelle                                                                               |
-| `REQUIRED` | valeur du site si non vide, sinon la valeur manuelle ; si les deux sont vides, le dock demande une saisie |
-| `DEFAULT`  | toujours la valeur par défaut                                                                             |
+| Mode       | Valeur affichée                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `API`      | valeur manuelle si elle est remplie, sinon valeur du site ; si celle-ci est absente ou si le site est en panne → règle de secours |
+| `FORCED`   | toujours la valeur manuelle                                                                                                       |
+| `REQUIRED` | valeur du site si non vide, sinon la valeur manuelle ; si les deux sont vides, le dock demande une saisie                         |
+| `DEFAULT`  | toujours la valeur par défaut                                                                                                     |
 
 | Règle de secours | Effet                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------- |
@@ -89,7 +89,7 @@ poste est gardé tel quel quelle que soit la langue.
 | `DEFAULT`        | valeur par défaut                                                                         |
 | `EMPTY`          | vide                                                                                      |
 
-- **Ordre** : `FORCED` (valeur saisie, même sur un slot verrouillé) → slot verrouillé → `DEFAULT` → valeur du site → règle de secours.
+- **Ordre** : `FORCED` ou `API` avec une valeur manuelle (même sur un slot verrouillé) → slot verrouillé → `DEFAULT` → valeur du site → règle de secours.
 - **Héritage** (le plus précis gagne) : préréglage du profil → réglage du poste (`p1.name`, tous
   les slots) → réglage du slot (`slot.A.p1.name`).
 - **Panne** : le site est considéré en panne quand la Source est `DOWN` (ou sans réponse depuis le
